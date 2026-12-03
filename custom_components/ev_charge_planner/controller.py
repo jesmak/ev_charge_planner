@@ -395,6 +395,21 @@ class Controller:
     def _price_source(self) -> str | None:
         return self.options[CONF_PRICE_ENTITY] if self.options[CONF_PRICE_KIND] == PRICE_SENSOR else None
 
+    @property
+    def price_unit(self) -> str | None:
+        """Return the price sensor's unit."""
+        return self._unit(CONF_PRICE_ENTITY) if self._price_source else None
+
+    @property
+    def forecast(self) -> bool:
+        """Tell whether the price sensor has coming prices."""
+        return self._forecast
+
+    @property
+    def power_now(self) -> float | None:
+        """Return the power charging takes now."""
+        return self._read_power() if self.options.get(CONF_POWER_ENTITY) else None
+
     def price_at(self, moment: datetime) -> float | None:
         """Return the price of the moment's quarter."""
         kind = self.options[CONF_PRICE_KIND]

@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import PlannerConfigEntry
-from .const import CONF_PRICE_ENTITY, Mode, Target
+from .const import Mode, Target
 from .controller import Controller
 from .entity import PlannerEntity
 
@@ -52,5 +52,4 @@ class LimitNumber(PlannerNumber):
     @property
     def native_unit_of_measurement(self) -> str | None:
         """Return the sensor's unit."""
-        state = self.hass.states.get(self._controller.options[CONF_PRICE_ENTITY])
-        return state.attributes.get("unit_of_measurement") if state else None
+        return self._controller.price_unit

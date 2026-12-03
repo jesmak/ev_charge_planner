@@ -8,6 +8,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
+from .card import async_add_card_resource, async_remove_card_resource, async_serve_card
 from .const import DOMAIN
 from .controller import Controller
 
@@ -19,13 +20,15 @@ type PlannerConfigEntry = ConfigEntry[Controller]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the websocket command."""
+    """Set up the websocket commands and serve the card."""
     websocket.async_register(hass)
+    await async_serve_card(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> bool:
     """Set up a charger."""
+    await async_add_card_resource(hass)
     controller = Controller(hass, entry)
     await controller.async_load()
     entry.runtime_data = controller
@@ -52,6 +55,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> None:
     """Remove a charger's stored sessions and settings."""
     await Controller(hass, entry).async_remove()
+    # The card stays for as long as there is a charger to show.
+    if not hass.config_entries.async_entries(DOMAIN):
+        await async_remove_card_resource(hass)
 
 
 async def _async_updated(hass: HomeAssistant, entry: PlannerConfigEntry) -> None:

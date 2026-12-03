@@ -397,7 +397,7 @@
           "waiting_for_prices": "Odottaa tulevia hintoja",
           "target_reached": "Tavoite saavutettu",
           "target_unavailable": "Tavoitetta ei voi laskea",
-          "too_late": "Valmistumisaika on jo ohi"
+          "too_late": "Tavoitevalmistumisaika on jo ohitettu"
         }
       },
       "session_energy": {

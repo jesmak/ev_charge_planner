@@ -1,0 +1,240 @@
+/** What the card works out from what the integration hands over. */
+import type { Charger, Session } from "./types";
+
+export const SLOT_MS = 15 * 60_000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const DAY_MINUTES = 24 * 60;
+
+const clocks = new Map<string | undefined, Intl.DateTimeFormat>();
+
+/** The clock at a moment in a time zone, as the entities have it, such as 07:00. */
+export function clock(at: number, zone: string | undefined): string {
+    // Kept, as making a formatter is slow and the chart needs the clock many times each time it is drawn.
+    let format = clocks.get(zone);
+    if (!format) {
+        format = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone });
+        clocks.set(zone, format);
+    }
+    return format.format(at);
+}
+
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** The start of the zone's own hour, which isn't UTC's in a zone with a half-hour offset. */
+export function hourStart(at: number, zone: string | undefined): number {
+    return Math.floor(at / MINUTE_MS) * MINUTE_MS - (minutes(clock(at, zone)) % 60) * MINUTE_MS;
+}
+
+/** The next moment a zone's clock shows a time, such as 07:00. */
+export function nextTime(time: string, now: number, zone: string | undefined): number | undefined {
+    const wanted = minutes(time);
+    if (Number.isNaN(wanted)) {
+        return undefined;
+    }
+    const from = Math.ceil(now / MINUTE_MS) * MINUTE_MS;
+    const at = from + ((wanted - minutes(clock(from, zone)) + DAY_MINUTES) % DAY_MINUTES) * MINUTE_MS;
+    // A clock change on the way moves it.
+    const off = (wanted - minutes(clock(at, zone)) + 1.5 * DAY_MINUTES) % DAY_MINUTES;
+    return at + (off - DAY_MINUTES / 2) * MINUTE_MS;
+}
+
+export interface Slot {
+    start: number;
+    price?: number;
+    planned: boolean;
+    charged: boolean;
+}
+
+/** The quarters drawn: from this hour, or the session's start up to 12 hours back, to the end of what is known. */
+export function slots(charger: Charger, now: number, zone: string | undefined): Slot[] {
+    const prices = new Map(charger.prices.map(([start, price]) => [Date.parse(start), price]));
+    const planned = new Set(charger.planned.map((start) => Date.parse(start)));
+    const charged = new Set(charger.charged.map((start) => Date.parse(start)));
+    const hour = hourStart(now, zone);
+    const session = charger.session ? Math.floor(Date.parse(charger.session.start) / SLOT_MS) * SLOT_MS : hour;
+    const from = Math.min(hour, Math.max(session, hour - 12 * HOUR_MS));
+    // Without coming prices, the next 12 hours, for the plan to have its place.
+    const known = charger.forecast ? Math.max(hour + HOUR_MS, ...[...prices.keys()].map((start) => start + SLOT_MS)) : hour + 12 * HOUR_MS;
+    const to = Math.min(Math.max(known, ...[...planned].map((start) => start + SLOT_MS)), hour + 36 * HOUR_MS);
+    const found: Slot[] = [];
+    for (let start = from; start < to; start += SLOT_MS) {
+        found.push({
+            start,
+            price: charger.forecast ? prices.get(start) : undefined,
+            planned: planned.has(start) && start + SLOT_MS > now,
+            charged: charged.has(start) && charger.session !== null && start >= session,
+        });
+    }
+    return found;
+}
+
+/** When the run under way ends for a pause, and when the next one and the whole plan do. */
+export function runs(charger: Charger, now: number): { pause?: number; next?: number; finish?: number } {
+    const starts = charger.planned
+        .map((start) => Date.parse(start))
+        .filter((start) => start + SLOT_MS > now)
+        .sort((a, b) => a - b);
+    if (!starts.length) {
+        return {};
+    }
+    const finish = starts[starts.length - 1] + SLOT_MS;
+    if (starts[0] > now) {
+        return { next: starts[0], finish };
+    }
+    const last = starts.findIndex((start, index) => starts[index + 1] !== start + SLOT_MS);
+    return last === starts.length - 1 ? { finish } : { pause: starts[last] + SLOT_MS, next: starts[last + 1], finish };
+}
+
+export interface Sentence {
+    icon: string;
+    /** The theme's colour that the icon has. */
+    color: string;
+    title: string;
+    detail?: string;
+}
+
+export interface Said {
+    status: string;
+    mode: string;
+    schedule: string;
+    /** The state a blocked mode changes to when the car leaves, if it can. */
+    afterBlocked?: string;
+    reason?: string;
+    reachable?: boolean;
+    limit?: number;
+}
+
+const LOOKS: Record<string, [string, string]> = {
+    charging: ["mdi:lightning-bolt", "success"],
+    full: ["mdi:battery-check", "success"],
+    target_reached: ["mdi:check", "success"],
+    not_responding: ["mdi:alert-circle", "error"],
+    blocked: ["mdi:cancel", "error"],
+    not_plugged: ["mdi:power-plug-off", "secondary-text"],
+    price_too_high: ["mdi:cash-clock", "warning"],
+    no_price: ["mdi:database-off", "warning"],
+    waiting_for_prices: ["mdi:timer-sand", "warning"],
+    target_unavailable: ["mdi:help-circle", "warning"],
+    too_late: ["mdi:clock-alert", "warning"],
+};
+
+/** The sentence: what the charging does, and what comes next. */
+export function sentence(
+    said: Said,
+    charger: Charger,
+    now: number,
+    text: (key: string, values?: Record<string, string>) => string,
+    time: (at: number) => string,
+    number: (value: number, digits: number) => string,
+): Sentence {
+    const { pause, next, finish } = runs(charger, now);
+    const [icon, color] = LOOKS[said.status] ?? ["mdi:clock-outline", "primary"];
+    const starts = next === undefined ? undefined : text("sentence.starts", { time: time(next) });
+    let title = text(`status.${said.status}`);
+    let detail: string | undefined;
+    switch (said.status) {
+        case "charging":
+            if (charger.power) {
+                title = text("sentence.charging", { power: number(charger.power, 1) });
+            }
+            if (finish !== undefined) {
+                detail =
+                    pause === undefined
+                        ? text("sentence.finish", { time: time(finish) })
+                        : text("sentence.pause", { pause: time(pause), finish: time(finish) });
+            }
+            break;
+        case "price_too_high":
+            detail =
+                starts ??
+                (said.limit === undefined
+                    ? undefined
+                    : text("sentence.limit", { limit: `${number(said.limit, 2)} ${charger.price_unit ?? ""}`.trim() }));
+            break;
+        case "waiting_for_slot":
+            if (charger.forecast) {
+                title = text("sentence.cheaper");
+            }
+            detail = starts;
+            break;
+        case "waiting_for_prices":
+            detail = next === undefined ? undefined : text("sentence.latest", { time: time(next) });
+            break;
+        case "waiting_for_window":
+        case "no_price":
+            detail = starts;
+            break;
+        case "blocked":
+            detail = said.afterBlocked && said.afterBlocked !== "stay" ? text("sentence.until_leaves") : undefined;
+            break;
+        case "not_plugged":
+            detail = text(`mode.${said.mode}`);
+            break;
+        case "not_responding":
+            detail = said.reason ? text(`reason.${said.reason}`) : undefined;
+            break;
+    }
+    const readyBy = said.mode === "scheduled" && said.schedule === "ready_by";
+    if (said.reachable === false && readyBy && !["not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
+        detail = text("sentence.unreachable");
+    }
+    return { icon, color, title, detail };
+}
+
+export interface Day {
+    start: number;
+    energy: number;
+    /** Undefined when none of the day's energy has a price. */
+    price?: number;
+}
+
+/** The local day's number, so that days compare across a clock change. */
+function dayNumber(at: number, zone: string | undefined): number {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+    return Math.round(Date.parse(`${parts}T00:00:00Z`) / DAY_MS);
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** The mean price of sessions, in currency per kWh, by the energy that has a price. */
+export function meanPrice(sessions: Session[]): number | undefined {
+    const priced = sessions.filter((session) => session.cost !== null && session.energy > 0);
+    const energy = sum(priced.map((session) => session.energy));
+    return energy > 0 ? sum(priced.map((session) => session.cost!)) / energy : undefined;
+}
+
+/** The sessions of the last days, today included, the oldest first. */
+export function recent(sessions: Session[], days: number, now: number, zone: string | undefined): Session[] {
+    const first = dayNumber(now, zone) - days + 1;
+    return sessions.filter((session) => dayNumber(Date.parse(session.start), zone) >= first);
+}
+
+/** The days' energy and mean price, a day's sessions by when they started. */
+export function daily(sessions: Session[], days: number, now: number, zone: string | undefined): Day[] {
+    const today = dayNumber(now, zone);
+    return Array.from({ length: days }, (_, index) => {
+        const day = today - days + 1 + index;
+        const own = sessions.filter((session) => dayNumber(Date.parse(session.start), zone) === day);
+        // Noon in UTC is the same date in UTC, which the day is written in.
+        return { start: day * DAY_MS + 12 * HOUR_MS, energy: sum(own.map((session) => session.energy)), price: meanPrice(own) };
+    });
+}
+
+/** Where a price is between the cheapest and the dearest, 0 to 1. */
+export function between(price: number, low: number, high: number): number {
+    return high > low ? (price - low) / (high - low) : 0;
+}
+
+/** The colour of a price, from cheap to dear, in the theme's colours. */
+export function priceColor(share: number): string {
+    return `color-mix(in oklab, var(--error-color, #db4437) ${Math.round(share * 100)}%, var(--success-color, #43a047))`;
+}
+
+/** The next value of a stepped number, on the step's multiples and within its limits. */
+export function stepped(value: number, step: number, direction: 1 | -1, min: number, max: number): number {
+    const places = Math.round((value / step) * 1e6) / 1e6;
+    const next = (direction > 0 ? Math.floor(places) + 1 : Math.ceil(places) - 1) * step;
+    return Math.round(Math.min(max, Math.max(min, next)) * 1e6) / 1e6;
+}

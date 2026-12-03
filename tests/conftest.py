@@ -116,3 +116,10 @@ def setup(hass: HomeAssistant, charger: Charger) -> Callable[..., Any]:
         return entry
 
     return _setup
+
+
+@pytest.fixture
+def entry() -> MockConfigEntry:
+    """A charger with only a switch."""
+    options = {"method": "switch", "switch": SWITCH, "price_kind": "none", "estimate": False, "learn": False}
+    return MockConfigEntry(domain=DOMAIN, title="Car", options=options)

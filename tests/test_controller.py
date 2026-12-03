@@ -197,8 +197,12 @@ async def test_the_card_gets_the_sessions_over_the_websocket(hass, charger: Char
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "ev_charge_planner/charger", "entry_id": entry.entry_id})
     result = (await client.receive_json())["result"]
-    assert [session["energy"] for session in result["sessions"]] == [2]
     assert result["entities"]["mode"] == "select.car_mode"
+    assert (result["last_session"]["energy"], result["price_unit"], result["forecast"]) == (2, "c/kWh", False)
+    await client.send_json_auto_id({"type": "ev_charge_planner/sessions", "entry_id": entry.entry_id})
+    assert [session["energy"] for session in (await client.receive_json())["result"]] == [2]
+    await client.send_json_auto_id({"type": "ev_charge_planner/charger", "entry_id": "gone"})
+    assert (await client.receive_json())["error"]["code"] == "not_found"
 
 
 async def test_a_reload_keeps_the_session_and_the_settings(hass, charger: Charger, setup) -> None:

@@ -1,0 +1,219 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import "../src/ev-charge-card";
+import type { EvChargeCard } from "../src/ev-charge-card";
+import type { HassEntity } from "../src/hass";
+import type { Charger, EvChargeCardConfig, Session } from "../src/types";
+
+const session: Session = { start: new Date().toISOString(), end: new Date().toISOString(), energy: 5, cost: 0.5, held: false, full: true };
+
+const base: Charger = {
+    name: "Car",
+    entities: {
+        mode: "select.mode",
+        schedule: "select.schedule",
+        target: "select.target",
+        after_scheduled: "select.after",
+        limit: "number.limit",
+        target_percent: "number.percent",
+        target_time: "number.time",
+        ready_by: "time.ready",
+        status: "sensor.status",
+    },
+    currency: "EUR",
+    price_kind: "sensor",
+    price_scale: 0.01,
+    price_unit: "c/kWh",
+    forecast: false,
+    power: 0,
+    capacity: 12,
+    counts_energy: true,
+    prices: [],
+    planned: [],
+    charged: [],
+    session: null,
+    last_session: session,
+};
+
+async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<string, string> = {}, changes: Partial<Charger> = {}) {
+    const all: Record<string, string> = {
+        "select.mode": "price",
+        "select.schedule": "ready_by",
+        "select.target": "percent",
+        "select.after": "stay",
+        "number.limit": "8.5",
+        "number.percent": "80",
+        "number.time": "2",
+        "time.ready": "07:00:00",
+        "sensor.status": "price_too_high",
+        ...states,
+    };
+    const attributes: Record<string, Record<string, unknown>> = {
+        "select.mode": { options: ["price", "always", "blocked", "scheduled"] },
+        "select.after": { options: ["stay", "price"] },
+        "number.limit": { min: -1000, max: 1000 },
+        "sensor.status": { state_of_charge: 40, targets: { percent: "learning", time: "ok" } },
+    };
+    const entities = Object.fromEntries(
+        Object.entries(all).map(([id, state]): [string, HassEntity] => [id, { entity_id: id, state, attributes: attributes[id] ?? {} }]),
+    );
+    const callWS = vi.fn((message: Record<string, unknown>): Promise<unknown> =>
+        Promise.resolve(String(message.type).endsWith("sessions") ? [session] : { ...base, ...changes }),
+    );
+    const callService = vi.fn(() => Promise.resolve());
+    const card = document.createElement("ev-charge-card");
+    card.setConfig({ type: "custom:ev-charge-card", charger: "entry", ...config });
+    card.hass = { states: entities, callWS: callWS as never, callService, language: "en" };
+    document.body.append(card);
+    await vi.waitFor(() => expect(card.renderRoot.querySelector(".header, .sessions, .message")).not.toBeNull());
+    await card.updateComplete;
+    return { card, callWS, callService };
+}
+
+const find = (card: EvChargeCard, selector: string) => card.renderRoot.querySelector<HTMLElement>(selector);
+
+afterEach(() => document.body.replaceChildren());
+
+describe("the configuration", () => {
+    it("refuses what it doesn't know", () => {
+        const card = document.createElement("ev-charge-card");
+        const set = (config: Record<string, unknown>) => () => card.setConfig({ type: "custom:ev-charge-card", ...config } as never);
+        expect(set({ style: "pie" })).toThrow();
+        expect(set({ history: "maybe" })).toThrow();
+        expect(set({ history_days: 0 })).toThrow();
+        expect(set({ car_entities: "sensor.range" })).toThrow();
+        expect(set({ style: "battery", history: "off", history_days: 60, car_entities: [] })).not.toThrow();
+    });
+
+    it("asks for the charger when it has none", async () => {
+        const { card, callWS } = await mount({ charger: undefined });
+        expect(find(card, ".message")?.textContent).toContain("Choose the charger");
+        expect(callWS).not.toHaveBeenCalled();
+    });
+
+    it("hides the parts switched off", async () => {
+        const { card } = await mount({ show_chart: false, show_modes: false, show_session: false, history: "off" });
+        for (const part of [".plot", ".legend", ".modes", ".facts", ".icon-button"]) {
+            expect(find(card, part)).toBeNull();
+        }
+        expect(find(card, ".header")).not.toBeNull();
+    });
+});
+
+describe("the card", () => {
+    it("chooses a mode, but not the one it has", async () => {
+        const { card, callService } = await mount();
+        const buttons = card.renderRoot.querySelectorAll<HTMLElement>(".modes button");
+        buttons[0].click();
+        buttons[1].click();
+        expect(callService.mock.calls).toEqual([["select", "select_option", { option: "always" }, { entity_id: "select.mode" }]]);
+    });
+
+    it("steps from the number just chosen, before its entity has it", async () => {
+        const { card, callService } = await mount();
+        const plus = () => card.renderRoot.querySelectorAll<HTMLElement>(".stepper button")[1];
+        plus().click();
+        await card.updateComplete;
+        plus().click();
+        expect(callService.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ value: 9 }, { value: 9.5 }]);
+    });
+
+    it("greys out a target that waits for a charge and says why", async () => {
+        const { card } = await mount({}, { "select.mode": "scheduled" });
+        expect(find(card, 'option[value="percent"]')?.hasAttribute("disabled")).toBe(true);
+        expect(find(card, 'option[value="time"]')?.hasAttribute("disabled")).toBe(false);
+        expect(find(card, ".note")?.textContent).toContain("one charge needed");
+    });
+
+    it("keeps the folded settings out of reach until opened", async () => {
+        const { card } = await mount({}, { "select.mode": "scheduled" });
+        expect(find(card, ".fold")?.hasAttribute("inert")).toBe(true);
+        find(card, ".summary")!.click();
+        await card.updateComplete;
+        expect(find(card, ".fold")?.hasAttribute("inert")).toBe(false);
+    });
+
+    it("shows no price anywhere without one", async () => {
+        const last = { ...session, cost: null };
+        const { card } = await mount({ history: "card" }, {}, { price_kind: "none", price_unit: null, last_session: last });
+        await vi.waitFor(() => expect(find(card, ".sessions")).not.toBeNull());
+        expect(find(card, ".body")?.textContent).not.toMatch(/€|price:|Average price/);
+    });
+
+    it("reads the sessions only where the history is", async () => {
+        const types = (callWS: { mock: { calls: Record<string, unknown>[][] } }) => callWS.mock.calls.map(([message]) => message.type);
+        expect(types((await mount()).callWS)).toEqual(["ev_charge_planner/charger"]);
+        const { callWS } = await mount({ history: "only" });
+        expect(new Set(types(callWS))).toEqual(new Set(["ev_charge_planner/charger", "ev_charge_planner/sessions"]));
+    });
+
+    it("says when the charger is gone", async () => {
+        const card = document.createElement("ev-charge-card");
+        card.setConfig({ type: "custom:ev-charge-card", charger: "gone" });
+        card.hass = { states: {}, language: "en", callWS: () => Promise.reject({ code: "not_found" }) };
+        document.body.append(card);
+        await vi.waitFor(() => expect(find(card, ".message")?.textContent).toContain("was not found"));
+    });
+});
+
+describe("the history", () => {
+    it("shows the pointed day's total, until a tap elsewhere", async () => {
+        const { card } = await mount({ history: "only", history_days: 7 });
+        await vi.waitFor(() => expect(find(card, ".day-bars")).not.toBeNull());
+        const bars = find(card, ".day-bars")!;
+        bars.getBoundingClientRect = () => ({ left: 0, width: 70 }) as DOMRect;
+        bars.dispatchEvent(new PointerEvent("pointerdown", { clientX: 69, bubbles: true, composed: true }));
+        await card.updateComplete;
+        expect(find(card, ".tip")?.textContent).toContain("5.0 kWh");
+        document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+        await card.updateComplete;
+        expect(find(card, ".tip")).toBeNull();
+    });
+});
+
+describe("reading", () => {
+    it("keeps what it has over a failure, and drops it for another charger", async () => {
+        const { card, callWS } = await mount();
+        callWS.mockRejectedValue({ code: "unknown_error" });
+        const status: HassEntity = { entity_id: "sensor.status", state: "charging", attributes: {} };
+        card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.status": status } };
+        await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(2));
+        await card.updateComplete;
+        expect(find(card, ".header")).not.toBeNull();
+        card.setConfig({ type: "custom:ev-charge-card", charger: "other" });
+        await vi.waitFor(() => expect(find(card, ".message")?.textContent).toContain("isn't available"));
+    });
+
+    it("leaves out the answer of a charger no longer chosen", async () => {
+        const { card, callWS } = await mount();
+        let answer: (charger: unknown) => void = () => undefined;
+        callWS.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        card.setConfig({ type: "custom:ev-charge-card", charger: "other" });
+        await card.updateComplete;
+        card.setConfig({ type: "custom:ev-charge-card" });
+        answer(base);
+        await new Promise((resolve) => setTimeout(resolve));
+        card.setConfig({ type: "custom:ev-charge-card", charger: undefined, history: "off" });
+        await card.updateComplete;
+        expect((card as unknown as { charger?: Charger }).charger).toBeUndefined();
+    });
+
+    it("isn't drawn again for states it doesn't show", async () => {
+        const { card } = await mount();
+        const update = vi.spyOn(card as unknown as { render(): unknown }, "render");
+        const other: HassEntity = { entity_id: "sensor.other", state: "1", attributes: {} };
+        card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.other": other } };
+        await card.updateComplete;
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it("says when the history can't be read", async () => {
+        const card = document.createElement("ev-charge-card");
+        card.setConfig({ type: "custom:ev-charge-card", charger: "entry", history: "only" });
+        const callWS = (message: Record<string, unknown>) =>
+            String(message.type).endsWith("sessions") ? Promise.reject(new Error()) : Promise.resolve(base);
+        card.hass = { states: {}, language: "en", callWS: callWS as never };
+        document.body.append(card);
+        await vi.waitFor(() => expect(find(card, ".message")?.textContent).toContain("isn't available"));
+    });
+});
