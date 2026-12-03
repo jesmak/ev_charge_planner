@@ -65,6 +65,7 @@
           "plug_entity": "Tieto siitä, onko auto kytketty laturiin",
           "plug_states": "Tilat, joissa auto on kytketty laturiin",
           "location_entity": "Auton sijainti",
+          "home_zone": "Kotisijainti",
           "soc_entity": "Akun varaustaso",
           "capacity": "Täyteen lataukseen kuluva energia",
           "estimate": "Laske varaustaso latauksen aikana",
@@ -73,7 +74,8 @@
         "data_description": {
           "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
           "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
-          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotoa",
+          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista",
+          "home_zone": "Alue, jossa autoa ladataan",
           "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",
           "estimate": "Kun tämä on valittuna, varaustaso lasketaan ladatusta energiasta. Hyödyllinen, kun auto ei päivitä varaustasoa kesken latauksen. Vaatii tiedon kytkennästä, varaustason, täyteen lataukseen kuluvan energian sekä laturin energian tai tehon.",
           "settle": "Kuinka kauan auton varaustason päivittymistä odotetaan kytkemisen jälkeen, ennen kuin sitä aletaan laskea itse",
@@ -202,6 +204,7 @@
           "plug_entity": "Tieto siitä, onko auto kytketty laturiin",
           "plug_states": "Tilat, joissa auto on kytketty laturiin",
           "location_entity": "Auton sijainti",
+          "home_zone": "Kotisijainti",
           "soc_entity": "Akun varaustaso",
           "capacity": "Täyteen lataukseen kuluva energia",
           "estimate": "Laske varaustaso latauksen aikana",
@@ -210,7 +213,8 @@
         "data_description": {
           "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
           "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
-          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotoa",
+          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista",
+          "home_zone": "Alue, jossa autoa ladataan",
           "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",
           "estimate": "Kun tämä on valittuna, varaustaso lasketaan ladatusta energiasta. Hyödyllinen, kun auto ei päivitä varaustasoa kesken latauksen. Vaatii tiedon kytkennästä, varaustason, täyteen lataukseen kuluvan energian sekä laturin energian tai tehon.",
           "settle": "Kuinka kauan auton varaustason päivittymistä odotetaan kytkemisen jälkeen, ennen kuin sitä aletaan laskea itse",
@@ -316,7 +320,7 @@
       "after_scheduled": {
         "name": "Lataustapa ajastuksen jälkeen",
         "state": {
-          "stay": "Pysyy samana",
+          "stay": "Ajastettu",
           "price": "Hintaohjattu",
           "always": "Aina päällä",
           "blocked": "Estetty"
@@ -325,7 +329,7 @@
       "after_always": {
         "name": "Aina päällä auton lähtiessä",
         "state": {
-          "stay": "Pysyy samana",
+          "stay": "Aina päällä",
           "price": "Hintaohjattu",
           "blocked": "Estetty",
           "scheduled": "Ajastettu"
@@ -334,7 +338,7 @@
       "after_blocked": {
         "name": "Estetty auton lähtiessä",
         "state": {
-          "stay": "Pysyy samana",
+          "stay": "Estetty",
           "price": "Hintaohjattu",
           "always": "Aina päällä",
           "scheduled": "Ajastettu"

@@ -68,7 +68,8 @@ An entity that tells something can be a binary sensor, or any entity with the st
 | Name                                       | Type    | Description                                                                                     | Default |
 | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------- | ------- |
 | Whether the car is plugged in              | entity  | If left empty, the car is assumed to be always plugged in                                       |         |
-| Car's location                             | entity  | Needed for changing the mode when the car leaves home                                           |         |
+| Car's location                             | entity  | Needed for changing the mode when the car leaves the home location                              |         |
+| Home location                              | entity  | The zone where the car is charged                                                               | Home    |
 | Battery level                              | entity  | The sensor that shows the battery level in percent                                              |         |
 | Energy for a full charge                   | number  | How much energy the charger gives from empty to full, slightly more than the battery's capacity |         |
 | Calculate the battery level while charging | boolean | For a car that doesn't update its battery level while charging                                  | off     |
@@ -108,7 +109,7 @@ can be followed by a price limit, but the cheapest times can't be chosen in adva
 | Charging target                                            | A battery level, charged energy or charging time, the ones that can be calculated                        |
 | Target battery level, Energy to charge, Charging time      | The target's amount                                                                                      |
 | Mode after the schedule                                    | What the mode changes to when the schedule is done                                                       |
-| Always on when the car leaves, Blocked when the car leaves | What the mode changes to when the car leaves home, when its location is known                            |
+| Always on when the car leaves, Blocked when the car leaves | What the mode changes to when the car leaves the home location, when its location is known               |
 | Charging status                                            | What charging does and why, with the next start, the finish and the plan's energy and cost as attributes |
 | Charge energy, Charge cost                                 | The charge under way                                                                                     |
 | Energy this month, Cost this month                         | The month's charges                                                                                      |
@@ -121,7 +122,7 @@ The Charging event entity has two events. `session_ended` comes when a charge ha
 ## EV charge card
 
 The card shows what charging does and why, its plan, the modes with their settings, the car's figures and the history.
-It has three layouts, the plan over the price curve, the same with a battery bar, and a timeline coloured by price.
+It has two layouts, the plan over the price curve and a timeline coloured by price.
 Only what there is data for is shown. Without coming prices the plan is drawn without them.
 
 Pointing at the chart shows the quarter's price and what the plan does in it. The modes stay on one line at every width,
@@ -134,28 +135,32 @@ written by hand, and `height_mode`, `height` and `max_height` only by hand. In a
 card's height. They are for where there is no layout tab, such as a masonry or panel view, or a stack or other card
 the card is inside, even in a sections view.
 
-| Name               | Type    | Description                                                                                                                                                                                                | Default    |
-| ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `type`             | string  | `custom:ev-charge-card`                                                                                                                                                                                    | required   |
-| `charger`          | string  | The charger, as the id of its entry. The editor lists the chargers by name                                                                                                                                 | required   |
-| `style`            | string  | The layout, `sentence` for the plan over the prices, `battery` with a battery bar above it, or `timeline`                                                                                                  | `sentence` |
-| `history`          | string  | Where the history is. `dialog` opens it from a button, `card` has it in the card, `only` shows nothing else, `off` hides it                                                                                | `dialog`   |
-| `history_days`     | number  | The days in the history, up to 60                                                                                                                                                                          | 14         |
-| `car_entities`     | list    | Any entities, shown as the car's figures                                                                                                                                                                   |            |
-| `show_status`      | boolean | What charging does and why                                                                                                                                                                                 | true       |
-| `show_progress`    | boolean | The energy and cost so far and expected, while charging                                                                                                                                                    | true       |
-| `show_plan`        | boolean | The plan's energy and cost, while not charging                                                                                                                                                             | true       |
-| `show_chart`       | boolean | The chart or the timeline                                                                                                                                                                                  | true       |
-| `show_legend`      | boolean | The chart's legend                                                                                                                                                                                         | true       |
-| `show_modes`       | boolean | The charging modes                                                                                                                                                                                         | true       |
-| `show_settings`    | boolean | The mode's settings                                                                                                                                                                                        | true       |
-| `show_car`         | boolean | The car's figures                                                                                                                                                                                          | true       |
-| `show_session`     | boolean | The figures of the charge under way, or of the last one and the month                                                                                                                                      | true       |
-| `height_mode`      | string  | How tall the card is. `auto` fits its content, `fixed` keeps it at `height`, `max` lets it grow up to `max_height`. Held, everything under the status scrolls. Rows set in the layout tab are used instead | `auto`     |
-| `height`           | number  | The card's height in pixels, for `fixed`                                                                                                                                                                   |            |
-| `max_height`       | number  | The card's greatest height in pixels, for `max`                                                                                                                                                            |            |
-| `row_step`         | string  | How the card rounds its height on automatic rows in a sections view. `full` rounds it up to whole rows, `half` to half rows                                                                                | `full`     |
-| `scroll_indicator` | string  | How a held card shows that there is more. `both` fades the edges and shows a thin scrollbar, `fade` only fades, `scrollbar` only shows the scrollbar                                                       | `both`     |
+| Name               | Type    | Description                                                                                                                                                                                                | Default  |
+| ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `type`             | string  | `custom:ev-charge-card`                                                                                                                                                                                    | required |
+| `charger`          | string  | The charger, as the id of its entry. The editor lists the chargers by name                                                                                                                                 | required |
+| `style`            | string  | The layout, `chart` for the plan over the prices, or `timeline`                                                                                                                                            | `chart`  |
+| `car_entities`     | list    | Any entities, shown as the car's figures                                                                                                                                                                   |          |
+| `show_status`      | boolean | What charging does and why                                                                                                                                                                                 | true     |
+| `show_battery`     | boolean | A bar of the battery level with the target, when the level is known. It takes the place of the progress bar while charging                                                                                 | true     |
+| `show_progress`    | boolean | The energy and cost so far and expected, while charging                                                                                                                                                    | true     |
+| `show_plan`        | boolean | The plan's energy and cost, while not charging                                                                                                                                                             | true     |
+| `show_chart`       | boolean | The chart or the timeline                                                                                                                                                                                  | true     |
+| `show_legend`      | boolean | The chart's legend                                                                                                                                                                                         | true     |
+| `show_modes`       | boolean | The charging modes                                                                                                                                                                                         | true     |
+| `show_settings`    | boolean | The mode's settings                                                                                                                                                                                        | true     |
+| `show_car`         | boolean | The car's figures                                                                                                                                                                                          | true     |
+| `show_session`     | boolean | The figures of the charge under way, or of the last one and the month                                                                                                                                      | true     |
+| `show_history`     | boolean | The history of charges                                                                                                                                                                                     | true     |
+| `history`          | string  | Where the history is. `button` opens it in a popup, `card` has it in the card                                                                                                                              | `card`   |
+| `history_days`     | number  | The days in the history, up to 60                                                                                                                                                                          | 14       |
+| `height_mode`      | string  | How tall the card is. `auto` fits its content, `fixed` keeps it at `height`, `max` lets it grow up to `max_height`. Held, everything under the status scrolls. Rows set in the layout tab are used instead | `auto`   |
+| `height`           | number  | The card's height in pixels, for `fixed`                                                                                                                                                                   |          |
+| `max_height`       | number  | The card's greatest height in pixels, for `max`                                                                                                                                                            |          |
+| `row_step`         | string  | How the card rounds its height on automatic rows in a sections view. `full` rounds it up to whole rows, `half` to half rows                                                                                | `full`   |
+| `scroll_indicator` | string  | How a held card shows that there is more. `both` fades the edges and shows a thin scrollbar, `fade` only fades, `scrollbar` only shows the scrollbar                                                       | `both`   |
+
+A card of nothing but the history is one with the other parts switched off.
 
 The colour of charging is the theme's `--success-color`, or its `--ev-charge-color`.
 
@@ -174,13 +179,13 @@ actions:
       message: The charger isn't doing what it should
 ```
 
-The card with a battery bar and the history in the card:
+The card with the timeline and the history behind a button:
 
 ```yaml
 type: custom:ev-charge-card
 charger: 01JEXAMPLECHARGER00000000
-style: battery
-history: card
+style: timeline
+history: button
 car_entities:
   - sensor.example_car_range
   - lock.example_car

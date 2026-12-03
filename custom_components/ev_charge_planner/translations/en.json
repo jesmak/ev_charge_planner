@@ -65,6 +65,7 @@
           "plug_entity": "Whether the car is plugged in",
           "plug_states": "States in which the car is plugged in",
           "location_entity": "Car's location",
+          "home_zone": "Home location",
           "soc_entity": "Battery level",
           "capacity": "Energy for a full charge",
           "estimate": "Calculate the battery level while charging",
@@ -73,7 +74,8 @@
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
-          "location_entity": "Needed if you want the mode to change when the car leaves home",
+          "location_entity": "Needed if you want the mode to change when the car leaves the home location",
+          "home_zone": "The zone where the car is charged",
           "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",
           "estimate": "When this is on, the battery level is calculated from the charged energy. Useful when the car doesn't update its battery level while charging. Needs to know whether the car is plugged in, the battery level, the energy for a full charge, and the charger's energy or power.",
           "settle": "How long to wait after plugging in for the car's battery level to update before calculating it",
@@ -202,6 +204,7 @@
           "plug_entity": "Whether the car is plugged in",
           "plug_states": "States in which the car is plugged in",
           "location_entity": "Car's location",
+          "home_zone": "Home location",
           "soc_entity": "Battery level",
           "capacity": "Energy for a full charge",
           "estimate": "Calculate the battery level while charging",
@@ -210,7 +213,8 @@
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
-          "location_entity": "Needed if you want the mode to change when the car leaves home",
+          "location_entity": "Needed if you want the mode to change when the car leaves the home location",
+          "home_zone": "The zone where the car is charged",
           "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",
           "estimate": "When this is on, the battery level is calculated from the charged energy. Useful when the car doesn't update its battery level while charging. Needs to know whether the car is plugged in, the battery level, the energy for a full charge, and the charger's energy or power.",
           "settle": "How long to wait after plugging in for the car's battery level to update before calculating it",
@@ -316,7 +320,7 @@
       "after_scheduled": {
         "name": "Mode after the schedule",
         "state": {
-          "stay": "Stays as it is",
+          "stay": "Scheduled",
           "price": "By price",
           "always": "Always on",
           "blocked": "Blocked"
@@ -325,7 +329,7 @@
       "after_always": {
         "name": "Always on when the car leaves",
         "state": {
-          "stay": "Stays as it is",
+          "stay": "Always on",
           "price": "By price",
           "blocked": "Blocked",
           "scheduled": "Scheduled"
@@ -334,7 +338,7 @@
       "after_blocked": {
         "name": "Blocked when the car leaves",
         "state": {
-          "stay": "Stays as it is",
+          "stay": "Blocked",
           "price": "By price",
           "always": "Always on",
           "scheduled": "Scheduled"

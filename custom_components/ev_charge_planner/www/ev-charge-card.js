@@ -905,8 +905,8 @@ var en_default = {
     invalid_height: "Invalid height. The heights (height and max_height) must be positive numbers of pixels, and height_mode auto, fixed or max.",
     invalid_row_step: "Invalid rounding. The rounding (row_step) must be full or half.",
     invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar.",
-    invalid_style: "Invalid style. It must be sentence, battery or timeline.",
-    invalid_history: "Invalid history. It must be dialog, card, only or off.",
+    invalid_style: "Invalid style. It must be chart or timeline.",
+    invalid_history: "Invalid history. It must be button or card.",
     invalid_history_days: "Invalid history_days. It must be a whole number from 1 to 60.",
     invalid_car_entities: "Invalid car_entities. It must be a list of entities.",
     no_charger: "Choose the charger in the card's settings",
@@ -948,7 +948,7 @@ var en_default = {
     latest: "Starts at {time} at the latest",
     limit: "The limit is {limit}",
     cheaper: "Waiting for cheaper electricity",
-    until_leaves: "Until the car leaves home",
+    until_leaves: "Until the car leaves the home location",
     unreachable: "Can't reach the target in time"
   },
   card: {
@@ -958,7 +958,7 @@ var en_default = {
     cost: "Cost",
     mean_price: "Average price",
     color_note: "The colour shows the average price",
-    no_sessions: "No charges",
+    no_sessions: "No charging history",
     close: "Close",
     plan: "Plan",
     about: "about {cost}",
@@ -992,30 +992,39 @@ var en_default = {
     target_energy: "Charged energy",
     target_time: "Charging time",
     afterwards: "Afterwards",
-    stay: "Stays as it is",
     learning: "Learning the charging power, one charge needed",
-    summary_ready: "Ready by {time}, {target}",
-    summary_window: "{start}\u2013{end}",
     less: "Less",
     more: "More",
-    modes: "Charging mode"
+    modes: "Charging mode",
+    settings: "Settings"
+  },
+  info: {
+    price: "The car charges when the price of electricity is under {limit}.",
+    always: "Charging is always on, whatever the price of electricity.",
+    always_changes: "Charging is always on. The mode changes to {mode} when the car leaves the home location.",
+    blocked: "Charging is blocked, even when the car is plugged in.",
+    blocked_changes: "Charging is blocked. The mode changes to {mode} when the car leaves the home location.",
+    window: "The car charges between {start} and {end}, whatever the price of electricity",
+    percent: "The car is charged so that the battery level is {target} by {time}",
+    percent_cheapest: "The car is charged at the cheapest times so that the battery level is {target} by {time}",
+    amount: "The car is charged for {target} in all, so that charging is done by {time}",
+    amount_cheapest: "The car is charged at the cheapest times for {target} in all, so that charging is done by {time}",
+    then: "{what}, after which the mode changes to {mode}"
   },
   editor: {
     charger: "Charger",
     style: "Layout",
-    style_sentence: "Plan over prices",
-    style_battery: "Battery",
+    style_chart: "Plan over prices",
     style_timeline: "Timeline",
-    history: "History",
-    history_dialog: "Behind a button",
+    history: "How the history is shown",
+    history_button: "Behind a button",
     history_card: "In the card",
-    history_only: "Only the history",
-    history_off: "Hidden",
-    history_days: "Days in the history",
+    history_days: "Length of the charging history in days",
     car_entities: "Car's figures",
     car_entities_helper: "Any entities, such as the battery level or the range",
     parts: "Parts shown",
     show_status: "Charging status",
+    show_battery: "Battery level",
     show_progress: "Progress while charging",
     show_plan: "Plan's energy and cost",
     show_chart: "Chart",
@@ -1024,6 +1033,7 @@ var en_default = {
     show_settings: "Mode's settings",
     show_car: "Car's figures",
     show_session: "Charges' figures",
+    show_history: "Charging history",
     row_step: "Height's rounding",
     row_step_full: "Whole rows",
     row_step_half: "Half rows",
@@ -1043,8 +1053,8 @@ var fi_default = {
     invalid_height: "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikselein\xE4, ja korkeustilan (height_mode) auto, fixed tai max.",
     invalid_row_step: "Virheellinen py\xF6ristys. Py\xF6ristyksen (row_step) on oltava full tai half.",
     invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
-    invalid_style: "Virheellinen style. Sen on oltava sentence, battery tai timeline.",
-    invalid_history: "Virheellinen history. Sen on oltava dialog, card, only tai off.",
+    invalid_style: "Virheellinen style. Sen on oltava chart tai timeline.",
+    invalid_history: "Virheellinen history. Sen on oltava button tai card.",
     invalid_history_days: "Virheellinen history_days. Sen on oltava kokonaisluku v\xE4lilt\xE4 1\u201360.",
     invalid_car_entities: "Virheellinen car_entities. Sen on oltava lista entiteeteist\xE4.",
     no_charger: "Valitse laturi kortin asetuksista",
@@ -1086,7 +1096,7 @@ var fi_default = {
     latest: "Alkaa viimeist\xE4\xE4n klo {time}",
     limit: "Raja on {limit}",
     cheaper: "Odottaa halvempaa s\xE4hk\xF6\xE4",
-    until_leaves: "Kunnes auto l\xE4htee kotoa",
+    until_leaves: "Kunnes auto l\xE4htee kotisijainnista",
     unreachable: "Tavoitetta ei saavuteta ajoissa"
   },
   card: {
@@ -1096,7 +1106,7 @@ var fi_default = {
     cost: "Hinta",
     mean_price: "Keskihinta",
     color_note: "V\xE4ri kertoo keskihinnan",
-    no_sessions: "Ei latauksia",
+    no_sessions: "Ei lataushistoriaa",
     close: "Sulje",
     plan: "Suunnitelma",
     about: "noin {cost}",
@@ -1130,30 +1140,39 @@ var fi_default = {
     target_energy: "Ladattu energia",
     target_time: "Latauksen kesto",
     afterwards: "Sen j\xE4lkeen",
-    stay: "Pysyy samana",
     learning: "Oppii lataustehoa, tarvitaan yksi lataus",
-    summary_ready: "Valmis klo {time}, {target}",
-    summary_window: "Klo {start}\u2013{end}",
     less: "V\xE4hemm\xE4n",
     more: "Enemm\xE4n",
-    modes: "Lataustapa"
+    modes: "Lataustapa",
+    settings: "Asetukset"
+  },
+  info: {
+    price: "Autoa ladataan, kun s\xE4hk\xF6n hinta on alle {limit}.",
+    always: "Lataus on aina p\xE4\xE4ll\xE4, s\xE4hk\xF6n hinnasta riippumatta.",
+    always_changes: "Lataus on aina p\xE4\xE4ll\xE4. Lataustavaksi vaihdetaan {mode}, kun auto l\xE4htee kotisijainnista.",
+    blocked: "Lataus on estetty, vaikka auto olisi kytketty.",
+    blocked_changes: "Lataus on estetty. Lataustavaksi vaihdetaan {mode}, kun auto l\xE4htee kotisijainnista.",
+    window: "Autoa ladataan klo {start}\u2013{end} s\xE4hk\xF6n hinnasta riippumatta",
+    percent: "Autoa ladataan niin, ett\xE4 akun varaus on {target} klo {time} menness\xE4",
+    percent_cheapest: "Autoa ladataan halvimpina ajankohtina niin, ett\xE4 akun varaus on {target} klo {time} menness\xE4",
+    amount: "Autoa ladataan yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
+    amount_cheapest: "Autoa ladataan halvimpina ajankohtina yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
+    then: "{what}, jonka j\xE4lkeen lataustavaksi vaihdetaan {mode}"
   },
   editor: {
     charger: "Laturi",
     style: "Ulkoasu",
-    style_sentence: "Suunnitelma ja hinnat",
-    style_battery: "Akku",
+    style_chart: "Suunnitelma ja hinnat",
     style_timeline: "Aikajana",
-    history: "Historia",
-    history_dialog: "Painikkeen takana",
+    history: "Lataushistorian n\xE4ytt\xF6tapa",
+    history_button: "Painikkeen takana",
     history_card: "Kortissa",
-    history_only: "Pelkk\xE4 historia",
-    history_off: "Piilossa",
-    history_days: "Historian p\xE4iv\xE4t",
+    history_days: "Lataushistorian pituus p\xE4iviss\xE4",
     car_entities: "Auton tiedot",
     car_entities_helper: "Mit\xE4 tahansa entiteettej\xE4, esimerkiksi varaustaso tai toimintamatka",
     parts: "N\xE4ytett\xE4v\xE4t osat",
     show_status: "Latauksen tila",
+    show_battery: "Akun varaustaso",
     show_progress: "Latauksen eteneminen",
     show_plan: "Suunnitelman energia ja hinta",
     show_chart: "Kaavio",
@@ -1162,6 +1181,7 @@ var fi_default = {
     show_settings: "Lataustavan asetukset",
     show_car: "Auton tiedot",
     show_session: "Latausten tiedot",
+    show_history: "Lataushistoria",
     row_step: "Korkeuden py\xF6ristys",
     row_step_full: "Kokonaiset rivit",
     row_step_half: "Puolikkaat rivit",
@@ -1306,11 +1326,12 @@ function tidyRowStep(config) {
 }
 
 // src/types.ts
-var LAYOUTS = ["sentence", "battery", "timeline"];
-var HISTORIES = ["dialog", "card", "only", "off"];
+var LAYOUTS = ["chart", "timeline"];
+var HISTORIES = ["button", "card"];
 var DEFAULT_HISTORY_DAYS = 14;
 var PARTS = [
   "show_status",
+  "show_battery",
   "show_progress",
   "show_plan",
   "show_chart",
@@ -1318,13 +1339,14 @@ var PARTS = [
   "show_modes",
   "show_settings",
   "show_car",
-  "show_session"
+  "show_session",
+  "show_history"
 ];
 
 // src/editor.ts
 var DEFAULTS = {
-  style: "sentence",
-  history: "dialog",
+  style: "chart",
+  history: "card",
   history_days: DEFAULT_HISTORY_DAYS,
   ...Object.fromEntries(PARTS.map((part) => [part, true]))
 };
@@ -1333,23 +1355,18 @@ function schema(config, text) {
     name,
     selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
   });
-  const history = config.history ?? "dialog";
-  const charging = history !== "only";
   return [
     { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
-    ...charging ? [select("style", LAYOUTS)] : [],
-    select("history", HISTORIES),
-    ...history === "off" ? [] : [{ name: "history_days", selector: { number: { min: 1, max: 60, mode: "box" } } }],
-    ...charging ? [
-      { name: "car_entities", selector: { entity: { multiple: true } } },
-      {
-        name: "parts",
-        type: "expandable",
-        flatten: true,
-        title: text("editor.parts"),
-        schema: PARTS.map((name) => ({ name, selector: { boolean: {} } }))
-      }
-    ] : [],
+    select("style", LAYOUTS),
+    {
+      name: "parts",
+      type: "expandable",
+      flatten: true,
+      title: text("editor.parts"),
+      schema: PARTS.map((name) => ({ name, selector: { boolean: {} } }))
+    },
+    ...config.show_car ?? true ? [{ name: "car_entities", selector: { entity: { multiple: true } } }] : [],
+    ...config.show_history ?? true ? [select("history", HISTORIES), { name: "history_days", selector: { number: { min: 1, max: 60, mode: "box" } } }] : [],
     ...rowStepSchema(config, text),
     ...scrollIndicatorSchema(text)
   ];
@@ -1495,7 +1512,6 @@ var cardStyles = [
             --charged-color: color-mix(in srgb, var(--charge-color) 50%, var(--card-background-color, #fff));
             --idle-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
             --past-color: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
-            --slide: var(--ha-animation-duration-normal, 250ms);
         }
         ha-card {
             /* A popup may reach over the card's edge, so nothing is cut. */
@@ -1504,9 +1520,6 @@ var cardStyles = [
             display: flex;
             flex-direction: column;
             box-sizing: border-box;
-        }
-        ha-card.sliding {
-            transition: min-height var(--slide) ease;
         }
         .content {
             flex: 1 0 auto;
@@ -1805,6 +1818,8 @@ var cardStyles = [
             display: flex;
             flex-wrap: wrap;
             column-gap: 14px;
+            /* Keeps its line when a mode has nothing to tell, so choosing one doesn't move the modes. */
+            min-height: 20px;
             font-size: 12px;
             line-height: 20px;
             color: var(--secondary-text-color);
@@ -1868,10 +1883,8 @@ var cardStyles = [
         }
         .modes button.on {
             color: var(--primary-text-color);
-            font-weight: 500;
             background: color-mix(in srgb, var(--primary-color) 28%, transparent);
         }
-        /* Measured in the bold of the chosen one, so choosing never makes the line too long. */
         .ghost {
             position: absolute;
             visibility: hidden;
@@ -1884,16 +1897,34 @@ var cardStyles = [
         }
         .ghost > div {
             flex: none;
-            font-weight: 500;
         }
         .ghost ha-icon {
             flex: none;
             width: 18px;
         }
         .settings {
-            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 44px;
+            padding: 6px 4px 6px 12px;
+            box-sizing: border-box;
             border-radius: 10px;
             background: var(--plot-ground);
+            font-size: 13px;
+            line-height: 18px;
+        }
+        .explanations {
+            flex: 1;
+            min-width: 0;
+            display: grid;
+            align-items: center;
+        }
+        .explanations > span {
+            grid-area: 1 / 1;
+        }
+        .unseen {
+            visibility: hidden;
         }
         .row {
             display: flex;
@@ -1916,45 +1947,6 @@ var cardStyles = [
             padding-bottom: 10px;
             font-size: 12px;
             color: var(--secondary-text-color);
-        }
-        .summary {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            width: 100%;
-            min-height: 40px;
-            padding: 4px 0;
-            border: 0;
-            background: none;
-            text-align: left;
-            font-size: 13px;
-            --mdc-icon-size: 18px;
-        }
-        .summary span {
-            flex: 1;
-            min-width: 0;
-        }
-        .summary ha-icon {
-            flex: none;
-            color: var(--secondary-text-color);
-        }
-        .chevron {
-            transition: transform var(--slide) ease;
-        }
-        .chevron.open {
-            transform: rotate(180deg);
-        }
-        .fold {
-            display: grid;
-            grid-template-rows: 0fr;
-            transition: grid-template-rows var(--slide) ease;
-        }
-        .fold.open {
-            grid-template-rows: 1fr;
-        }
-        .folded {
-            min-height: 0;
-            overflow: hidden;
         }
         .choice {
             display: flex;
@@ -1988,6 +1980,27 @@ var cardStyles = [
             font: inherit;
             font-size: 13px;
             color-scheme: light dark;
+        }
+        .select {
+            position: relative;
+            display: inline-flex;
+            max-width: 100%;
+        }
+        .select select {
+            appearance: none;
+            padding-right: 30px;
+            text-overflow: ellipsis;
+        }
+        .select ha-icon {
+            position: absolute;
+            right: 8px;
+            top: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            color: var(--secondary-text-color);
+            pointer-events: none;
+            --mdc-icon-size: 18px;
         }
         option {
             background: var(--card-background-color, #fff);
@@ -2042,6 +2055,10 @@ var cardStyles = [
             color: var(--secondary-text-color);
         }
         /* Four in a line only where their names fit. */
+        /* Wide enough for a long word of an entity's name. */
+        .facts.named .fact {
+            flex-basis: 98px;
+        }
         @container (max-width: 440px) {
             .facts.four .fact {
                 flex-basis: 40%;
@@ -2050,9 +2067,17 @@ var cardStyles = [
         .fact b,
         .fact span {
             display: block;
-            white-space: nowrap;
             overflow: hidden;
+        }
+        .fact b {
+            white-space: nowrap;
             text-overflow: ellipsis;
+        }
+        .fact span {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow-wrap: anywhere;
         }
         .fact b {
             font-size: 14px;
@@ -2075,7 +2100,8 @@ var cardStyles = [
         .history-title .title {
             flex: 1;
         }
-        .ruled {
+        /* Nothing is above it when the other parts are switched off. */
+        .ruled:not(:first-child) {
             padding-top: 12px;
             border-top: 1px solid var(--divider-color);
         }
@@ -2159,13 +2185,6 @@ var cardStyles = [
             gap: ${GAP}px;
             padding: 20px;
         }
-        @media (prefers-reduced-motion: reduce) {
-            ha-card.sliding,
-            .fold,
-            .chevron {
-                transition: none;
-            }
-        }
     `
 ];
 
@@ -2185,9 +2204,6 @@ var EvChargeCard = class extends i4 {
     super();
     this.sessionsFailed = false;
     this.now = Date.now();
-    this.unfolded = false;
-    this.sliding = false;
-    this.dialog = false;
     this.modeForm = "both";
     this.pending = {};
     this.filled = 0;
@@ -2204,25 +2220,18 @@ var EvChargeCard = class extends i4 {
         this.pointedDay = void 0;
       }
     };
-    this.fold = () => {
-      this.unfolded = !this.unfolded;
-      this.sliding = true;
-      window.clearTimeout(this.slide);
-      this.slide = window.setTimeout(() => this.sliding = false, 1e3);
-    };
-    this.slid = (event) => {
-      if (event.propertyName === "grid-template-rows" && event.target === event.currentTarget) {
-        window.clearTimeout(this.slide);
-        this.sliding = false;
-      }
+    this.openSettings = async () => {
+      this.dialog = "settings";
+      await this.updateComplete;
+      this.renderRoot.querySelector("dialog")?.showModal();
     };
     this.openHistory = async () => {
-      this.dialog = true;
+      this.dialog = "history";
       void this.readSessions();
       await this.updateComplete;
       this.renderRoot.querySelector("dialog")?.showModal();
     };
-    this.closeHistory = () => {
+    this.closeDialog = () => {
       this.renderRoot.querySelector("dialog")?.close();
     };
     new ScrollFade(
@@ -2304,14 +2313,12 @@ var EvChargeCard = class extends i4 {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.clearInterval(this.timer);
-    window.clearTimeout(this.slide);
     window.removeEventListener("pointerdown", this.outside);
     this.resizes?.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
     this.pointed = void 0;
     this.pointedDay = void 0;
-    this.sliding = false;
-    this.dialog = false;
+    this.dialog = void 0;
   }
   /** Home Assistant hands over a new `hass` on every state change, most of which the card doesn't show. */
   shouldUpdate(changed) {
@@ -2354,15 +2361,8 @@ var EvChargeCard = class extends i4 {
     return this.card(this.charger);
   }
   card(charger) {
-    if (this.place() === "only") {
-      return b2`<ha-card class=${this.cardClass()} style=${this.cardStyle()}>
-                <div class="content">
-                    <div class="part history-title">${this.text("card.charges")}${this.daysLabel()}</div>
-                    <div class="body">${this.history(charger)}</div>
-                </div>
-            </ha-card>`;
-    }
-    const style = this.config.style ?? "sentence";
+    const battery = this.shows("show_battery") && this.soc() !== void 0;
+    const strip = this.config.style === "timeline" || !charger.forecast;
     const list = slots(charger, this.now, this.zone());
     const charging = this.entity("status")?.state === "charging";
     return b2`
@@ -2370,11 +2370,11 @@ var EvChargeCard = class extends i4 {
                 <div class="content">
                     ${this.header(charger)}
                     <div class="body">
-                        ${style === "battery" ? this.battery(charger) : A}
-                        ${charging && this.shows("show_progress") ? this.progress(charger, style === "battery" && this.soc() !== void 0) : A}
+                        ${battery ? this.battery(charger) : A}
+                        ${charging && this.shows("show_progress") ? this.progress(charger, battery) : A}
                         ${!charging && this.shows("show_plan") ? this.plan(charger) : A}
-                        ${this.shows("show_chart") ? style === "timeline" || !charger.forecast ? this.strip(charger, list) : this.curve(charger, list) : A}
-                        ${this.shows("show_chart") && this.shows("show_legend") ? this.legend(charger, list, style === "timeline" || !charger.forecast) : A}
+                        ${this.shows("show_chart") ? strip ? this.strip(charger, list) : this.curve(charger, list) : A}
+                        ${this.shows("show_chart") && this.shows("show_legend") ? this.legend(charger, list, strip) : A}
                         ${this.shows("show_modes") ? this.modes() : A}
                         ${this.shows("show_settings") ? this.settings(charger) : A} ${this.shows("show_car") ? this.car() : A}
                         ${this.shows("show_session") ? this.session(charger, charging) : A}
@@ -2382,12 +2382,14 @@ var EvChargeCard = class extends i4 {
                                       ${this.history(charger)}` : A}
                     </div>
                 </div>
-                ${this.dialog ? this.historyDialog(charger) : A}
+                ${this.dialog === "history" ? this.historyDialog(charger) : A}
+                ${this.dialog === "settings" ? this.settingsDialog(charger) : A}
             </ha-card>
         `;
   }
+  /** Where the history is, if it is shown. */
   place() {
-    return this.config?.history ?? "dialog";
+    return this.shows("show_history") ? this.config?.history ?? "card" : void 0;
   }
   shows(part) {
     return this.config?.[part] ?? true;
@@ -2413,7 +2415,7 @@ var EvChargeCard = class extends i4 {
   }
   // The header
   header(charger) {
-    const button = this.place() === "dialog" ? b2`<button
+    const button = this.place() === "button" ? b2`<button
                       type="button"
                       class="icon-button"
                       title=${this.text("card.history")}
@@ -2498,7 +2500,9 @@ var EvChargeCard = class extends i4 {
   plan(charger) {
     const energy = this.attribute("planned_energy");
     if (typeof energy !== "number") {
-      return A;
+      const status = this.entity("status")?.state ?? "";
+      const none = ["not_plugged", "full", "unavailable", "unknown", ""].includes(status);
+      return none || typeof this.attribute("charging_power") !== "number" ? A : b2`<div class="part line"><span>${this.text("card.plan")}</span><b>–</b></div>`;
     }
     const cost = this.attribute("planned_cost");
     const parts = [`${this.number(energy, 1)} kWh`];
@@ -2646,7 +2650,7 @@ var EvChargeCard = class extends i4 {
     const priced = list.some((slot) => slot.price !== void 0);
     const deadline = this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS);
     return b2`<div class="part legend">
-            <span><i class="dot planned"></i>${this.text("card.charges_now")}</span>
+            ${list.some((slot) => slot.planned) ? b2`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>` : A}
             ${list.some((slot) => slot.charged) ? b2`<span><i class="dot charged"></i>${this.text("card.charged")}</span>` : A}
             ${!strip && this.entity("mode")?.state === "price" && charger.forecast ? b2`<span><i class="dash"></i>${this.text("card.limit")}</span>` : A}
             ${deadline === void 0 ? A : b2`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`}
@@ -2690,69 +2694,84 @@ var EvChargeCard = class extends i4 {
     )}
         </div>`;
   }
+  /** What the mode does. As high as the longest mode's text, so choosing a mode doesn't move the modes. */
   settings(charger) {
-    const mode = this.entity("mode")?.state;
-    if (mode === "price") {
-      return b2`<div class="part settings">
-                <div class="row">
-                    <span>${this.text("card.price_limit")}</span
-                    >${this.stepper("limit", charger.price_scale < 1 ? 0.5 : 0.01, charger.price_unit ?? "")}
-                </div>
-            </div>`;
-    }
-    if (mode === "always" || mode === "blocked") {
-      return this.entity(`after_${mode}`) ? b2`<div class="part settings">
-                      <div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>
-                  </div>` : A;
-    }
-    if (mode !== "scheduled") {
+    const entity = this.entity("mode");
+    const options = entity?.attributes.options;
+    if (!entity || !Array.isArray(options) || !options.includes(entity.state)) {
       return A;
     }
-    const ready = this.entity("schedule")?.state === "ready_by";
-    return b2`<div class="part settings foldable">
-            <button type="button" class="summary" aria-expanded=${this.unfolded} @click=${this.fold}>
-                <ha-icon icon="mdi:tune-variant"></ha-icon>
-                <span>${this.summary(ready)}</span>
-                <ha-icon class="chevron ${this.unfolded ? "open" : ""}" icon="mdi:chevron-down"></ha-icon>
-            </button>
-            <div class="fold ${this.unfolded ? "open" : ""}" ?inert=${!this.unfolded} @transitionend=${this.slid}>
-                <div class="folded">
-                    <div class="fold-content">
-                        <div class="row">
-                            <span class="choice" role="group">
-                                ${["ready_by", "window"].map(
-      (kind) => b2`<button
-                                            type="button"
-                                            class=${kind === "ready_by" === ready ? "on" : ""}
-                                            aria-pressed=${kind === "ready_by" === ready}
-                                            @click=${() => this.select("schedule", kind)}
-                                        >
-                                            ${this.text(`card.schedule_${kind}`)}
-                                        </button>`
+    const label = this.text("card.settings");
+    return b2`<div class="part settings">
+            <div class="explanations">
+                ${options.map(
+      (mode) => mode === entity.state ? b2`<span class="explanation">${this.explanation(mode, charger)}</span>` : b2`<span class="unseen" aria-hidden="true">${this.explanation(mode, charger)}</span>`
     )}
-                            </span>
-                        </div>
-                        ${ready ? b2`<div class="row">
-                                          <span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}
-                                      </div>
-                                      ${this.target()}` : b2`<div class="row">
-                                          <span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}
-                                      </div>
-                                      <div class="row">
-                                          <span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}
-                                      </div>`}
-                        <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
-                    </div>
-                </div>
             </div>
+            ${this.hasSettings(entity.state) ? b2`<button type="button" class="icon-button gear" title=${label} aria-label=${label} @click=${this.openSettings}>
+                          <ha-icon icon="mdi:cog-outline"></ha-icon>
+                      </button>` : A}
         </div>`;
   }
-  summary(ready) {
-    const clock2 = (key) => this.entityClock(this.entity(key)?.state);
-    if (!ready) {
-      return this.text("card.summary_window", { start: clock2("window_start"), end: clock2("window_end") });
+  hasSettings(mode) {
+    return mode === "price" || mode === "scheduled" || this.entity(`after_${mode}`) !== void 0;
+  }
+  /** What a mode does, with the settings as they are now. */
+  explanation(mode, charger) {
+    const set = this.entity(`after_${mode}`)?.state ?? "";
+    const after = MODE_ICONS[set] === void 0 ? void 0 : this.text(`mode.${set}`);
+    if (mode === "scheduled") {
+      const what = this.schedule(charger);
+      return `${after ? this.text("info.then", { what, mode: after }) : what}.`;
     }
-    return this.text("card.summary_ready", { time: clock2("ready_by"), target: this.targetText() });
+    const limit = this.value("limit");
+    const price = limit === void 0 ? "\u2013" : `${this.number(limit, 0, 3)} ${charger.price_unit ?? ""}`.trim();
+    return this.text(after ? `info.${mode}_changes` : `info.${mode}`, { limit: price, mode: after ?? "" });
+  }
+  schedule(charger) {
+    const clock2 = (key) => this.entityClock(this.entity(key)?.state);
+    if (this.entity("schedule")?.state !== "ready_by") {
+      return this.text("info.window", { start: clock2("window_start"), end: clock2("window_end") });
+    }
+    const kind = this.entity("target")?.state === "percent" ? "percent" : "amount";
+    return this.text(charger.forecast ? `info.${kind}_cheapest` : `info.${kind}`, {
+      target: this.targetText(),
+      time: clock2("ready_by")
+    });
+  }
+  fields(mode, charger) {
+    if (mode === "price") {
+      return b2`<div class="row">
+                <span>${this.text("card.price_limit")}</span
+                >${this.stepper("limit", charger.price_scale < 1 ? 0.5 : 0.01, charger.price_unit ?? "")}
+            </div>`;
+    }
+    if (mode !== "scheduled") {
+      return b2`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>`;
+    }
+    const ready = this.entity("schedule")?.state === "ready_by";
+    return b2`<div class="row">
+                <span class="choice" role="group">
+                    ${["ready_by", "window"].map(
+      (kind) => b2`<button
+                                type="button"
+                                class=${kind === "ready_by" === ready ? "on" : ""}
+                                aria-pressed=${kind === "ready_by" === ready}
+                                @click=${() => this.select("schedule", kind)}
+                            >
+                                ${this.text(`card.schedule_${kind}`)}
+                            </button>`
+    )}
+                </span>
+            </div>
+            ${ready ? b2`<div class="row"><span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}</div>
+                          ${this.target()}` : b2`<div class="row"><span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}</div>
+                          <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`}
+            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>`;
+  }
+  settingsDialog(charger) {
+    const mode = this.entity("mode")?.state ?? "";
+    return this.hasSettings(mode) ? this.popup(this.text(`mode.${mode}`), b2`<div>${this.fields(mode, charger)}</div>`) : A;
   }
   targetText() {
     const kind = this.entity("target")?.state ?? "";
@@ -2767,17 +2786,19 @@ var EvChargeCard = class extends i4 {
     const learning = Object.values(targets).includes("learning");
     return b2`<div class="row">
                 <span>${this.text("card.target_label")}</span>
-                <select
-                    aria-label=${this.text("card.target_label")}
-                    .value=${kind}
-                    @change=${(event) => this.select("target", event.target.value)}
-                >
-                    ${Object.entries(targets).map(
+                <span class="select"
+                    ><select
+                        aria-label=${this.text("card.target_label")}
+                        .value=${kind}
+                        @change=${(event) => this.select("target", event.target.value)}
+                    >
+                        ${Object.entries(targets).map(
       ([target, known]) => b2`<option value=${target} ?selected=${target === kind} ?disabled=${known !== "ok"}>
-                                ${this.text(`card.target_${target}`)}
-                            </option>`
-    )}
-                </select>
+                                    ${this.text(`card.target_${target}`)}
+                                </option>`
+    )}</select
+                    ><ha-icon icon="mdi:chevron-down"></ha-icon
+                ></span>
                 ${steps[kind] ? this.stepper(`target_${kind}`, ...steps[kind]) : A}
             </div>
             ${learning ? b2`<div class="note">${this.text("card.learning")}</div>` : A}`;
@@ -2789,16 +2810,18 @@ var EvChargeCard = class extends i4 {
     if (!entity || !Array.isArray(options)) {
       return A;
     }
-    return b2`<select
-            aria-label=${this.text(mode === "scheduled" ? "card.afterwards" : "card.when_leaves")}
-            @change=${(event) => this.select(key, event.target.value)}
-        >
-            ${options.map(
+    return b2`<span class="select"
+            ><select
+                aria-label=${this.text(mode === "scheduled" ? "card.afterwards" : "card.when_leaves")}
+                @change=${(event) => this.select(key, event.target.value)}
+            >
+                ${options.map(
       (option) => b2`<option value=${option} ?selected=${option === entity.state}>
-                        ${option === "stay" ? this.text("card.stay") : this.text(`mode.${option}`)}
-                    </option>`
-    )}
-        </select>`;
+                            ${this.text(`mode.${option === "stay" ? mode : option}`)}
+                        </option>`
+    )}</select
+            ><ha-icon icon="mdi:chevron-down"></ha-icon
+        ></span>`;
   }
   clockInput(key, label) {
     return b2`<input
@@ -2868,7 +2891,7 @@ var EvChargeCard = class extends i4 {
     if (!entities.length) {
       return A;
     }
-    return b2`<div class="part facts">
+    return b2`<div class="part facts named">
             ${entities.map((entity) => {
       const name = this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || String(entity.attributes.friendly_name ?? entity.entity_id);
       const value = this.hass?.formatEntityState?.(entity) ?? entity.state;
@@ -3006,25 +3029,28 @@ var EvChargeCard = class extends i4 {
         </div>`;
   }
   historyDialog(charger) {
+    return this.popup(this.text("card.charges"), this.history(charger), this.daysLabel());
+  }
+  popup(title, content, aside = A) {
     return b2`<dialog
-            aria-labelledby="history-title"
-            @close=${() => this.dialog = false}
-            @click=${(event) => event.target === event.currentTarget && this.closeHistory()}
+            aria-labelledby="dialog-title"
+            @close=${() => this.dialog = void 0}
+            @click=${(event) => event.target === event.currentTarget && this.closeDialog()}
         >
             <div class="dialog-content">
                 <div class="history-title">
-                    <span id="history-title" class="title">${this.text("card.charges")}</span>${this.daysLabel()}
+                    <span id="dialog-title" class="title">${title}</span>${aside}
                     <button
                         type="button"
                         class="icon-button"
                         title=${this.text("card.close")}
                         aria-label=${this.text("card.close")}
-                        @click=${this.closeHistory}
+                        @click=${this.closeDialog}
                     >
                         <ha-icon icon="mdi:close"></ha-icon>
                     </button>
                 </div>
-                ${this.history(charger)}
+                ${content}
             </div>
         </dialog>`;
   }
@@ -3083,7 +3109,7 @@ var EvChargeCard = class extends i4 {
       this.charger = charger;
       this.failed = void 0;
       const latest = charger.last_session?.start ?? "";
-      if ((this.place() === "card" || this.place() === "only" || this.dialog) && this.historyOf !== latest) {
+      if ((this.place() === "card" || this.dialog === "history") && this.historyOf !== latest) {
         void this.readSessions();
       }
     } catch (error) {
@@ -3120,7 +3146,7 @@ var EvChargeCard = class extends i4 {
       this.resizes?.observe(card);
       this.measureSoon();
     }
-    if (changed.has("config") && this.charger && (this.place() === "card" || this.place() === "only") && !this.sessions) {
+    if (changed.has("config") && this.charger && this.place() === "card" && !this.sessions) {
       void this.readSessions();
     }
   }
@@ -3162,14 +3188,7 @@ var EvChargeCard = class extends i4 {
       if (part.classList.contains("chart")) {
         return UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT;
       }
-      const drawn = part.getBoundingClientRect().height / scale;
-      const fold = part.querySelector(".fold");
-      if (!fold) {
-        return drawn;
-      }
-      const inner = fold.querySelector(".fold-content");
-      const ends = this.unfolded ? inner.getBoundingClientRect().height / scale : 0;
-      return drawn - fold.getBoundingClientRect().height / scale + ends;
+      return part.getBoundingClientRect().height / scale;
     });
     const style = getComputedStyle(card);
     const needed = heights.reduce((sum2, height) => sum2 + height, 0) + GAP * Math.max(0, parts.length - 1) + 2 * PADDING + px(style.borderTopWidth) + px(style.borderBottomWidth);
@@ -3183,7 +3202,7 @@ var EvChargeCard = class extends i4 {
     this.filled = filledHeight(needed, this.config ?? {}, limit);
   }
   cardClass() {
-    return [this.topped ? "topped" : "", this.held() ? "held" : "", this.sliding ? "sliding" : ""].filter(Boolean).join(" ");
+    return [this.topped ? "topped" : "", this.held() ? "held" : ""].filter(Boolean).join(" ");
   }
   cardStyle() {
     return filledStyle(this.config ?? {}, this.layout, MINIMUM_HEIGHT, this.filled);
@@ -3222,12 +3241,6 @@ __decorateClass([
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "pointedDay", 2);
-__decorateClass([
-  r5()
-], EvChargeCard.prototype, "unfolded", 2);
-__decorateClass([
-  r5()
-], EvChargeCard.prototype, "sliding", 2);
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "dialog", 2);

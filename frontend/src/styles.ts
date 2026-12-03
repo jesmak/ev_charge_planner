@@ -20,7 +20,6 @@ export const cardStyles = [
             --charged-color: color-mix(in srgb, var(--charge-color) 50%, var(--card-background-color, #fff));
             --idle-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
             --past-color: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
-            --slide: var(--ha-animation-duration-normal, 250ms);
         }
         ha-card {
             /* A popup may reach over the card's edge, so nothing is cut. */
@@ -29,9 +28,6 @@ export const cardStyles = [
             display: flex;
             flex-direction: column;
             box-sizing: border-box;
-        }
-        ha-card.sliding {
-            transition: min-height var(--slide) ease;
         }
         .content {
             flex: 1 0 auto;
@@ -330,6 +326,8 @@ export const cardStyles = [
             display: flex;
             flex-wrap: wrap;
             column-gap: 14px;
+            /* Keeps its line when a mode has nothing to tell, so choosing one doesn't move the modes. */
+            min-height: 20px;
             font-size: 12px;
             line-height: 20px;
             color: var(--secondary-text-color);
@@ -393,10 +391,8 @@ export const cardStyles = [
         }
         .modes button.on {
             color: var(--primary-text-color);
-            font-weight: 500;
             background: color-mix(in srgb, var(--primary-color) 28%, transparent);
         }
-        /* Measured in the bold of the chosen one, so choosing never makes the line too long. */
         .ghost {
             position: absolute;
             visibility: hidden;
@@ -409,16 +405,34 @@ export const cardStyles = [
         }
         .ghost > div {
             flex: none;
-            font-weight: 500;
         }
         .ghost ha-icon {
             flex: none;
             width: 18px;
         }
         .settings {
-            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 44px;
+            padding: 6px 4px 6px 12px;
+            box-sizing: border-box;
             border-radius: 10px;
             background: var(--plot-ground);
+            font-size: 13px;
+            line-height: 18px;
+        }
+        .explanations {
+            flex: 1;
+            min-width: 0;
+            display: grid;
+            align-items: center;
+        }
+        .explanations > span {
+            grid-area: 1 / 1;
+        }
+        .unseen {
+            visibility: hidden;
         }
         .row {
             display: flex;
@@ -441,45 +455,6 @@ export const cardStyles = [
             padding-bottom: 10px;
             font-size: 12px;
             color: var(--secondary-text-color);
-        }
-        .summary {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            width: 100%;
-            min-height: 40px;
-            padding: 4px 0;
-            border: 0;
-            background: none;
-            text-align: left;
-            font-size: 13px;
-            --mdc-icon-size: 18px;
-        }
-        .summary span {
-            flex: 1;
-            min-width: 0;
-        }
-        .summary ha-icon {
-            flex: none;
-            color: var(--secondary-text-color);
-        }
-        .chevron {
-            transition: transform var(--slide) ease;
-        }
-        .chevron.open {
-            transform: rotate(180deg);
-        }
-        .fold {
-            display: grid;
-            grid-template-rows: 0fr;
-            transition: grid-template-rows var(--slide) ease;
-        }
-        .fold.open {
-            grid-template-rows: 1fr;
-        }
-        .folded {
-            min-height: 0;
-            overflow: hidden;
         }
         .choice {
             display: flex;
@@ -513,6 +488,27 @@ export const cardStyles = [
             font: inherit;
             font-size: 13px;
             color-scheme: light dark;
+        }
+        .select {
+            position: relative;
+            display: inline-flex;
+            max-width: 100%;
+        }
+        .select select {
+            appearance: none;
+            padding-right: 30px;
+            text-overflow: ellipsis;
+        }
+        .select ha-icon {
+            position: absolute;
+            right: 8px;
+            top: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            color: var(--secondary-text-color);
+            pointer-events: none;
+            --mdc-icon-size: 18px;
         }
         option {
             background: var(--card-background-color, #fff);
@@ -567,6 +563,10 @@ export const cardStyles = [
             color: var(--secondary-text-color);
         }
         /* Four in a line only where their names fit. */
+        /* Wide enough for a long word of an entity's name. */
+        .facts.named .fact {
+            flex-basis: 98px;
+        }
         @container (max-width: 440px) {
             .facts.four .fact {
                 flex-basis: 40%;
@@ -575,9 +575,17 @@ export const cardStyles = [
         .fact b,
         .fact span {
             display: block;
-            white-space: nowrap;
             overflow: hidden;
+        }
+        .fact b {
+            white-space: nowrap;
             text-overflow: ellipsis;
+        }
+        .fact span {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow-wrap: anywhere;
         }
         .fact b {
             font-size: 14px;
@@ -600,7 +608,8 @@ export const cardStyles = [
         .history-title .title {
             flex: 1;
         }
-        .ruled {
+        /* Nothing is above it when the other parts are switched off. */
+        .ruled:not(:first-child) {
             padding-top: 12px;
             border-top: 1px solid var(--divider-color);
         }
@@ -683,13 +692,6 @@ export const cardStyles = [
             flex-direction: column;
             gap: ${GAP}px;
             padding: 20px;
-        }
-        @media (prefers-reduced-motion: reduce) {
-            ha-card.sliding,
-            .fold,
-            .chevron {
-                transition: none;
-            }
         }
     `,
 ];

@@ -12,8 +12,8 @@ import { DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS, PARTS } from "./types";
 import type { EvChargeCardConfig } from "./types";
 
 const DEFAULTS: Record<string, unknown> = {
-    style: "sentence",
-    history: "dialog",
+    style: "chart",
+    history: "card",
     history_days: DEFAULT_HISTORY_DAYS,
     ...Object.fromEntries(PARTS.map((part) => [part, true])),
 };
@@ -23,24 +23,19 @@ function schema(config: EvChargeCardConfig, text: (key: string) => string) {
         name,
         selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } },
     });
-    const history = config.history ?? "dialog";
-    const charging = history !== "only";
     return [
         { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
-        ...(charging ? [select("style", LAYOUTS)] : []),
-        select("history", HISTORIES),
-        ...(history === "off" ? [] : [{ name: "history_days", selector: { number: { min: 1, max: 60, mode: "box" } } }]),
-        ...(charging
-            ? [
-                  { name: "car_entities", selector: { entity: { multiple: true } } },
-                  {
-                      name: "parts",
-                      type: "expandable",
-                      flatten: true,
-                      title: text("editor.parts"),
-                      schema: PARTS.map((name) => ({ name, selector: { boolean: {} } })),
-                  },
-              ]
+        select("style", LAYOUTS),
+        {
+            name: "parts",
+            type: "expandable",
+            flatten: true,
+            title: text("editor.parts"),
+            schema: PARTS.map((name) => ({ name, selector: { boolean: {} } })),
+        },
+        ...((config.show_car ?? true) ? [{ name: "car_entities", selector: { entity: { multiple: true } } }] : []),
+        ...((config.show_history ?? true)
+            ? [select("history", HISTORIES), { name: "history_days", selector: { number: { min: 1, max: 60, mode: "box" } } }]
             : []),
         ...rowStepSchema(config, text),
         ...scrollIndicatorSchema(text),

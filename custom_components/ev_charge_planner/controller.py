@@ -24,6 +24,7 @@ from .const import (
     CONF_FIXED_PRICE,
     CONF_FULL_ENTITY,
     CONF_FULL_STATES,
+    CONF_HOME_ZONE,
     CONF_LEARN,
     CONF_LOCATION_ENTITY,
     CONF_MARGIN,
@@ -43,6 +44,7 @@ from .const import (
     CONF_SOC_ENTITY,
     CONF_START_ON_PLUG,
     CONF_SWITCH,
+    DEFAULT_HOME_ZONE,
     DEFAULT_MARGIN,
     DEFAULT_REASSERT,
     DEFAULT_SETTLE,
@@ -170,7 +172,10 @@ class Controller:
             if data["price_entity"] == self._price_source:
                 self.prices = {datetime.fromisoformat(slot): price for slot, price in data["prices"]}
                 self._forecast = data["forecast"]
-            self._plugged, self._home, self._soc = data["plugged"], data["home"], data["soc"]
+            self._plugged, self._soc = data["plugged"], data["soc"]
+            # Where another tracker was, or whether the car was in another zone, tells nothing of its leaving.
+            if data.get("home_of") == self._home_of:
+                self._home = data["home"]
             self._energy = data["energy"]
             self._energy_at = datetime.fromisoformat(data["energy_at"]) if data["energy_at"] else None
             self._cycle_energy, self._cycle_time = data["cycle_energy"], timedelta(seconds=data["cycle_time"])
@@ -178,6 +183,9 @@ class Controller:
             self.charged_slots = [datetime.fromisoformat(slot) for slot in data["charged_slots"]]
             if data["estimate"] is not None and self._estimates:
                 self._estimate = SocEstimate.restore(self.options[CONF_CAPACITY], self._has_full_state, data["estimate"])
+        else:
+            # The best of those that can be planned with now, which are in that order.
+            self.settings["target"] = next(target for target, state in self.targets.items() if state == "ok")
         if self.settings["mode"] not in self.modes:
             self.settings["mode"] = Mode.ALWAYS
         await self._driver.async_prepare()
@@ -237,6 +245,7 @@ class Controller:
             "price_entity": self._price_source,
             "plugged": self._plugged,
             "home": self._home,
+            "home_of": self._home_of,
             "soc": self._soc,
             "estimate": self._estimate.as_dict() if self._estimate else None,
             "energy": self._energy,
@@ -466,7 +475,10 @@ class Controller:
             if self._price_timer is None:
                 self._price_timer = async_call_later(self.hass, _PRICE_DELAY, self._async_price_changed)
         if entity_id == self.options.get(CONF_LOCATION_ENTITY):
+            mode = self.settings["mode"]
             self._location_changed(new)
+            if self.settings["mode"] != mode:
+                self.async_evaluate()
         if old is None or new is None or old.state != new.state:
             self._driver.news()
             if entity_id != self.options.get(CONF_PRICE_ENTITY):
@@ -479,11 +491,30 @@ class Controller:
         self._plan_key = None
         self.async_evaluate()
 
+    @property
+    def _home_of(self) -> list[str | None]:
+        return [self.options.get(CONF_LOCATION_ENTITY), self.options.get(CONF_HOME_ZONE, DEFAULT_HOME_ZONE)]
+
+    def _is_home(self, state: State) -> bool | None:
+        zone = self.options.get(CONF_HOME_ZONE, DEFAULT_HOME_ZONE)
+        found = self.hass.states.get(zone)
+        if found is None and zone != DEFAULT_HOME_ZONE:
+            # A zone removed or renamed isn't one the car has left.
+            return None
+        if (zones := state.attributes.get("in_zones")) is not None:
+            return zone in zones
+        # A tracker that doesn't list its zones has the zone's name as its state.
+        if zone == DEFAULT_HOME_ZONE:
+            return state.state == STATE_HOME
+        return state.state == found.name
+
     @callback
     def _location_changed(self, state: State | None) -> None:
         if state is None or state.state in _UNKNOWN:
             return
-        was_home, self._home = self._home, state.state == STATE_HOME
+        if (home := self._is_home(state)) is None:
+            return
+        was_home, self._home = self._home, home
         mode = self.settings["mode"]
         after = self.settings.get(f"after_{mode}", STAY) if mode in (Mode.ALWAYS, Mode.BLOCKED) else STAY
         if was_home and not self._home and after != STAY and after in self.modes:

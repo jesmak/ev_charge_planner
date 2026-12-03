@@ -2,12 +2,12 @@ import type { ScrollIndicatorConfig } from "./fade";
 import type { LovelaceCardConfig } from "./hass";
 import type { RowStepConfig } from "./rows";
 
-/** How the charging is shown: a sentence over the price curve, a battery bar, or a timeline. */
-export const LAYOUTS = ["sentence", "battery", "timeline"] as const;
+/** How the charging is shown: over the price curve or on a timeline. */
+export const LAYOUTS = ["chart", "timeline"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
-/** Where the history is: behind a button, in the card, alone in the card, or nowhere. */
-export const HISTORIES = ["dialog", "card", "only", "off"] as const;
+/** Where the history is: in a popup behind a button, or in the card. */
+export const HISTORIES = ["button", "card"] as const;
 export type HistoryPlace = (typeof HISTORIES)[number];
 
 export const DEFAULT_HISTORY_DAYS = 14;
@@ -15,6 +15,7 @@ export const DEFAULT_HISTORY_DAYS = 14;
 /** The card's parts, each shown unless set to false. */
 export const PARTS = [
     "show_status",
+    "show_battery",
     "show_progress",
     "show_plan",
     "show_chart",
@@ -23,6 +24,7 @@ export const PARTS = [
     "show_settings",
     "show_car",
     "show_session",
+    "show_history",
 ] as const;
 export type Part = (typeof PARTS)[number];
 

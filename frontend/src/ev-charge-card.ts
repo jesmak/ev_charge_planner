@@ -30,7 +30,7 @@ import { ROW_PX, drawnScale, fillLimit, filledHeight, filledStyle, spareRoom, va
 import { decimals, niceUp } from "./scale";
 import { CHART_HEIGHT, AXIS_HEIGHT, GAP, MINIMUM_HEIGHT, PADDING, UNIT_HEIGHT, cardStyles } from "./styles";
 import { DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS } from "./types";
-import type { Charger, EvChargeCardConfig, Part, Session } from "./types";
+import type { Charger, EvChargeCardConfig, HistoryPlace, Part, Session } from "./types";
 
 /** How often the charger is asked for again, besides when its status changes. */
 const READ_MS = 60_000;
@@ -64,9 +64,7 @@ export class EvChargeCard extends LitElement {
     @state() private pointed?: number;
     /** The history's day a popup is open on. */
     @state() private pointedDay?: number;
-    @state() private unfolded = false;
-    @state() private sliding = false;
-    @state() private dialog = false;
+    @state() private dialog?: "history" | "settings";
     @state() private modeForm: ModeForm = "both";
     /** Numbers just changed, until their entities have them. */
     @state() private pending: Record<string, number> = {};
@@ -75,7 +73,6 @@ export class EvChargeCard extends LitElement {
     @state() private topped = false;
 
     private timer?: number;
-    private slide?: number;
     private frame?: number;
     /** Counts the reads started, so an answer that a later read has overtaken is dropped. */
     private reads = 0;
@@ -185,14 +182,12 @@ export class EvChargeCard extends LitElement {
     public disconnectedCallback(): void {
         super.disconnectedCallback();
         window.clearInterval(this.timer);
-        window.clearTimeout(this.slide);
         window.removeEventListener("pointerdown", this.outside);
         this.resizes?.disconnect();
         cancelAnimationFrame(this.frame ?? 0);
         this.pointed = undefined;
         this.pointedDay = undefined;
-        this.sliding = false;
-        this.dialog = false;
+        this.dialog = undefined;
     }
 
     /** Home Assistant hands over a new `hass` on every state change, most of which the card doesn't show. */
@@ -249,15 +244,8 @@ export class EvChargeCard extends LitElement {
     }
 
     private card(charger: Charger): TemplateResult {
-        if (this.place() === "only") {
-            return html`<ha-card class=${this.cardClass()} style=${this.cardStyle()}>
-                <div class="content">
-                    <div class="part history-title">${this.text("card.charges")}${this.daysLabel()}</div>
-                    <div class="body">${this.history(charger)}</div>
-                </div>
-            </ha-card>`;
-        }
-        const style = this.config!.style ?? "sentence";
+        const battery = this.shows("show_battery") && this.soc() !== undefined;
+        const strip = this.config!.style === "timeline" || !charger.forecast;
         const list = slotsOf(charger, this.now, this.zone());
         const charging = this.entity("status")?.state === "charging";
         return html`
@@ -265,11 +253,11 @@ export class EvChargeCard extends LitElement {
                 <div class="content">
                     ${this.header(charger)}
                     <div class="body">
-                        ${style === "battery" ? this.battery(charger) : nothing}
-                        ${charging && this.shows("show_progress") ? this.progress(charger, style === "battery" && this.soc() !== undefined) : nothing}
+                        ${battery ? this.battery(charger) : nothing}
+                        ${charging && this.shows("show_progress") ? this.progress(charger, battery) : nothing}
                         ${!charging && this.shows("show_plan") ? this.plan(charger) : nothing}
-                        ${this.shows("show_chart") ? (style === "timeline" || !charger.forecast ? this.strip(charger, list) : this.curve(charger, list)) : nothing}
-                        ${this.shows("show_chart") && this.shows("show_legend") ? this.legend(charger, list, style === "timeline" || !charger.forecast) : nothing}
+                        ${this.shows("show_chart") ? (strip ? this.strip(charger, list) : this.curve(charger, list)) : nothing}
+                        ${this.shows("show_chart") && this.shows("show_legend") ? this.legend(charger, list, strip) : nothing}
                         ${this.shows("show_modes") ? this.modes() : nothing}
                         ${this.shows("show_settings") ? this.settings(charger) : nothing} ${this.shows("show_car") ? this.car() : nothing}
                         ${this.shows("show_session") ? this.session(charger, charging) : nothing}
@@ -281,13 +269,15 @@ export class EvChargeCard extends LitElement {
                         }
                     </div>
                 </div>
-                ${this.dialog ? this.historyDialog(charger) : nothing}
+                ${this.dialog === "history" ? this.historyDialog(charger) : nothing}
+                ${this.dialog === "settings" ? this.settingsDialog(charger) : nothing}
             </ha-card>
         `;
     }
 
-    private place() {
-        return this.config?.history ?? "dialog";
+    /** Where the history is, if it is shown. */
+    private place(): HistoryPlace | undefined {
+        return this.shows("show_history") ? (this.config?.history ?? "card") : undefined;
     }
 
     private shows(part: Part): boolean {
@@ -321,7 +311,7 @@ export class EvChargeCard extends LitElement {
 
     private header(charger: Charger): TemplateResult | typeof nothing {
         const button =
-            this.place() === "dialog"
+            this.place() === "button"
                 ? html`<button
                       type="button"
                       class="icon-button"
@@ -423,7 +413,12 @@ export class EvChargeCard extends LitElement {
     private plan(charger: Charger): TemplateResult | typeof nothing {
         const energy = this.attribute("planned_energy");
         if (typeof energy !== "number") {
-            return nothing;
+            // Keeps its line when a mode plans nothing, so choosing one doesn't move the modes.
+            const status = this.entity("status")?.state ?? "";
+            const none = ["not_plugged", "full", "unavailable", "unknown", ""].includes(status);
+            return none || typeof this.attribute("charging_power") !== "number"
+                ? nothing
+                : html`<div class="part line"><span>${this.text("card.plan")}</span><b>–</b></div>`;
         }
         const cost = this.attribute("planned_cost");
         const parts = [`${this.number(energy, 1)} kWh`];
@@ -609,7 +604,7 @@ export class EvChargeCard extends LitElement {
         const priced = list.some((slot) => slot.price !== undefined);
         const deadline = this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS);
         return html`<div class="part legend">
-            <span><i class="dot planned"></i>${this.text("card.charges_now")}</span>
+            ${list.some((slot) => slot.planned) ? html`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>` : nothing}
             ${list.some((slot) => slot.charged) ? html`<span><i class="dot charged"></i>${this.text("card.charged")}</span>` : nothing}
             ${
                 !strip && this.entity("mode")?.state === "price" && charger.forecast
@@ -663,78 +658,107 @@ export class EvChargeCard extends LitElement {
         </div>`;
     }
 
+    /** What the mode does. As high as the longest mode's text, so choosing a mode doesn't move the modes. */
     private settings(charger: Charger): TemplateResult | typeof nothing {
-        const mode = this.entity("mode")?.state;
-        if (mode === "price") {
-            return html`<div class="part settings">
-                <div class="row">
-                    <span>${this.text("card.price_limit")}</span
-                    >${this.stepper("limit", charger.price_scale < 1 ? 0.5 : 0.01, charger.price_unit ?? "")}
-                </div>
-            </div>`;
-        }
-        if (mode === "always" || mode === "blocked") {
-            return this.entity(`after_${mode}`)
-                ? html`<div class="part settings">
-                      <div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>
-                  </div>`
-                : nothing;
-        }
-        if (mode !== "scheduled") {
+        const entity = this.entity("mode");
+        const options = entity?.attributes.options;
+        if (!entity || !Array.isArray(options) || !options.includes(entity.state)) {
             return nothing;
         }
-        const ready = this.entity("schedule")?.state === "ready_by";
-        return html`<div class="part settings foldable">
-            <button type="button" class="summary" aria-expanded=${this.unfolded} @click=${this.fold}>
-                <ha-icon icon="mdi:tune-variant"></ha-icon>
-                <span>${this.summary(ready)}</span>
-                <ha-icon class="chevron ${this.unfolded ? "open" : ""}" icon="mdi:chevron-down"></ha-icon>
-            </button>
-            <div class="fold ${this.unfolded ? "open" : ""}" ?inert=${!this.unfolded} @transitionend=${this.slid}>
-                <div class="folded">
-                    <div class="fold-content">
-                        <div class="row">
-                            <span class="choice" role="group">
-                                ${(["ready_by", "window"] as const).map(
-                                    (kind) =>
-                                        html`<button
-                                            type="button"
-                                            class=${(kind === "ready_by") === ready ? "on" : ""}
-                                            aria-pressed=${(kind === "ready_by") === ready}
-                                            @click=${() => this.select("schedule", kind)}
-                                        >
-                                            ${this.text(`card.schedule_${kind}`)}
-                                        </button>`,
-                                )}
-                            </span>
-                        </div>
-                        ${
-                            ready
-                                ? html`<div class="row">
-                                          <span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}
-                                      </div>
-                                      ${this.target()}`
-                                : html`<div class="row">
-                                          <span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}
-                                      </div>
-                                      <div class="row">
-                                          <span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}
-                                      </div>`
-                        }
-                        <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
-                    </div>
-                </div>
+        const label = this.text("card.settings");
+        return html`<div class="part settings">
+            <div class="explanations">
+                ${options.map((mode: string) =>
+                    mode === entity.state
+                        ? html`<span class="explanation">${this.explanation(mode, charger)}</span>`
+                        : html`<span class="unseen" aria-hidden="true">${this.explanation(mode, charger)}</span>`,
+                )}
             </div>
+            ${
+                this.hasSettings(entity.state)
+                    ? html`<button type="button" class="icon-button gear" title=${label} aria-label=${label} @click=${this.openSettings}>
+                          <ha-icon icon="mdi:cog-outline"></ha-icon>
+                      </button>`
+                    : nothing
+            }
         </div>`;
     }
 
-    private summary(ready: boolean): string {
-        const clock = (key: string) => this.entityClock(this.entity(key)?.state);
-        if (!ready) {
-            return this.text("card.summary_window", { start: clock("window_start"), end: clock("window_end") });
-        }
-        return this.text("card.summary_ready", { time: clock("ready_by"), target: this.targetText() });
+    private hasSettings(mode: string): boolean {
+        return mode === "price" || mode === "scheduled" || this.entity(`after_${mode}`) !== undefined;
     }
+
+    /** What a mode does, with the settings as they are now. */
+    private explanation(mode: string, charger: Charger): string {
+        const set = this.entity(`after_${mode}`)?.state ?? "";
+        const after = MODE_ICONS[set] === undefined ? undefined : this.text(`mode.${set}`);
+        if (mode === "scheduled") {
+            const what = this.schedule(charger);
+            return `${after ? this.text("info.then", { what, mode: after }) : what}.`;
+        }
+        const limit = this.value("limit");
+        const price = limit === undefined ? "–" : `${this.number(limit, 0, 3)} ${charger.price_unit ?? ""}`.trim();
+        return this.text(after ? `info.${mode}_changes` : `info.${mode}`, { limit: price, mode: after ?? "" });
+    }
+
+    private schedule(charger: Charger): string {
+        const clock = (key: string) => this.entityClock(this.entity(key)?.state);
+        if (this.entity("schedule")?.state !== "ready_by") {
+            return this.text("info.window", { start: clock("window_start"), end: clock("window_end") });
+        }
+        const kind = this.entity("target")?.state === "percent" ? "percent" : "amount";
+        return this.text(charger.forecast ? `info.${kind}_cheapest` : `info.${kind}`, {
+            target: this.targetText(),
+            time: clock("ready_by"),
+        });
+    }
+
+    private fields(mode: string, charger: Charger): TemplateResult {
+        if (mode === "price") {
+            return html`<div class="row">
+                <span>${this.text("card.price_limit")}</span
+                >${this.stepper("limit", charger.price_scale < 1 ? 0.5 : 0.01, charger.price_unit ?? "")}
+            </div>`;
+        }
+        if (mode !== "scheduled") {
+            return html`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>`;
+        }
+        const ready = this.entity("schedule")?.state === "ready_by";
+        return html`<div class="row">
+                <span class="choice" role="group">
+                    ${(["ready_by", "window"] as const).map(
+                        (kind) =>
+                            html`<button
+                                type="button"
+                                class=${(kind === "ready_by") === ready ? "on" : ""}
+                                aria-pressed=${(kind === "ready_by") === ready}
+                                @click=${() => this.select("schedule", kind)}
+                            >
+                                ${this.text(`card.schedule_${kind}`)}
+                            </button>`,
+                    )}
+                </span>
+            </div>
+            ${
+                ready
+                    ? html`<div class="row"><span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}</div>
+                          ${this.target()}`
+                    : html`<div class="row"><span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}</div>
+                          <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`
+            }
+            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>`;
+    }
+
+    private settingsDialog(charger: Charger): TemplateResult | typeof nothing {
+        const mode = this.entity("mode")?.state ?? "";
+        return this.hasSettings(mode) ? this.popup(this.text(`mode.${mode}`), html`<div>${this.fields(mode, charger)}</div>`) : nothing;
+    }
+
+    private readonly openSettings = async () => {
+        this.dialog = "settings";
+        await this.updateComplete;
+        this.renderRoot.querySelector("dialog")?.showModal();
+    };
 
     private targetText(): string {
         const kind = this.entity("target")?.state ?? "";
@@ -750,18 +774,20 @@ export class EvChargeCard extends LitElement {
         const learning = Object.values(targets).includes("learning");
         return html`<div class="row">
                 <span>${this.text("card.target_label")}</span>
-                <select
-                    aria-label=${this.text("card.target_label")}
-                    .value=${kind}
-                    @change=${(event: Event) => this.select("target", (event.target as HTMLSelectElement).value)}
-                >
-                    ${Object.entries(targets).map(
-                        ([target, known]) =>
-                            html`<option value=${target} ?selected=${target === kind} ?disabled=${known !== "ok"}>
-                                ${this.text(`card.target_${target}`)}
-                            </option>`,
-                    )}
-                </select>
+                <span class="select"
+                    ><select
+                        aria-label=${this.text("card.target_label")}
+                        .value=${kind}
+                        @change=${(event: Event) => this.select("target", (event.target as HTMLSelectElement).value)}
+                    >
+                        ${Object.entries(targets).map(
+                            ([target, known]) =>
+                                html`<option value=${target} ?selected=${target === kind} ?disabled=${known !== "ok"}>
+                                    ${this.text(`card.target_${target}`)}
+                                </option>`,
+                        )}</select
+                    ><ha-icon icon="mdi:chevron-down"></ha-icon
+                ></span>
                 ${steps[kind] ? this.stepper(`target_${kind}`, ...steps[kind]) : nothing}
             </div>
             ${learning ? html`<div class="note">${this.text("card.learning")}</div>` : nothing}`;
@@ -774,17 +800,19 @@ export class EvChargeCard extends LitElement {
         if (!entity || !Array.isArray(options)) {
             return nothing;
         }
-        return html`<select
-            aria-label=${this.text(mode === "scheduled" ? "card.afterwards" : "card.when_leaves")}
-            @change=${(event: Event) => this.select(key, (event.target as HTMLSelectElement).value)}
-        >
-            ${options.map(
-                (option: string) =>
-                    html`<option value=${option} ?selected=${option === entity.state}>
-                        ${option === "stay" ? this.text("card.stay") : this.text(`mode.${option}`)}
-                    </option>`,
-            )}
-        </select>`;
+        return html`<span class="select"
+            ><select
+                aria-label=${this.text(mode === "scheduled" ? "card.afterwards" : "card.when_leaves")}
+                @change=${(event: Event) => this.select(key, (event.target as HTMLSelectElement).value)}
+            >
+                ${options.map(
+                    (option: string) =>
+                        html`<option value=${option} ?selected=${option === entity.state}>
+                            ${this.text(`mode.${option === "stay" ? mode : option}`)}
+                        </option>`,
+                )}</select
+            ><ha-icon icon="mdi:chevron-down"></ha-icon
+        ></span>`;
     }
 
     private clockInput(key: string, label: string): TemplateResult {
@@ -855,20 +883,6 @@ export class EvChargeCard extends LitElement {
         }
     }
 
-    private readonly fold = () => {
-        this.unfolded = !this.unfolded;
-        this.sliding = true;
-        window.clearTimeout(this.slide);
-        this.slide = window.setTimeout(() => (this.sliding = false), 1000);
-    };
-
-    private readonly slid = (event: TransitionEvent) => {
-        if (event.propertyName === "grid-template-rows" && event.target === event.currentTarget) {
-            window.clearTimeout(this.slide);
-            this.sliding = false;
-        }
-    };
-
     // The figures
 
     private car(): TemplateResult | typeof nothing {
@@ -876,7 +890,7 @@ export class EvChargeCard extends LitElement {
         if (!entities.length) {
             return nothing;
         }
-        return html`<div class="part facts">
+        return html`<div class="part facts named">
             ${entities.map((entity) => {
                 const name =
                     this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) ||
@@ -1043,37 +1057,41 @@ export class EvChargeCard extends LitElement {
     }
 
     private historyDialog(charger: Charger): TemplateResult {
+        return this.popup(this.text("card.charges"), this.history(charger), this.daysLabel());
+    }
+
+    private popup(title: string, content: unknown, aside: unknown = nothing): TemplateResult {
         return html`<dialog
-            aria-labelledby="history-title"
-            @close=${() => (this.dialog = false)}
-            @click=${(event: Event) => event.target === event.currentTarget && this.closeHistory()}
+            aria-labelledby="dialog-title"
+            @close=${() => (this.dialog = undefined)}
+            @click=${(event: Event) => event.target === event.currentTarget && this.closeDialog()}
         >
             <div class="dialog-content">
                 <div class="history-title">
-                    <span id="history-title" class="title">${this.text("card.charges")}</span>${this.daysLabel()}
+                    <span id="dialog-title" class="title">${title}</span>${aside}
                     <button
                         type="button"
                         class="icon-button"
                         title=${this.text("card.close")}
                         aria-label=${this.text("card.close")}
-                        @click=${this.closeHistory}
+                        @click=${this.closeDialog}
                     >
                         <ha-icon icon="mdi:close"></ha-icon>
                     </button>
                 </div>
-                ${this.history(charger)}
+                ${content}
             </div>
         </dialog>`;
     }
 
     private readonly openHistory = async () => {
-        this.dialog = true;
+        this.dialog = "history";
         void this.readSessions();
         await this.updateComplete;
         this.renderRoot.querySelector("dialog")?.showModal();
     };
 
-    private readonly closeHistory = () => {
+    private readonly closeDialog = () => {
         this.renderRoot.querySelector("dialog")?.close();
     };
 
@@ -1147,7 +1165,7 @@ export class EvChargeCard extends LitElement {
             this.charger = charger;
             this.failed = undefined;
             const latest = charger.last_session?.start ?? "";
-            if ((this.place() === "card" || this.place() === "only" || this.dialog) && this.historyOf !== latest) {
+            if ((this.place() === "card" || this.dialog === "history") && this.historyOf !== latest) {
                 void this.readSessions();
             }
         } catch (error) {
@@ -1191,7 +1209,7 @@ export class EvChargeCard extends LitElement {
             this.measureSoon();
         }
         // A history that has just been moved into the card is read at once.
-        if (changed.has("config") && this.charger && (this.place() === "card" || this.place() === "only") && !this.sessions) {
+        if (changed.has("config") && this.charger && this.place() === "card" && !this.sessions) {
             void this.readSessions();
         }
     }
@@ -1231,21 +1249,14 @@ export class EvChargeCard extends LitElement {
             return;
         }
         // Drawn sizes are unscaled, as the padding and border added to them are the layout's. The chart counts for its own
-        // height, as it takes the spare room, and a fold for where its slide ends.
+        // height, as it takes the spare room.
         const scale = drawnScale(card);
         const parts = [...card.querySelectorAll<HTMLElement>(".content > .part, .body > .part")];
         const heights = parts.map((part) => {
             if (part.classList.contains("chart")) {
                 return UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT;
             }
-            const drawn = part.getBoundingClientRect().height / scale;
-            const fold = part.querySelector<HTMLElement>(".fold");
-            if (!fold) {
-                return drawn;
-            }
-            const inner = fold.querySelector<HTMLElement>(".fold-content")!;
-            const ends = this.unfolded ? inner.getBoundingClientRect().height / scale : 0;
-            return drawn - fold.getBoundingClientRect().height / scale + ends;
+            return part.getBoundingClientRect().height / scale;
         });
         const style = getComputedStyle(card);
         const needed =
@@ -1265,7 +1276,7 @@ export class EvChargeCard extends LitElement {
     }
 
     private cardClass(): string {
-        return [this.topped ? "topped" : "", this.held() ? "held" : "", this.sliding ? "sliding" : ""].filter(Boolean).join(" ");
+        return [this.topped ? "topped" : "", this.held() ? "held" : ""].filter(Boolean).join(" ");
     }
 
     private cardStyle(): string {
