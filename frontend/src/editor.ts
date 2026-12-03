@@ -8,7 +8,7 @@ import { scrollIndicatorData, scrollIndicatorSchema, tidyScrollIndicator } from 
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
 import { rowStepData, rowStepSchema, tidyRowStep } from "./rows";
-import { DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS, PARTS } from "./types";
+import { carEntities, DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS, PARTS } from "./types";
 import type { EvChargeCardConfig } from "./types";
 
 const DEFAULTS: Record<string, unknown> = {
@@ -17,6 +17,24 @@ const DEFAULTS: Record<string, unknown> = {
     history_days: DEFAULT_HISTORY_DAYS,
     ...Object.fromEntries(PARTS.map((part) => [part, true])),
 };
+
+function carField(text: (key: string) => string) {
+    return {
+        name: "car_entities",
+        selector: {
+            object: {
+                multiple: true,
+                label_field: "entity",
+                description_field: "name",
+                fields: {
+                    entity: { label: text("editor.car_entity"), required: true, selector: { entity: {} } },
+                    // ha-form's computeHelper doesn't reach a field in here.
+                    name: { label: text("editor.car_name"), description: text("editor.car_name_helper"), selector: { text: {} } },
+                },
+            },
+        },
+    };
+}
 
 function schema(config: EvChargeCardConfig, text: (key: string) => string) {
     const select = (name: string, values: readonly string[]) => ({
@@ -33,7 +51,7 @@ function schema(config: EvChargeCardConfig, text: (key: string) => string) {
             title: text("editor.parts"),
             schema: PARTS.map((name) => ({ name, selector: { boolean: {} } })),
         },
-        ...((config.show_car ?? true) ? [{ name: "car_entities", selector: { entity: { multiple: true } } }] : []),
+        ...((config.show_car ?? true) ? [carField(text)] : []),
         ...((config.show_history ?? true)
             ? [select("history", HISTORIES), { name: "history_days", selector: { number: { min: 1, max: 60, mode: "box" } } }]
             : []),
@@ -57,7 +75,11 @@ export class EvChargeCardEditor extends LitElement {
         return html`
             <ha-form
                 .hass=${this.hass}
-                .data=${{ ...DEFAULTS, ...scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR) }}
+                .data=${{
+                    ...DEFAULTS,
+                    ...scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR),
+                    car_entities: carEntities(this.config),
+                }}
                 .schema=${schema(this.config, (key) => this.text(key))}
                 .computeLabel=${(entry: { name: string }) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry: { name: string }) => this.helper(entry.name)}
@@ -71,7 +93,11 @@ export class EvChargeCardEditor extends LitElement {
         if (!config.charger) {
             delete config.charger;
         }
-        if (!config.car_entities?.length) {
+        // A bare entity id where no name is set.
+        const entities = carEntities(config).map(({ entity, name }) => (name ? { entity, name } : entity));
+        if (entities.length) {
+            config.car_entities = entities;
+        } else {
             delete config.car_entities;
         }
         // The defaults are shown in the form but left out of the configuration.

@@ -128,6 +128,18 @@ describe("the card", () => {
         expect(find(card, ".legend .planned")).toBeNull();
     });
 
+    it("names the car's figures as they are given", async () => {
+        const car_entities = [
+            "sensor.range",
+            { entity: "sensor.fuel", name: "Petrol" },
+            { entity: "" },
+            { entity: "sensor.gone", name: "Gone" },
+        ];
+        const { card } = await mount({ car_entities }, { "sensor.range": "40", "sensor.fuel": "70" });
+        const names = [...card.renderRoot.querySelectorAll(".named .fact span")].map((name) => name.textContent);
+        expect(names).toEqual(["sensor.range", "Petrol"]);
+    });
+
     it("chooses a mode, but not the one it has", async () => {
         const { card, callService } = await mount();
         const buttons = card.renderRoot.querySelectorAll<HTMLElement>(".modes button");

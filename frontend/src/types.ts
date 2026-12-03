@@ -36,7 +36,19 @@ export interface EvChargeCardConfig extends LovelaceCardConfig, RowStepConfig, S
     history?: HistoryPlace;
     history_days?: number;
     /** Any entities, shown as the car's figures. */
-    car_entities?: string[];
+    car_entities?: (string | CarEntity)[];
+}
+
+export interface CarEntity {
+    entity: string;
+    name?: string;
+}
+
+/** The car's entities in one form. One being added in the editor may have no entity yet. */
+export function carEntities(config: EvChargeCardConfig | undefined): CarEntity[] {
+    return (config?.car_entities ?? [])
+        .map((entry) => (typeof entry === "string" ? { entity: entry } : entry))
+        .filter((entry) => Boolean(entry?.entity));
 }
 
 export interface Session {

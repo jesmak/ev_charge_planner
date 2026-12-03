@@ -1021,7 +1021,9 @@ var en_default = {
     history_card: "In the card",
     history_days: "Length of the charging history in days",
     car_entities: "Car's figures",
-    car_entities_helper: "Any entities, such as the battery level or the range",
+    car_entity: "Entity",
+    car_name: "Name",
+    car_name_helper: "Leave it empty to use the entity's name",
     parts: "Parts shown",
     show_status: "Charging status",
     show_battery: "Battery level",
@@ -1169,7 +1171,9 @@ var fi_default = {
     history_card: "Kortissa",
     history_days: "Lataushistorian pituus p\xE4iviss\xE4",
     car_entities: "Auton tiedot",
-    car_entities_helper: "Mit\xE4 tahansa entiteettej\xE4, esimerkiksi varaustaso tai toimintamatka",
+    car_entity: "Entiteetti",
+    car_name: "Nimi",
+    car_name_helper: "J\xE4tt\xE4m\xE4ll\xE4 nimen sy\xF6tt\xE4m\xE4tt\xE4, k\xE4ytet\xE4\xE4n entiteetin nime\xE4",
     parts: "N\xE4ytett\xE4v\xE4t osat",
     show_status: "Latauksen tila",
     show_battery: "Akun varaustaso",
@@ -1342,6 +1346,9 @@ var PARTS = [
   "show_session",
   "show_history"
 ];
+function carEntities(config) {
+  return (config?.car_entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((entry) => Boolean(entry?.entity));
+}
 
 // src/editor.ts
 var DEFAULTS = {
@@ -1350,6 +1357,23 @@ var DEFAULTS = {
   history_days: DEFAULT_HISTORY_DAYS,
   ...Object.fromEntries(PARTS.map((part) => [part, true]))
 };
+function carField(text) {
+  return {
+    name: "car_entities",
+    selector: {
+      object: {
+        multiple: true,
+        label_field: "entity",
+        description_field: "name",
+        fields: {
+          entity: { label: text("editor.car_entity"), required: true, selector: { entity: {} } },
+          // ha-form's computeHelper doesn't reach a field in here.
+          name: { label: text("editor.car_name"), description: text("editor.car_name_helper"), selector: { text: {} } }
+        }
+      }
+    }
+  };
+}
 function schema(config, text) {
   const select = (name, values) => ({
     name,
@@ -1365,7 +1389,7 @@ function schema(config, text) {
       title: text("editor.parts"),
       schema: PARTS.map((name) => ({ name, selector: { boolean: {} } }))
     },
-    ...config.show_car ?? true ? [{ name: "car_entities", selector: { entity: { multiple: true } } }] : [],
+    ...config.show_car ?? true ? [carField(text)] : [],
     ...config.show_history ?? true ? [select("history", HISTORIES), { name: "history_days", selector: { number: { min: 1, max: 60, mode: "box" } } }] : [],
     ...rowStepSchema(config, text),
     ...scrollIndicatorSchema(text)
@@ -1386,7 +1410,11 @@ var EvChargeCardEditor = class extends i4 {
     return b2`
             <ha-form
                 .hass=${this.hass}
-                .data=${{ ...DEFAULTS, ...scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR) }}
+                .data=${{
+      ...DEFAULTS,
+      ...scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR),
+      car_entities: carEntities(this.config)
+    }}
                 .schema=${schema(this.config, (key) => this.text(key))}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry) => this.helper(entry.name)}
@@ -1399,7 +1427,10 @@ var EvChargeCardEditor = class extends i4 {
     if (!config.charger) {
       delete config.charger;
     }
-    if (!config.car_entities?.length) {
+    const entities = carEntities(config).map(({ entity, name }) => name ? { entity, name } : entity);
+    if (entities.length) {
+      config.car_entities = entities;
+    } else {
       delete config.car_entities;
     }
     for (const [key, value] of Object.entries(DEFAULTS)) {
@@ -2329,7 +2360,7 @@ var EvChargeCard = class extends i4 {
     return !before || this.language(before) !== this.language() || before.config?.time_zone !== this.hass?.config?.time_zone || this.followed().some((id) => before.states[id] !== this.hass?.states[id]);
   }
   followed() {
-    return [...Object.values(this.charger?.entities ?? {}), ...this.config?.car_entities ?? []];
+    return [...Object.values(this.charger?.entities ?? {}), ...carEntities(this.config).map(({ entity }) => entity)];
   }
   willUpdate(changed) {
     const config = changed.get("config");
@@ -2887,13 +2918,16 @@ var EvChargeCard = class extends i4 {
   }
   // The figures
   car() {
-    const entities = (this.config?.car_entities ?? []).map((id) => this.hass?.states[id]).filter((entity) => entity !== void 0);
-    if (!entities.length) {
+    const figures = carEntities(this.config).flatMap(({ entity: id, name }) => {
+      const entity = this.hass?.states[id];
+      return entity ? [{ entity, given: name }] : [];
+    });
+    if (!figures.length) {
       return A;
     }
     return b2`<div class="part facts named">
-            ${entities.map((entity) => {
-      const name = this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || String(entity.attributes.friendly_name ?? entity.entity_id);
+            ${figures.map(({ entity, given }) => {
+      const name = given || this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || String(entity.attributes.friendly_name ?? entity.entity_id);
       const value = this.hass?.formatEntityState?.(entity) ?? entity.state;
       return b2`<button type="button" class="fact" title="${name} ${value}" @click=${() => this.moreInfo(entity.entity_id)}>
                     <b>${value}</b><span>${name}</span>

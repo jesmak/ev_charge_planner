@@ -29,7 +29,7 @@ import { scaleRoom } from "./plot";
 import { ROW_PX, drawnScale, fillLimit, filledHeight, filledStyle, spareRoom, validRowStep } from "./rows";
 import { decimals, niceUp } from "./scale";
 import { CHART_HEIGHT, AXIS_HEIGHT, GAP, MINIMUM_HEIGHT, PADDING, UNIT_HEIGHT, cardStyles } from "./styles";
-import { DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS } from "./types";
+import { carEntities, DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS } from "./types";
 import type { Charger, EvChargeCardConfig, HistoryPlace, Part, Session } from "./types";
 
 /** How often the charger is asked for again, besides when its status changes. */
@@ -205,7 +205,7 @@ export class EvChargeCard extends LitElement {
     }
 
     private followed(): string[] {
-        return [...Object.values(this.charger?.entities ?? {}), ...(this.config?.car_entities ?? [])];
+        return [...Object.values(this.charger?.entities ?? {}), ...carEntities(this.config).map(({ entity }) => entity)];
     }
 
     protected willUpdate(changed: PropertyValues): void {
@@ -886,13 +886,17 @@ export class EvChargeCard extends LitElement {
     // The figures
 
     private car(): TemplateResult | typeof nothing {
-        const entities = (this.config?.car_entities ?? []).map((id) => this.hass?.states[id]).filter((entity) => entity !== undefined);
-        if (!entities.length) {
+        const figures = carEntities(this.config).flatMap(({ entity: id, name }) => {
+            const entity = this.hass?.states[id];
+            return entity ? [{ entity, given: name }] : [];
+        });
+        if (!figures.length) {
             return nothing;
         }
         return html`<div class="part facts named">
-            ${entities.map((entity) => {
+            ${figures.map(({ entity, given }) => {
                 const name =
+                    given ||
                     this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) ||
                     String(entity.attributes.friendly_name ?? entity.entity_id);
                 const value = this.hass?.formatEntityState?.(entity) ?? entity.state;

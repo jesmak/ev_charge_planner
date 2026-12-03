@@ -140,7 +140,7 @@ the card is inside, even in a sections view.
 | `type`             | string  | `custom:ev-charge-card`                                                                                                                                                                                    | required |
 | `charger`          | string  | The charger, as the id of its entry. The editor lists the chargers by name                                                                                                                                 | required |
 | `style`            | string  | The layout, `chart` for the plan over the prices, or `timeline`                                                                                                                                            | `chart`  |
-| `car_entities`     | list    | Any entities, shown as the car's figures                                                                                                                                                                   |          |
+| `car_entities`     | list    | Any entities, shown as the car's figures. Each is an entity id, or an `entity` and the `name` to show it with                                                                                              |          |
 | `show_status`      | boolean | What charging does and why                                                                                                                                                                                 | true     |
 | `show_battery`     | boolean | A bar of the battery level with the target, when the level is known. It takes the place of the progress bar while charging                                                                                 | true     |
 | `show_progress`    | boolean | The energy and cost so far and expected, while charging                                                                                                                                                    | true     |
@@ -187,7 +187,8 @@ charger: 01JEXAMPLECHARGER00000000
 style: timeline
 history: button
 car_entities:
-  - sensor.example_car_range
+  - entity: sensor.example_car_range
+    name: Range
   - lock.example_car
 ```
 
