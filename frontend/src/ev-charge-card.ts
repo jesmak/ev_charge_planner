@@ -26,10 +26,10 @@ import { ScrollFade, scrollIndicator, validScrollIndicator } from "./fade";
 import type { HassEntity, HomeAssistant } from "./hass";
 import { gridMinRows, heightCardSize, heightStyle, validHeight } from "./height";
 import { browserLanguage, translate } from "./localize/localize";
-import { scaleRoom } from "./plot";
+import { LEGEND_SHARE, NUMBER_GAP, NUMBER_HEIGHT, fitLegend, labelFits, numbersRoom } from "./plot";
 import { ROW_PX, drawnScale, fillLimit, filledHeight, filledStyle, spareRoom, validRowStep } from "./rows";
 import { decimals } from "./scale";
-import { CHART_HEIGHT, AXIS_HEIGHT, GAP, MINIMUM_HEIGHT, PADDING, UNIT_HEIGHT, cardStyles } from "./styles";
+import { CHART_HEIGHT, AXIS_HEIGHT, GAP, MINIMUM_HEIGHT, PADDING, cardStyles } from "./styles";
 import { HOUR_MS, MAX_TREND_HOURS, midnights, reading, readTrends, trendPaths, valueAt } from "./trend";
 import type { Reading } from "./trend";
 import { carEntities, DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS } from "./types";
@@ -52,6 +52,10 @@ const MODE_ICONS: Record<string, string> = {
 };
 
 type ModeForm = "both" | "text" | "icon";
+
+/** A tile's least width, for a long word of an entity's name, and what its padding and border take. */
+const TILE_WIDTH = 98;
+const TILE_EDGES = 18;
 
 export class EvChargeCard extends LitElement {
     @property({ attribute: false }) public hass?: HomeAssistant;
@@ -76,6 +80,8 @@ export class EvChargeCard extends LitElement {
     /** Numbers just changed, until their entities have them. */
     @state() private pending: Record<string, number> = {};
     @state() private filled = 0;
+    /** How much of the chart's height its legend takes. */
+    @state() private headroom = 0;
     /** Held to a height that leaves a row or more over the parts, which then stay at the top. */
     @state() private topped = false;
 
@@ -477,18 +483,22 @@ export class EvChargeCard extends LitElement {
         const high = Math.max(0, ...drawn);
         const low = Math.max(0, ...drawn.map((price) => -price));
         const { step, above, below } = priceScale(high, low);
-        const span = (above + below) * step || 1;
-        const place = (value: number) => ((above * step - value) / span) * 100;
-        const ticks = Array.from({ length: above + below + 1 }, (_, index) => (above - index) * step);
-        const numbers = ticks.map((tick) => this.number(tick, 0, decimals(step)));
-        const width = 1000 / list.length;
         const legend = this.shows("show_legend") ? this.legend(charger, list, false) : [];
+        const bottom = below * step;
+        // High enough for the bars and the limit to stay under the legend.
+        const clear = legend.length ? (high + bottom) / (1 - Math.min(this.headroom, LEGEND_SHARE)) - bottom : 0;
+        const end = Math.max(above * step, clear);
+        const span = end + bottom || 1;
+        const place = (value: number) => ((end - value) / span) * 100;
+        const top = step ? Math.floor(end / step + 1e-9) : 0;
+        const ticks = Array.from({ length: top + below + 1 }, (_, index) => (top - index) * step);
+        // Zero goes without saying, and the first number says the unit.
+        const numbers = step ? ticks.filter((tick) => tick !== 0) : [];
+        const number = (tick: number) => this.number(tick, decimals(step));
+        const unit = charger.price_unit ?? "";
+        const width = 1000 / list.length;
         return html`<div class="part chart">
             <div class="frame">
-                <div class="scale" data-room=${scaleRoom(numbers)} aria-hidden="true">
-                    <span class="unit">${charger.price_unit ?? ""}</span>
-                    ${step ? ticks.map((tick, index) => html`<span class="number" style="top: ${place(tick)}%">${numbers[index]}</span>`) : nothing}
-                </div>
                 ${this.plot(
                     charger,
                     list,
@@ -505,13 +515,19 @@ export class EvChargeCard extends LitElement {
                                   y=${place(Math.max(slot.price, 0))} height=${Math.max(0.8, place(Math.min(slot.price, 0)) - place(Math.max(slot.price, 0)))} />`,
                     )}
                     ${limit === undefined ? nothing : svg`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}`,
+                    html`<div class="numbers" aria-hidden="true">
+                        <i data-room=${numbersRoom(numbers.map(number), unit)}></i>
+                        ${numbers.map(
+                            (tick, index) =>
+                                html`<span style="top: ${`min(${place(tick)}%, 100% - ${NUMBER_HEIGHT + 2 * NUMBER_GAP}px)`}"
+                                    >${number(tick)}${index ? nothing : ` ${unit}`}</span
+                                >`,
+                        )}
+                    </div>`,
                 )}
                 ${legend.length ? html`<div class="legend inside">${legend}</div>` : nothing}
             </div>
-            <div class="axis-row" aria-hidden="true">
-                <div class="room" data-room=${scaleRoom(numbers)}></div>
-                ${this.axis(list)}
-            </div>
+            ${this.axis(list)}
         </div>`;
     }
 
@@ -553,7 +569,7 @@ export class EvChargeCard extends LitElement {
         return slot.charged ? "charged" : slot.planned ? "planned" : slot.start + SLOT_MS <= this.now ? "past" : "idle";
     }
 
-    private plot(charger: Charger, list: Slot[], drawn: unknown): TemplateResult {
+    private plot(charger: Charger, list: Slot[], drawn: unknown, numbers: TemplateResult | typeof nothing = nothing): TemplateResult {
         const from = list[0].start;
         const to = list[list.length - 1].start + SLOT_MS;
         const across = (at: number) => ((at - from) / (to - from)) * 1000;
@@ -586,7 +602,7 @@ export class EvChargeCard extends LitElement {
                         : nothing
                 }
             </svg>
-            ${index < 0 ? nothing : this.tip(charger, list[index], (index + 0.5) / list.length)}
+            ${numbers} ${index < 0 ? nothing : this.tip(charger, list[index], (index + 0.5) / list.length)}
         </div>`;
     }
 
@@ -627,12 +643,12 @@ export class EvChargeCard extends LitElement {
         for (let at = hourStart(from + HOUR_MS - 1, this.zone()); at < to; at += HOUR_MS) {
             const hour = Number(clock(at, this.zone()).slice(0, 2));
             const share = (at - from) / (to - from);
-            // A label is centred on its hour, so one at the very edge would reach past the card.
-            if (hour % step === 0 && share > 0.02 && share < 0.97) {
-                ticks.push({
-                    at: share * 100,
-                    label: hour === 0 ? this.format(at, { weekday: "short" }) : this.format(at, { hour: "numeric" }),
-                });
+            if (hour % step === 0) {
+                const label = hour === 0 ? this.format(at, { weekday: "short" }) : this.format(at, { hour: "numeric" });
+                // A label is centred on its hour, so one at the very edge would reach past the chart.
+                if (labelFits(share, label)) {
+                    ticks.push({ at: share * 100, label });
+                }
             }
         }
         return html`<div class="axis" aria-hidden="true">
@@ -1380,6 +1396,22 @@ export class EvChargeCard extends LitElement {
         return changed;
     }
 
+    /** Makes the tiles of a group wide enough for its widest value, which wraps them before it is cut. */
+    private fitTiles(card: HTMLElement, scale: number): void {
+        for (const facts of card.querySelectorAll<HTMLElement>(".facts.named, .facts.four")) {
+            // A past value under the mouse doesn't move the tiles.
+            if (this.pointedFigure && facts.classList.contains("named")) {
+                continue;
+            }
+            const widths = [...facts.querySelectorAll("b")].map((value) => {
+                const range = document.createRange();
+                range.selectNodeContents(value);
+                return range.getBoundingClientRect().width / scale;
+            });
+            facts.style.setProperty("--tile", `${Math.max(TILE_WIDTH, Math.ceil(Math.max(...widths)) + TILE_EDGES)}px`);
+        }
+    }
+
     /**
      * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
      * with `row_step: half`, so the cards under it stay on the rows. The chart takes the room left over.
@@ -1393,10 +1425,12 @@ export class EvChargeCard extends LitElement {
         // Drawn sizes are unscaled, as the padding and border added to them are the layout's. The chart counts for its own
         // height, as it takes the spare room.
         const scale = drawnScale(card);
+        this.fitTiles(card, scale);
+        this.headroom = fitLegend(card.querySelector(".legend.inside"), card.querySelector(".chart .plot"), scale);
         const parts = [...card.querySelectorAll<HTMLElement>(".content > .part, .body > .part")];
         const heights = parts.map((part) => {
             if (part.classList.contains("chart")) {
-                return UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT;
+                return CHART_HEIGHT + AXIS_HEIGHT;
             }
             return part.getBoundingClientRect().height / scale;
         });

@@ -5,8 +5,7 @@ import { plotStyles } from "./plot";
 
 export const PADDING = 16;
 export const GAP = 12;
-export const UNIT_HEIGHT = 14;
-export const CHART_HEIGHT = 110;
+export const CHART_HEIGHT = 124;
 export const AXIS_HEIGHT = 18;
 /** The header and a part under it, the least a held card shows. */
 export const MINIMUM_HEIGHT = 136;
@@ -162,7 +161,7 @@ export const cardStyles = [
         .battery {
             position: relative;
             height: 36px;
-            border-radius: 10px;
+            border-radius: 8px;
             overflow: hidden;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
@@ -217,28 +216,17 @@ export const cardStyles = [
         .chart {
             display: flex;
             flex-direction: column;
-            flex: 1 0 ${UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT}px;
+            flex: 1 0 ${CHART_HEIGHT + AXIS_HEIGHT}px;
         }
         .chart .frame {
             position: relative;
             flex: 1 1 0;
             min-height: 0;
             display: flex;
-            padding-top: ${UNIT_HEIGHT}px;
         }
         .strip .frame {
             display: flex;
             height: 40px;
-        }
-        .scale .number {
-            position: absolute;
-            left: 0;
-            transform: translateY(-50%);
-        }
-        .scale .unit {
-            position: absolute;
-            top: -14px;
-            left: 100%;
         }
         .plot {
             position: relative;
@@ -246,7 +234,7 @@ export const cardStyles = [
             min-width: 0;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
-            border-radius: 8px;
+            border-radius: var(--plot-radius);
             background: var(--plot-ground);
             cursor: crosshair;
             touch-action: pan-y;
@@ -257,7 +245,7 @@ export const cardStyles = [
             width: 100%;
             height: 100%;
             display: block;
-            border-radius: 7px;
+            border-radius: calc(var(--plot-radius) - 1px);
         }
         /* Side by side without seams. */
         .strip rect {
@@ -343,21 +331,6 @@ export const cardStyles = [
             font-size: 12px;
             line-height: 20px;
             color: var(--secondary-text-color);
-        }
-        /* Over the bars, which show through the least that keeps it readable. */
-        .legend.inside {
-            position: absolute;
-            top: ${UNIT_HEIGHT + 5}px;
-            right: 5px;
-            justify-content: flex-end;
-            min-height: 0;
-            padding: 0 6px;
-            border-radius: 5px;
-            font-size: 11px;
-            line-height: 18px;
-            column-gap: 10px;
-            background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 80%, transparent);
-            pointer-events: none;
         }
         .legend span {
             display: flex;
@@ -590,22 +563,26 @@ export const cardStyles = [
             padding: 6px 8px;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
-            border-radius: 8px;
+            border-radius: var(--plot-radius);
             background: var(--plot-ground);
             text-align: left;
             font-size: 11px;
             line-height: 15px;
             color: var(--primary-text-color);
         }
-        /* Wide enough for a long word of an entity's name. */
-        .facts.named .fact {
-            flex-basis: 98px;
+        /*
+         * As wide as the widest value, at least a long word of an entity's name, and at most half the line, where a longer
+         * value is cut. Four are in a line only where they all fit, otherwise two and two.
+         */
+        .facts.named,
+        .facts.four {
+            --basis: min(var(--tile, 98px), 50% - 4px);
         }
-        /* Four in a line only where their names fit, otherwise two and two. */
-        @container (max-width: 448px) {
-            .facts.four .fact {
-                flex-basis: 40%;
-            }
+        .facts.named .fact {
+            flex-basis: var(--basis);
+        }
+        .facts.four .fact {
+            flex-basis: clamp(var(--basis), (4 * var(--basis) + 24px - 100%) * 999, 40%);
         }
         .fact b,
         .fact span {
@@ -645,7 +622,7 @@ export const cardStyles = [
             inset: 0;
             width: 100%;
             height: 100%;
-            border-radius: 7px;
+            border-radius: calc(var(--plot-radius) - 1px);
         }
         .trend * {
             vector-effect: non-scaling-stroke;
@@ -697,7 +674,7 @@ export const cardStyles = [
             padding: 4px 4px 0;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
-            border-radius: 8px;
+            border-radius: var(--plot-radius);
             background: linear-gradient(var(--plot-grid), var(--plot-grid)) 0 50% / 100% 1px no-repeat var(--plot-ground);
         }
         .day {

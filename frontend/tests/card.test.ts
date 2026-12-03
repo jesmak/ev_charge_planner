@@ -152,6 +152,48 @@ describe("the card", () => {
         expect(find(empty, ".legend")).toBeNull();
     });
 
+    const quarterPrices = (...prices: number[]): [string, number][] => {
+        const start = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+        return prices.map((price, index) => [new Date(start + index * 900_000).toISOString(), price]);
+    };
+    const numbers = (card: EvChargeCard) =>
+        [...card.renderRoot.querySelectorAll(".numbers span")].map((number) => number.textContent?.trim());
+
+    it("has the scale's numbers without zero, the unit on the first and the same decimals on all", async () => {
+        const { card } = await mount({}, {}, { forecast: true, prices: quarterPrices(9, 4, 2, 1) });
+        expect(numbers(card)).toEqual(["10.0 c/kWh", "7.5", "5.0", "2.5"]);
+        // The measuring has them all, with the unit.
+        expect(find(card, ".numbers [data-room]")!.dataset.room).toBe("10.0 c/kWh\n7.5 c/kWh\n5.0 c/kWh\n2.5 c/kWh");
+    });
+
+    it("has the scale's steps under zero, still without zero", async () => {
+        const { card } = await mount({}, {}, { forecast: true, prices: quarterPrices(30, -1) });
+        expect(numbers(card)).toEqual(["30 c/kWh", "20", "10", "-10"]);
+    });
+
+    it("leaves room for the legend over the bars and the limit, which without a legend end at the scale's top", async () => {
+        const mocks = [
+            vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(18),
+            vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(120),
+            vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300),
+        ];
+        const limit = (card: EvChargeCard) => Number(find(card, "line.limit")?.getAttribute("y1"));
+        try {
+            const states = { "number.limit": "10" };
+            const changes = { forecast: true, prices: quarterPrices(9, 4) };
+            const { card } = await mount({}, states, changes);
+            // The legend takes 18 and its two gaps of 3 of the 120.
+            await vi.waitFor(() => expect(limit(card)).toBeCloseTo(20));
+            // A legend higher than 30 % of the chart is over the bars instead.
+            mocks[0].mockReturnValue(80);
+            const high = (await mount({}, states, changes)).card;
+            await vi.waitFor(() => expect(limit(high)).toBeCloseTo(30));
+            expect(limit((await mount({ show_legend: false }, states, changes)).card)).toBeCloseTo(0);
+        } finally {
+            mocks.forEach((mock) => mock.mockRestore());
+        }
+    });
+
     it("names the car's figures as they are given", async () => {
         const car_entities = [
             "sensor.range",

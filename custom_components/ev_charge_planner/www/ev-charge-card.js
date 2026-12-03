@@ -1606,57 +1606,103 @@ if (!customElements.get("ev-charge-card-editor")) {
 }
 
 // src/plot.ts
-function scaleRoom(numbers) {
-  return numbers.join("\n");
+var NUMBER_HEIGHT = 15;
+var NUMBER_GAP = 3;
+var LEGEND_PADDING = 6;
+var LEGEND_SHARE = 0.3;
+var LABEL_SHARE = 0.013;
+var labelFits = (share, label) => Math.min(share, 1 - share) >= label.length * LABEL_SHARE;
+var numbersRoom = (numbers, unit) => numbers.map((number) => `${number} ${unit}`).join("\n");
+function fitLegend(legend, plot, scale) {
+  if (!legend || !plot?.clientHeight) {
+    return 0;
+  }
+  const room = (plot.querySelector("[data-room]")?.offsetWidth ?? 0) + 2 * NUMBER_GAP;
+  legend.style.width = "";
+  legend.style.maxWidth = `${plot.clientWidth - room - NUMBER_GAP}px`;
+  const entries = [...legend.children].map((entry) => entry.getBoundingClientRect());
+  const width = Math.max(...entries.map((entry) => entry.right)) - Math.min(...entries.map((entry) => entry.left));
+  legend.style.width = `${Math.ceil(width / scale + 2 * LEGEND_PADDING)}px`;
+  const share = (legend.offsetHeight + 2 * NUMBER_GAP) / plot.clientHeight;
+  return Math.min(Math.round(share * 100) / 100, 1);
 }
 var plotStyles = i`
     :host {
         --plot-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
         --plot-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
         --plot-grid: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-        --plot-radius: 4px;
+        --plot-radius: 7px;
     }
-    /* A scale's numbers are at the card's edge, where its other parts end, and the widest has this gap to the chart. */
-    .scale,
-    .room {
-        position: relative;
-        flex: none;
-        box-sizing: border-box;
-        min-width: 1ch;
-        padding-right: 6px;
-        font-variant-numeric: tabular-nums;
-        font-size: 10.5px;
-        line-height: 14px;
-        color: var(--secondary-text-color);
-        white-space: nowrap;
+    /* Each number is under its line, over the bars. */
+    .numbers {
+        position: absolute;
+        inset: 0;
+        container-type: size;
+        pointer-events: none;
     }
-    .scale.rate,
-    .room.rate {
-        padding: 0 0 0 6px;
-    }
-    [data-room]::before {
+    .numbers [data-room]::before {
         content: attr(data-room);
-        display: block;
-        height: 0;
-        overflow: hidden;
-        visibility: hidden;
         white-space: pre;
     }
-    .axis-row {
-        flex: none;
-        display: flex;
+    .numbers [data-room] {
+        visibility: hidden;
+        font-style: normal;
     }
-    .axis-row .axis {
-        flex: 1 1 0;
-        min-width: 0;
+    .numbers span,
+    .numbers [data-room] {
+        position: absolute;
+        left: ${NUMBER_GAP}px;
+        margin-top: ${NUMBER_GAP}px;
+        padding: 0 4px;
+        border-radius: 3px;
+        font-size: 10.5px;
+        line-height: ${NUMBER_HEIGHT}px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        color: var(--secondary-text-color);
+        background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 70%, transparent);
+    }
+    /* A low chart has room for the first number only. */
+    @container (max-height: 72px) {
+        .numbers span + span {
+            display: none;
+        }
+    }
+    /* Over the chart, whose bars end under it. */
+    .legend.inside {
+        position: absolute;
+        /* The gap and the plot's border of 1 px, as the legend is beside the plot rather than in it. */
+        top: ${NUMBER_GAP + 1}px;
+        right: ${NUMBER_GAP + 1}px;
+        max-height: calc(100% - ${2 * NUMBER_GAP}px);
+        overflow: hidden;
+        box-sizing: border-box;
+        min-height: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 10px;
+        padding: 0 ${LEGEND_PADDING}px;
+        border-radius: 3px;
+        font-size: 11px;
+        line-height: 18px;
+        color: var(--secondary-text-color);
+        background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 80%, transparent);
+        pointer-events: none;
+    }
+    .legend.inside span {
+        display: flex;
+        align-items: center;
+    }
+    .legend.inside i {
+        flex: none;
+        margin: 0 6px 0 0;
     }
 `;
 
 // src/styles.ts
 var PADDING = 16;
 var GAP = 12;
-var UNIT_HEIGHT = 14;
-var CHART_HEIGHT = 110;
+var CHART_HEIGHT = 124;
 var AXIS_HEIGHT = 18;
 var MINIMUM_HEIGHT = 136;
 var cardStyles = [
@@ -1810,7 +1856,7 @@ var cardStyles = [
         .battery {
             position: relative;
             height: 36px;
-            border-radius: 10px;
+            border-radius: 8px;
             overflow: hidden;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
@@ -1865,28 +1911,17 @@ var cardStyles = [
         .chart {
             display: flex;
             flex-direction: column;
-            flex: 1 0 ${UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT}px;
+            flex: 1 0 ${CHART_HEIGHT + AXIS_HEIGHT}px;
         }
         .chart .frame {
             position: relative;
             flex: 1 1 0;
             min-height: 0;
             display: flex;
-            padding-top: ${UNIT_HEIGHT}px;
         }
         .strip .frame {
             display: flex;
             height: 40px;
-        }
-        .scale .number {
-            position: absolute;
-            left: 0;
-            transform: translateY(-50%);
-        }
-        .scale .unit {
-            position: absolute;
-            top: -14px;
-            left: 100%;
         }
         .plot {
             position: relative;
@@ -1894,7 +1929,7 @@ var cardStyles = [
             min-width: 0;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
-            border-radius: 8px;
+            border-radius: var(--plot-radius);
             background: var(--plot-ground);
             cursor: crosshair;
             touch-action: pan-y;
@@ -1905,7 +1940,7 @@ var cardStyles = [
             width: 100%;
             height: 100%;
             display: block;
-            border-radius: 7px;
+            border-radius: calc(var(--plot-radius) - 1px);
         }
         /* Side by side without seams. */
         .strip rect {
@@ -1991,21 +2026,6 @@ var cardStyles = [
             font-size: 12px;
             line-height: 20px;
             color: var(--secondary-text-color);
-        }
-        /* Over the bars, which show through the least that keeps it readable. */
-        .legend.inside {
-            position: absolute;
-            top: ${UNIT_HEIGHT + 5}px;
-            right: 5px;
-            justify-content: flex-end;
-            min-height: 0;
-            padding: 0 6px;
-            border-radius: 5px;
-            font-size: 11px;
-            line-height: 18px;
-            column-gap: 10px;
-            background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 80%, transparent);
-            pointer-events: none;
         }
         .legend span {
             display: flex;
@@ -2238,22 +2258,26 @@ var cardStyles = [
             padding: 6px 8px;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
-            border-radius: 8px;
+            border-radius: var(--plot-radius);
             background: var(--plot-ground);
             text-align: left;
             font-size: 11px;
             line-height: 15px;
             color: var(--primary-text-color);
         }
-        /* Wide enough for a long word of an entity's name. */
-        .facts.named .fact {
-            flex-basis: 98px;
+        /*
+         * As wide as the widest value, at least a long word of an entity's name, and at most half the line, where a longer
+         * value is cut. Four are in a line only where they all fit, otherwise two and two.
+         */
+        .facts.named,
+        .facts.four {
+            --basis: min(var(--tile, 98px), 50% - 4px);
         }
-        /* Four in a line only where their names fit, otherwise two and two. */
-        @container (max-width: 448px) {
-            .facts.four .fact {
-                flex-basis: 40%;
-            }
+        .facts.named .fact {
+            flex-basis: var(--basis);
+        }
+        .facts.four .fact {
+            flex-basis: clamp(var(--basis), (4 * var(--basis) + 24px - 100%) * 999, 40%);
         }
         .fact b,
         .fact span {
@@ -2293,7 +2317,7 @@ var cardStyles = [
             inset: 0;
             width: 100%;
             height: 100%;
-            border-radius: 7px;
+            border-radius: calc(var(--plot-radius) - 1px);
         }
         .trend * {
             vector-effect: non-scaling-stroke;
@@ -2345,7 +2369,7 @@ var cardStyles = [
             padding: 4px 4px 0;
             box-sizing: border-box;
             border: 1px solid var(--plot-border);
-            border-radius: 8px;
+            border-radius: var(--plot-radius);
             background: linear-gradient(var(--plot-grid), var(--plot-grid)) 0 50% / 100% 1px no-repeat var(--plot-ground);
         }
         .day {
@@ -2428,6 +2452,8 @@ var MODE_ICONS = {
   blocked: "mdi:cancel",
   scheduled: "mdi:calendar-clock"
 };
+var TILE_WIDTH = 98;
+var TILE_EDGES = 18;
 var EvChargeCard = class extends i4 {
   constructor() {
     super();
@@ -2437,6 +2463,7 @@ var EvChargeCard = class extends i4 {
     this.modeForm = "both";
     this.pending = {};
     this.filled = 0;
+    this.headroom = 0;
     this.topped = false;
     /** Counts the reads started, so an answer that a later read has overtaken is dropped. */
     this.reads = 0;
@@ -2776,18 +2803,20 @@ var EvChargeCard = class extends i4 {
     const high = Math.max(0, ...drawn);
     const low = Math.max(0, ...drawn.map((price) => -price));
     const { step: step2, above, below } = priceScale(high, low);
-    const span = (above + below) * step2 || 1;
-    const place = (value) => (above * step2 - value) / span * 100;
-    const ticks = Array.from({ length: above + below + 1 }, (_2, index) => (above - index) * step2);
-    const numbers = ticks.map((tick) => this.number(tick, 0, decimals(step2)));
-    const width = 1e3 / list.length;
     const legend = this.shows("show_legend") ? this.legend(charger, list, false) : [];
+    const bottom = below * step2;
+    const clear = legend.length ? (high + bottom) / (1 - Math.min(this.headroom, LEGEND_SHARE)) - bottom : 0;
+    const end = Math.max(above * step2, clear);
+    const span = end + bottom || 1;
+    const place = (value) => (end - value) / span * 100;
+    const top = step2 ? Math.floor(end / step2 + 1e-9) : 0;
+    const ticks = Array.from({ length: top + below + 1 }, (_2, index) => (top - index) * step2);
+    const numbers = step2 ? ticks.filter((tick) => tick !== 0) : [];
+    const number = (tick) => this.number(tick, decimals(step2));
+    const unit = charger.price_unit ?? "";
+    const width = 1e3 / list.length;
     return b2`<div class="part chart">
             <div class="frame">
-                <div class="scale" data-room=${scaleRoom(numbers)} aria-hidden="true">
-                    <span class="unit">${charger.price_unit ?? ""}</span>
-                    ${step2 ? ticks.map((tick, index) => b2`<span class="number" style="top: ${place(tick)}%">${numbers[index]}</span>`) : A}
-                </div>
                 ${this.plot(
       charger,
       list,
@@ -2799,14 +2828,19 @@ var EvChargeCard = class extends i4 {
         ) : w`<rect class="slot ${this.slotClass(slot)}" x=${(index + 0.08) * width} width=${width * 0.84}
                                   y=${place(Math.max(slot.price, 0))} height=${Math.max(0.8, place(Math.min(slot.price, 0)) - place(Math.max(slot.price, 0)))} />`
       )}
-                    ${limit === void 0 ? A : w`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}`
+                    ${limit === void 0 ? A : w`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}`,
+      b2`<div class="numbers" aria-hidden="true">
+                        <i data-room=${numbersRoom(numbers.map(number), unit)}></i>
+                        ${numbers.map(
+        (tick, index) => b2`<span style="top: ${`min(${place(tick)}%, 100% - ${NUMBER_HEIGHT + 2 * NUMBER_GAP}px)`}"
+                                    >${number(tick)}${index ? A : ` ${unit}`}</span
+                                >`
+      )}
+                    </div>`
     )}
                 ${legend.length ? b2`<div class="legend inside">${legend}</div>` : A}
             </div>
-            <div class="axis-row" aria-hidden="true">
-                <div class="room" data-room=${scaleRoom(numbers)}></div>
-                ${this.axis(list)}
-            </div>
+            ${this.axis(list)}
         </div>`;
   }
   strip(charger, list) {
@@ -2835,7 +2869,7 @@ var EvChargeCard = class extends i4 {
   slotClass(slot) {
     return slot.charged ? "charged" : slot.planned ? "planned" : slot.start + SLOT_MS <= this.now ? "past" : "idle";
   }
-  plot(charger, list, drawn) {
+  plot(charger, list, drawn, numbers = A) {
     const from = list[0].start;
     const to = list[list.length - 1].start + SLOT_MS;
     const across = (at) => (at - from) / (to - from) * 1e3;
@@ -2859,7 +2893,7 @@ var EvChargeCard = class extends i4 {
                 ${deadline === void 0 ? A : w`<line class="deadline" x1=${across(deadline)} x2=${across(deadline)} y1="0" y2="100" />`}
                 ${this.now - from > 2 * SLOT_MS && this.now < to ? w`<line class="now-line" x1=${across(this.now)} x2=${across(this.now)} y1="0" y2="100" />` : A}
             </svg>
-            ${index < 0 ? A : this.tip(charger, list[index], (index + 0.5) / list.length)}
+            ${numbers} ${index < 0 ? A : this.tip(charger, list[index], (index + 0.5) / list.length)}
         </div>`;
   }
   /** The ready-by time, when it is drawn: the next time the clock shows it. */
@@ -2892,11 +2926,11 @@ var EvChargeCard = class extends i4 {
     for (let at = hourStart(from + HOUR_MS2 - 1, this.zone()); at < to; at += HOUR_MS2) {
       const hour = Number(clock(at, this.zone()).slice(0, 2));
       const share = (at - from) / (to - from);
-      if (hour % step2 === 0 && share > 0.02 && share < 0.97) {
-        ticks.push({
-          at: share * 100,
-          label: hour === 0 ? this.format(at, { weekday: "short" }) : this.format(at, { hour: "numeric" })
-        });
+      if (hour % step2 === 0) {
+        const label = hour === 0 ? this.format(at, { weekday: "short" }) : this.format(at, { hour: "numeric" });
+        if (labelFits(share, label)) {
+          ticks.push({ at: share * 100, label });
+        }
       }
     }
     return b2`<div class="axis" aria-hidden="true">
@@ -3521,6 +3555,20 @@ var EvChargeCard = class extends i4 {
     this.modeForm = form;
     return changed;
   }
+  /** Makes the tiles of a group wide enough for its widest value, which wraps them before it is cut. */
+  fitTiles(card, scale) {
+    for (const facts of card.querySelectorAll(".facts.named, .facts.four")) {
+      if (this.pointedFigure && facts.classList.contains("named")) {
+        continue;
+      }
+      const widths = [...facts.querySelectorAll("b")].map((value) => {
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        return range.getBoundingClientRect().width / scale;
+      });
+      facts.style.setProperty("--tile", `${Math.max(TILE_WIDTH, Math.ceil(Math.max(...widths)) + TILE_EDGES)}px`);
+    }
+  }
   /**
    * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
    * with `row_step: half`, so the cards under it stay on the rows. The chart takes the room left over.
@@ -3532,10 +3580,12 @@ var EvChargeCard = class extends i4 {
       return;
     }
     const scale = drawnScale(card);
+    this.fitTiles(card, scale);
+    this.headroom = fitLegend(card.querySelector(".legend.inside"), card.querySelector(".chart .plot"), scale);
     const parts = [...card.querySelectorAll(".content > .part, .body > .part")];
     const heights = parts.map((part) => {
       if (part.classList.contains("chart")) {
-        return UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT;
+        return CHART_HEIGHT + AXIS_HEIGHT;
       }
       return part.getBoundingClientRect().height / scale;
     });
@@ -3608,6 +3658,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "filled", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "headroom", 2);
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "topped", 2);
