@@ -35,6 +35,16 @@ const base: Charger = {
     last_session: session,
 };
 
+// 30 for five hours, then 70.
+const started = Date.now() / 1000 - 10 * 3600;
+const history = {
+    "sensor.fuel": [
+        { s: "30", lu: started },
+        { s: "70", lu: started + 5 * 3600 },
+    ],
+    "sensor.door": [{ s: "open", lu: started }],
+};
+
 async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<string, string> = {}, changes: Partial<Charger> = {}) {
     const all: Record<string, string> = {
         "select.mode": "price",
@@ -58,7 +68,13 @@ async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<st
         Object.entries(all).map(([id, state]): [string, HassEntity] => [id, { entity_id: id, state, attributes: attributes[id] ?? {} }]),
     );
     const callWS = vi.fn((message: Record<string, unknown>): Promise<unknown> =>
-        Promise.resolve(String(message.type).endsWith("sessions") ? [session] : { ...base, ...changes }),
+        Promise.resolve(
+            message.type === "history/history_during_period"
+                ? history
+                : String(message.type).endsWith("sessions")
+                  ? [session]
+                  : { ...base, ...changes },
+        ),
     );
     const callService = vi.fn(() => Promise.resolve());
     const card = document.createElement("ev-charge-card");
@@ -87,6 +103,8 @@ describe("the configuration", () => {
         expect(set({ history: "off" })).toThrow();
         expect(set({ history_days: 0 })).toThrow();
         expect(set({ car_entities: "sensor.range" })).toThrow();
+        expect(set({ car_entities: [{ entity: "sensor.range", chart_hours: 101 }] })).toThrow();
+        expect(set({ car_entities: [{ entity: "sensor.range", chart_hours: "5" }] })).toThrow();
         expect(set({ style: "timeline", history: "card", history_days: 60, car_entities: [] })).not.toThrow();
     });
 
@@ -126,6 +144,12 @@ describe("the card", () => {
         const { card } = await mount();
         expect(find(card, ".legend")).not.toBeNull();
         expect(find(card, ".legend .planned")).toBeNull();
+        const charted = (await mount({}, {}, { planned, forecast: true })).card;
+        expect(find(charted, ".chart .legend .planned")).not.toBeNull();
+        expect(find(charted, ".part.legend")).toBeNull();
+        const empty = (await mount({}, { "select.mode": "blocked" }, { forecast: true })).card;
+        expect(find(empty, ".plot")).not.toBeNull();
+        expect(find(empty, ".legend")).toBeNull();
     });
 
     it("names the car's figures as they are given", async () => {
@@ -138,6 +162,65 @@ describe("the card", () => {
         const { card } = await mount({ car_entities }, { "sensor.range": "40", "sensor.fuel": "70" });
         const names = [...card.renderRoot.querySelectorAll(".named .fact span")].map((name) => name.textContent);
         expect(names).toEqual(["sensor.range", "Petrol"]);
+    });
+
+    it("draws a figure's line, and shows what it was at where the mouse is", async () => {
+        const car_entities = ["sensor.range", { entity: "sensor.fuel", chart_hours: 10 }, { entity: "sensor.door", chart_hours: 10 }];
+        const { card, callWS } = await mount({ car_entities }, { "sensor.range": "40", "sensor.fuel": "70", "sensor.door": "open" }, {});
+        const asked = callWS.mock.calls.filter(([message]) => message.type === "history/history_during_period");
+        expect(asked.map(([message]) => message.entity_ids)).toEqual([["sensor.fuel", "sensor.door"]]);
+        await vi.waitFor(() => expect(find(card, ".trend")).not.toBeNull());
+        const tiles = [...card.renderRoot.querySelectorAll<HTMLElement>(".named .fact")];
+        expect(tiles.map((tile) => tile.querySelector(".trend") !== null)).toEqual([false, true, false]);
+        tiles[1].getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
+        const point = async (pointerType: string) => {
+            tiles[1].dispatchEvent(new PointerEvent("pointermove", { clientX: 20, pointerType }));
+            await card.updateComplete;
+            return tiles[1].querySelector("b")!.textContent;
+        };
+        expect(await point("touch")).toBe("70");
+        expect(await point("mouse")).toBe("30");
+        tiles[1].dispatchEvent(new PointerEvent("pointerleave"));
+        await card.updateComplete;
+        expect(tiles[1].querySelector("b")!.textContent).toBe("70");
+    });
+
+    it("keeps the states that come while the history is read", async () => {
+        const { card, callWS } = await mount({}, { "sensor.fuel": "70" });
+        let answer: (rows: unknown) => void = () => undefined;
+        callWS.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+        card.setConfig({ type: "custom:ev-charge-card", charger: "entry", car_entities: [{ entity: "sensor.fuel", chart_hours: 10 }] });
+        await card.updateComplete;
+        const asked = answer;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const fuel = { ...card.hass!.states["sensor.fuel"]!, state: "50" };
+        card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.fuel": fuel } };
+        await card.updateComplete;
+        asked({ "sensor.fuel": [{ s: "70", lu: started }] });
+        await vi.waitFor(() => expect(find(card, ".trend .line")?.getAttribute("d")).toMatch(/^M0 8H.*V92/));
+    });
+
+    it("keeps its lines when the history can't be read, and reads it again in a minute", async () => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+        try {
+            const { card, callWS } = await mount({ car_entities: [{ entity: "sensor.fuel", chart_hours: 10 }] }, { "sensor.fuel": "70" });
+            await vi.waitFor(() => expect(find(card, ".trend")).not.toBeNull());
+            const reads = () => callWS.mock.calls.filter(([message]) => message.type === "history/history_during_period").length;
+            const working = callWS.getMockImplementation()!;
+            callWS.mockImplementation((message) =>
+                message.type === "history/history_during_period" ? Promise.reject(new Error()) : working(message),
+            );
+            vi.advanceTimersByTime(660_000);
+            const before = reads();
+            await new Promise((resolve) => setTimeout(resolve));
+            vi.advanceTimersByTime(60_000);
+            expect(before).toBe(2);
+            expect(reads()).toBe(3);
+            await card.updateComplete;
+            expect(find(card, ".trend")).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("chooses a mode, but not the one it has", async () => {

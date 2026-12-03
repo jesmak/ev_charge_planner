@@ -596,6 +596,24 @@ function r5(r6) {
   return n4({ ...r6, state: true, attribute: false });
 }
 
+// src/scale.ts
+function niceUp(value) {
+  if (!(value > 0)) {
+    return 0;
+  }
+  const power = 10 ** Math.floor(Math.log10(value));
+  const lead = value / power;
+  return (lead <= 1.000001 ? 1 : lead <= 2.000001 ? 2 : lead <= 2.500001 ? 2.5 : lead <= 5.000001 ? 5 : 10) * power;
+}
+function decimals(step2) {
+  if (!(step2 > 0)) {
+    return 0;
+  }
+  const power = Math.floor(Math.log10(step2));
+  const half = Math.abs(step2 / 10 ** power - 2.5) < 1e-3 ? 1 : 0;
+  return Math.min(Math.max(-power + half, 0), 6);
+}
+
 // src/charging.ts
 var SLOT_MS = 15 * 6e4;
 var MINUTE_MS = 6e4;
@@ -741,6 +759,14 @@ function daily(sessions, days, now, zone) {
 }
 function between(price, low, high) {
   return high > low ? (price - low) / (high - low) : 0;
+}
+function priceScale(high, low) {
+  let step2 = niceUp((high + low) / 4);
+  const count = (value) => step2 && value > 0 ? Math.ceil(value / step2 - 1e-9) : 0;
+  while (count(high) + count(low) > 4) {
+    step2 = niceUp(step2 * 1.01);
+  }
+  return { step: step2, above: count(high), below: count(low) };
 }
 function priceColor(share) {
   return `color-mix(in oklab, var(--error-color, #db4437) ${Math.round(share * 100)}%, var(--success-color, #43a047))`;
@@ -909,6 +935,7 @@ var en_default = {
     invalid_history: "Invalid history. It must be button or card.",
     invalid_history_days: "Invalid history_days. It must be a whole number from 1 to 60.",
     invalid_car_entities: "Invalid car_entities. It must be a list of entities.",
+    invalid_chart_hours: "Invalid chart_hours. It must be a number from 1 to 100.",
     no_charger: "Choose the charger in the card's settings",
     not_found: "The charger was not found. It may have been removed, or the integration isn't loaded.",
     unavailable: "The charger's data isn't available right now"
@@ -961,8 +988,8 @@ var en_default = {
     no_sessions: "No charging history",
     close: "Close",
     plan: "Plan",
-    about: "about {cost}",
     so_far: "{cost} so far",
+    estimate: "estimate {cost}",
     of: "{done} of {total} kWh",
     target: "Target {value}",
     charges_now: "Charges",
@@ -1024,6 +1051,8 @@ var en_default = {
     car_entity: "Entity",
     car_name: "Name",
     car_name_helper: "Leave it empty to use the entity's name",
+    car_chart_hours: "Length of the chart in hours",
+    car_chart_hours_helper: "Leave it empty to show no chart",
     parts: "Parts shown",
     show_status: "Charging status",
     show_battery: "Battery level",
@@ -1059,6 +1088,7 @@ var fi_default = {
     invalid_history: "Virheellinen history. Sen on oltava button tai card.",
     invalid_history_days: "Virheellinen history_days. Sen on oltava kokonaisluku v\xE4lilt\xE4 1\u201360.",
     invalid_car_entities: "Virheellinen car_entities. Sen on oltava lista entiteeteist\xE4.",
+    invalid_chart_hours: "Virheellinen chart_hours. Sen on oltava luku v\xE4lilt\xE4 1\u2013100.",
     no_charger: "Valitse laturi kortin asetuksista",
     not_found: "Laturia ei l\xF6ytynyt. Se on ehk\xE4 poistettu, tai integraatiota ei ole ladattu.",
     unavailable: "Laturin tiedot eiv\xE4t ole juuri nyt saatavilla"
@@ -1111,8 +1141,8 @@ var fi_default = {
     no_sessions: "Ei lataushistoriaa",
     close: "Sulje",
     plan: "Suunnitelma",
-    about: "noin {cost}",
     so_far: "{cost} t\xE4h\xE4n asti",
+    estimate: "arvio {cost}",
     of: "{done} / {total} kWh",
     target: "Tavoite {value}",
     charges_now: "Lataa",
@@ -1174,6 +1204,8 @@ var fi_default = {
     car_entity: "Entiteetti",
     car_name: "Nimi",
     car_name_helper: "J\xE4tt\xE4m\xE4ll\xE4 nimen sy\xF6tt\xE4m\xE4tt\xE4, k\xE4ytet\xE4\xE4n entiteetin nime\xE4",
+    car_chart_hours: "Kuvaajan pituus tunteina",
+    car_chart_hours_helper: "J\xE4tt\xE4m\xE4ll\xE4 pituuden sy\xF6tt\xE4m\xE4tt\xE4, kuvaajaa ei n\xE4ytet\xE4",
     parts: "N\xE4ytett\xE4v\xE4t osat",
     show_status: "Latauksen tila",
     show_battery: "Akun varaustaso",
@@ -1329,6 +1361,110 @@ function tidyRowStep(config) {
   return tidied;
 }
 
+// src/trend.ts
+var HOUR_MS2 = 36e5;
+var MAX_TREND_HOURS = 100;
+var COLUMNS = 150;
+function reading(time, state) {
+  return state.trim() !== "" && Number.isFinite(Number(state)) ? { time, value: Number(state) } : { time };
+}
+async function readTrends(hass, hours, now) {
+  const trends = /* @__PURE__ */ new Map();
+  await Promise.all(
+    [...new Set(hours.values())].map(async (span) => {
+      const ids = [...hours].filter(([, its]) => its === span).map(([id]) => id);
+      const answer = await hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(now - span * HOUR_MS2).toISOString(),
+        entity_ids: ids,
+        minimal_response: true,
+        no_attributes: true
+      });
+      for (const id of ids) {
+        trends.set(
+          id,
+          (answer[id] ?? []).map((row) => reading((row.lc ?? row.lu) * 1e3, row.s))
+        );
+      }
+    })
+  );
+  return trends;
+}
+function valueAt(readings, time) {
+  return readings.filter((entry) => entry.time <= time).at(-1)?.value;
+}
+function since(readings, from) {
+  const first = readings.filter((entry) => entry.time <= from).at(-1);
+  return [...first ? [{ ...first, time: from }] : [], ...readings.filter((entry) => entry.time > from)];
+}
+function thinned(readings, from, to) {
+  if (readings.length <= COLUMNS * 2) {
+    return readings;
+  }
+  const columns = /* @__PURE__ */ new Map();
+  for (const entry of readings) {
+    const column = Math.floor((entry.time - from) / (to - from) * COLUMNS);
+    const list = columns.get(column);
+    if (list) {
+      list.push(entry);
+    } else {
+      columns.set(column, [entry]);
+    }
+  }
+  return [...columns.values()].flatMap((list) => {
+    const known = list.filter((entry) => entry.value !== void 0);
+    const kept = /* @__PURE__ */ new Set([list[0], list[list.length - 1]]);
+    if (known.length) {
+      kept.add(known.reduce((low, entry) => entry.value < low.value ? entry : low));
+      kept.add(known.reduce((high, entry) => entry.value > high.value ? entry : high));
+    }
+    return list.filter((entry) => kept.has(entry));
+  });
+}
+function trendPaths(readings, from, to, reach = []) {
+  const list = thinned(since(readings, from), from, to);
+  const values = list.flatMap(({ value }) => value === void 0 ? [] : [value]);
+  if (!values.length) {
+    return void 0;
+  }
+  const low = Math.min(...values, ...reach);
+  const high = Math.max(...values, ...reach);
+  const x2 = (time) => Math.round((time - from) / (to - from) * 1e4) / 10;
+  const bottom = low === 0 ? 99 : 92;
+  const flat = low === 0 ? bottom : 50;
+  const y3 = (value) => high > low ? Math.round((bottom - (value - low) / (high - low) * (bottom - 8)) * 10) / 10 : flat;
+  let line = "";
+  let area = "";
+  let run;
+  const end = (time) => {
+    if (run) {
+      line += `${run.path}H${x2(time)}`;
+      area += `${run.path}H${x2(time)}V100H${run.start}Z`;
+      run = void 0;
+    }
+  };
+  for (const { time, value } of list) {
+    if (value === void 0) {
+      end(time);
+    } else if (run) {
+      run.path += `H${x2(time)}V${y3(value)}`;
+    } else {
+      run = { start: x2(time), path: `M${x2(time)} ${y3(value)}` };
+    }
+  }
+  end(to);
+  return { line, area };
+}
+function midnights(from, to, zone) {
+  const list = [];
+  let at = nextTime("00:00", from, zone);
+  while (at < to) {
+    list.push(at);
+    at = nextTime("00:00", at + HOUR_MS2, zone);
+  }
+  return list;
+}
+
 // src/types.ts
 var LAYOUTS = ["chart", "timeline"];
 var HISTORIES = ["button", "card"];
@@ -1368,7 +1504,12 @@ function carField(text) {
         fields: {
           entity: { label: text("editor.car_entity"), required: true, selector: { entity: {} } },
           // ha-form's computeHelper doesn't reach a field in here.
-          name: { label: text("editor.car_name"), description: text("editor.car_name_helper"), selector: { text: {} } }
+          name: { label: text("editor.car_name"), description: text("editor.car_name_helper"), selector: { text: {} } },
+          chart_hours: {
+            label: text("editor.car_chart_hours"),
+            description: text("editor.car_chart_hours_helper"),
+            selector: { number: { min: 1, max: MAX_TREND_HOURS, mode: "box" } }
+          }
         }
       }
     }
@@ -1427,7 +1568,9 @@ var EvChargeCardEditor = class extends i4 {
     if (!config.charger) {
       delete config.charger;
     }
-    const entities = carEntities(config).map(({ entity, name }) => name ? { entity, name } : entity);
+    const entities = carEntities(config).map(
+      ({ entity, name, chart_hours }) => name || chart_hours ? { entity, ...name ? { name } : {}, ...chart_hours ? { chart_hours } : {} } : entity
+    );
     if (entities.length) {
       config.car_entities = entities;
     } else {
@@ -1508,24 +1651,6 @@ var plotStyles = i`
         min-width: 0;
     }
 `;
-
-// src/scale.ts
-function niceUp(value) {
-  if (!(value > 0)) {
-    return 0;
-  }
-  const power = 10 ** Math.floor(Math.log10(value));
-  const lead = value / power;
-  return (lead <= 1.000001 ? 1 : lead <= 2.000001 ? 2 : lead <= 2.500001 ? 2.5 : lead <= 5.000001 ? 5 : 10) * power;
-}
-function decimals(step2) {
-  if (!(step2 > 0)) {
-    return 0;
-  }
-  const power = Math.floor(Math.log10(step2));
-  const half = Math.abs(step2 / 10 ** power - 2.5) < 1e-3 ? 1 : 0;
-  return Math.min(Math.max(-power + half, 0), 6);
-}
 
 // src/styles.ts
 var PADDING = 16;
@@ -1662,6 +1787,17 @@ var cardStyles = [
             color: var(--secondary-text-color);
             --mdc-icon-size: 22px;
         }
+        /* A tap would leave it on. */
+        @media (hover: hover) {
+            .icon-button:hover,
+            .modes button:hover,
+            .choice button:hover {
+                color: var(--primary-text-color);
+            }
+            button.fact:hover {
+                border-color: var(--secondary-text-color);
+            }
+        }
         .line {
             display: flex;
             flex-wrap: wrap;
@@ -1732,6 +1868,7 @@ var cardStyles = [
             flex: 1 0 ${UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT}px;
         }
         .chart .frame {
+            position: relative;
             flex: 1 1 0;
             min-height: 0;
             display: flex;
@@ -1855,8 +1992,27 @@ var cardStyles = [
             line-height: 20px;
             color: var(--secondary-text-color);
         }
+        /* Over the bars, which show through the least that keeps it readable. */
+        .legend.inside {
+            position: absolute;
+            top: ${UNIT_HEIGHT + 5}px;
+            right: 5px;
+            justify-content: flex-end;
+            min-height: 0;
+            padding: 0 6px;
+            border-radius: 5px;
+            font-size: 11px;
+            line-height: 18px;
+            column-gap: 10px;
+            background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 80%, transparent);
+            pointer-events: none;
+        }
+        .legend span {
+            display: flex;
+            align-items: center;
+        }
         .legend i {
-            display: inline-block;
+            flex: none;
             margin-right: 6px;
         }
         .dot {
@@ -1872,7 +2028,6 @@ var cardStyles = [
         }
         .dash {
             width: 14px;
-            vertical-align: middle;
             border-top: 1.5px dashed var(--warning-color, #ffa600);
         }
         .stem {
@@ -1908,6 +2063,8 @@ var cardStyles = [
             border-radius: 8px;
             background: none;
             font-size: 12px;
+            /* The icon's height, so both are centred on the same pixels in any font. */
+            line-height: 18px;
             white-space: nowrap;
             color: var(--secondary-text-color);
             --mdc-icon-size: 18px;
@@ -1929,9 +2086,11 @@ var cardStyles = [
         .ghost > div {
             flex: none;
         }
-        .ghost ha-icon {
+        .modes ha-icon {
             flex: none;
+            display: flex;
             width: 18px;
+            height: 18px;
         }
         .settings {
             display: flex;
@@ -2073,6 +2232,7 @@ var cardStyles = [
             gap: 8px;
         }
         .fact {
+            position: relative;
             flex: 1 1 64px;
             min-width: 0;
             padding: 6px 8px;
@@ -2083,7 +2243,7 @@ var cardStyles = [
             text-align: left;
             font-size: 11px;
             line-height: 15px;
-            color: var(--secondary-text-color);
+            color: var(--primary-text-color);
         }
         /* Wide enough for a long word of an entity's name. */
         .facts.named .fact {
@@ -2097,6 +2257,7 @@ var cardStyles = [
         }
         .fact b,
         .fact span {
+            position: relative;
             display: block;
             overflow: hidden;
         }
@@ -2114,6 +2275,43 @@ var cardStyles = [
             font-size: 14px;
             line-height: 19px;
             font-variant-numeric: tabular-nums;
+        }
+        /* The name keeps its room, so the tile stays as it is while a moment is in its place. */
+        .fact .covered {
+            color: transparent;
+        }
+        .fact .covered::after {
+            content: attr(data-when);
+            position: absolute;
+            top: 0;
+            left: 0;
+            white-space: nowrap;
+            color: var(--primary-text-color);
+        }
+        .trend {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 7px;
+        }
+        .trend * {
+            vector-effect: non-scaling-stroke;
+        }
+        .trend .area {
+            fill: var(--primary-color);
+            fill-opacity: 0.1;
+        }
+        .trend .line {
+            fill: none;
+            stroke: var(--primary-color);
+            stroke-opacity: 0.45;
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+        }
+        .trend .at {
+            stroke: var(--secondary-text-color);
+            stroke-dasharray: 2 2;
         }
         .history-title {
             display: flex;
@@ -2222,7 +2420,7 @@ var cardStyles = [
 // src/ev-charge-card.ts
 var READ_MS = 6e4;
 var PENDING_MS = 3e3;
-var HOUR_MS2 = 36e5;
+var TRENDS_MS = 6e5;
 var LISTED = 30;
 var MODE_ICONS = {
   price: "mdi:cash-clock",
@@ -2235,12 +2433,16 @@ var EvChargeCard = class extends i4 {
     super();
     this.sessionsFailed = false;
     this.now = Date.now();
+    this.trends = /* @__PURE__ */ new Map();
     this.modeForm = "both";
     this.pending = {};
     this.filled = 0;
     this.topped = false;
     /** Counts the reads started, so an answer that a later read has overtaken is dropped. */
     this.reads = 0;
+    /** The entities and hours the lines were last read for, and when. */
+    this.trendsOf = "";
+    this.trendsAt = 0;
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
     this.outside = (event) => {
       const inside = (name) => event.composedPath().some((target) => target.classList?.contains(name));
@@ -2309,6 +2511,11 @@ var EvChargeCard = class extends i4 {
     if (config.car_entities != null && !Array.isArray(config.car_entities)) {
       throw fail("invalid_car_entities");
     }
+    if (carEntities(config).some(
+      ({ chart_hours: hours }) => hours != null && !(typeof hours === "number" && hours >= 1 && hours <= MAX_TREND_HOURS)
+    )) {
+      throw fail("invalid_chart_hours");
+    }
     if (config.charger !== this.config?.charger) {
       this.reads++;
       this.charger = void 0;
@@ -2334,11 +2541,15 @@ var EvChargeCard = class extends i4 {
     this.timer = window.setInterval(() => {
       this.now = Date.now();
       void this.read();
+      if (this.now - this.trendsAt >= TRENDS_MS) {
+        void this.readTrends();
+      }
     }, READ_MS);
     window.addEventListener("pointerdown", this.outside);
     if (this.hasUpdated) {
       this.now = Date.now();
       void this.read();
+      void this.readTrends();
     }
   }
   disconnectedCallback() {
@@ -2349,6 +2560,7 @@ var EvChargeCard = class extends i4 {
     cancelAnimationFrame(this.frame ?? 0);
     this.pointed = void 0;
     this.pointedDay = void 0;
+    this.pointedFigure = void 0;
     this.dialog = void 0;
   }
   /** Home Assistant hands over a new `hass` on every state change, most of which the card doesn't show. */
@@ -2370,6 +2582,20 @@ var EvChargeCard = class extends i4 {
     before && status && before.states[status] !== this.hass?.states[status]) {
       this.now = Date.now();
       void this.read();
+    }
+    const hours = this.trendHours();
+    if (this.hass && JSON.stringify([...hours]) !== this.trendsOf) {
+      this.pointedFigure = void 0;
+      void this.readTrends();
+    } else if (before) {
+      const news = [...hours.keys()].filter((id) => before.states[id]?.state !== this.hass?.states[id]?.state);
+      if (news.length) {
+        this.now = Date.now();
+        this.trends = new Map(this.trends);
+        for (const id of news) {
+          this.trends.set(id, [...this.trends.get(id) ?? [], reading(this.now, this.hass?.states[id]?.state ?? "")]);
+        }
+      }
     }
     if (changed.has("hass") && Object.keys(this.pending).length) {
       this.pending = Object.fromEntries(
@@ -2405,7 +2631,7 @@ var EvChargeCard = class extends i4 {
                         ${charging && this.shows("show_progress") ? this.progress(charger, battery) : A}
                         ${!charging && this.shows("show_plan") ? this.plan(charger) : A}
                         ${this.shows("show_chart") ? strip ? this.strip(charger, list) : this.curve(charger, list) : A}
-                        ${this.shows("show_chart") && this.shows("show_legend") ? this.legend(charger, list, strip) : A}
+                        ${strip && this.shows("show_chart") && this.shows("show_legend") ? b2`<div class="part legend">${this.legend(charger, list, strip)}</div>` : A}
                         ${this.shows("show_modes") ? this.modes() : A}
                         ${this.shows("show_settings") ? this.settings(charger) : A} ${this.shows("show_car") ? this.car() : A}
                         ${this.shows("show_session") ? this.session(charger, charging) : A}
@@ -2517,7 +2743,7 @@ var EvChargeCard = class extends i4 {
     const ahead = this.attribute("planned_cost");
     const cost = session.cost === null || charger.price_kind === "none" ? void 0 : [
       this.text("card.so_far", { cost: this.money(session.cost) }),
-      ...typeof ahead === "number" ? [this.text("card.about", { cost: this.money(session.cost + ahead) })] : []
+      ...typeof ahead === "number" ? [this.text("card.estimate", { cost: this.money(session.cost + ahead) })] : []
     ].join(", ");
     return b2`<div class="part progress">
             ${total && !battery ? b2`<div class="bar"><div style="width: ${session.energy / total * 100}%"></div></div>` : A}
@@ -2538,7 +2764,7 @@ var EvChargeCard = class extends i4 {
     const cost = this.attribute("planned_cost");
     const parts = [`${this.number(energy, 1)} kWh`];
     if (typeof cost === "number" && charger.price_kind !== "none") {
-      parts.push(this.text("card.about", { cost: this.money(cost) }));
+      parts.push(this.text("card.estimate", { cost: this.money(cost) }));
     }
     return b2`<div class="part line"><span>${this.text("card.plan")}</span><b>${parts.join(", ")}</b></div>`;
   }
@@ -2549,14 +2775,13 @@ var EvChargeCard = class extends i4 {
     const drawn = limit === void 0 ? prices : [...prices, limit];
     const high = Math.max(0, ...drawn);
     const low = Math.max(0, ...drawn.map((price) => -price));
-    const step2 = niceUp((high + low) / 3);
-    const above = step2 ? Math.ceil(high / step2 - 1e-9) : 0;
-    const below = step2 ? Math.ceil(low / step2 - 1e-9) : 0;
+    const { step: step2, above, below } = priceScale(high, low);
     const span = (above + below) * step2 || 1;
     const place = (value) => (above * step2 - value) / span * 100;
     const ticks = Array.from({ length: above + below + 1 }, (_2, index) => (above - index) * step2);
     const numbers = ticks.map((tick) => this.number(tick, 0, decimals(step2)));
     const width = 1e3 / list.length;
+    const legend = this.shows("show_legend") ? this.legend(charger, list, false) : [];
     return b2`<div class="part chart">
             <div class="frame">
                 <div class="scale" data-room=${scaleRoom(numbers)} aria-hidden="true">
@@ -2576,6 +2801,7 @@ var EvChargeCard = class extends i4 {
       )}
                     ${limit === void 0 ? A : w`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}`
     )}
+                ${legend.length ? b2`<div class="legend inside">${legend}</div>` : A}
             </div>
             <div class="axis-row" aria-hidden="true">
                 <div class="room" data-room=${scaleRoom(numbers)}></div>
@@ -2678,15 +2904,23 @@ var EvChargeCard = class extends i4 {
         </div>`;
   }
   legend(charger, list, strip) {
-    const priced = list.some((slot) => slot.price !== void 0);
-    const deadline = this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS);
-    return b2`<div class="part legend">
-            ${list.some((slot) => slot.planned) ? b2`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>` : A}
-            ${list.some((slot) => slot.charged) ? b2`<span><i class="dot charged"></i>${this.text("card.charged")}</span>` : A}
-            ${!strip && this.entity("mode")?.state === "price" && charger.forecast ? b2`<span><i class="dash"></i>${this.text("card.limit")}</span>` : A}
-            ${deadline === void 0 ? A : b2`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`}
-            ${strip && priced ? b2`<span class="ramp">${this.text("card.cheap")}<i></i>${this.text("card.dear")}</span>` : A}
-        </div>`;
+    const entries = [
+      [list.some((slot) => slot.planned), b2`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>`],
+      [list.some((slot) => slot.charged), b2`<span><i class="dot charged"></i>${this.text("card.charged")}</span>`],
+      [
+        !strip && this.entity("mode")?.state === "price" && charger.forecast,
+        b2`<span><i class="dash"></i>${this.text("card.limit")}</span>`
+      ],
+      [
+        this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS) !== void 0,
+        b2`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`
+      ],
+      [
+        strip && list.some((slot) => slot.price !== void 0),
+        b2`<span class="ramp">${this.text("card.cheap")}<i></i>${this.text("card.dear")}</span>`
+      ]
+    ];
+    return entries.filter(([shown]) => shown).map(([, entry]) => entry);
   }
   point(event, list) {
     const plot = event.currentTarget.getBoundingClientRect();
@@ -2918,22 +3152,69 @@ var EvChargeCard = class extends i4 {
   }
   // The figures
   car() {
-    const figures = carEntities(this.config).flatMap(({ entity: id, name }) => {
+    const figures = carEntities(this.config).flatMap(({ entity: id, name, chart_hours }) => {
       const entity = this.hass?.states[id];
-      return entity ? [{ entity, given: name }] : [];
+      return entity ? [{ entity, given: name, hours: chart_hours }] : [];
     });
     if (!figures.length) {
       return A;
     }
     return b2`<div class="part facts named ${figures.length === 4 ? "four" : ""}">
-            ${figures.map(({ entity, given }) => {
+            ${figures.map(({ entity, given, hours }, index) => {
       const name = given || this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || String(entity.attributes.friendly_name ?? entity.entity_id);
       const value = this.hass?.formatEntityState?.(entity) ?? entity.state;
-      return b2`<button type="button" class="fact" title="${name} ${value}" @click=${() => this.moreInfo(entity.entity_id)}>
-                    <b>${value}</b><span>${name}</span>
+      const line = hours ? this.trend(entity, hours, index) : void 0;
+      if (!line) {
+        return b2`<button type="button" class="fact" title="${name} ${value}" @click=${() => this.moreInfo(entity.entity_id)}>
+                        <b>${value}</b><span>${name}</span>
+                    </button>`;
+      }
+      const pointed = this.pointedFigure?.index === index ? this.pointedFigure.time : void 0;
+      const then = pointed === void 0 ? void 0 : valueAt(line.readings, pointed);
+      const shown = pointed === void 0 ? value : then === void 0 ? "\u2013" : this.hass?.formatEntityState?.(entity, String(then)) ?? String(then);
+      return b2`<button
+                    type="button"
+                    class="fact"
+                    @click=${() => this.moreInfo(entity.entity_id)}
+                    @pointermove=${(event) => this.pointFigure(event, index, line.from, line.to)}
+                    @pointerleave=${() => this.pointedFigure = void 0}
+                >
+                    ${line.drawing}<b>${shown}</b
+                    ><span
+                        class=${pointed === void 0 ? "" : "covered"}
+                        data-when=${pointed === void 0 ? A : this.format(pointed, { weekday: "short", hour: "numeric", minute: "2-digit" })}
+                        >${name}</span
+                    >
                 </button>`;
     })}
         </div>`;
+  }
+  /** The line behind a figure, when its entity has had a number. */
+  trend(entity, hours, index) {
+    const readings = this.trends.get(entity.entity_id) ?? [];
+    const to = this.now;
+    const from = to - hours * HOUR_MS2;
+    const paths = trendPaths(readings, from, to, entity.attributes.unit_of_measurement === "%" ? [0, 100] : []);
+    if (!paths) {
+      return void 0;
+    }
+    const x2 = (time) => (time - from) / (to - from) * 1e3;
+    const upright = (time, name) => w`<line class=${name} x1=${x2(time)} x2=${x2(time)} y1="0" y2="100" />`;
+    const drawing = b2`<svg class="trend" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            ${[25, 50, 75].map((y3) => w`<line class="grid" x1="0" x2="1000" y1=${y3} y2=${y3} />`)}
+            ${midnights(from, to, this.zone()).map((time) => upright(time, "grid"))}
+            ${w`<path class="area" d=${paths.area} /><path class="line" d=${paths.line} />`}
+            ${this.pointedFigure?.index === index ? upright(this.pointedFigure.time, "at") : A}
+        </svg>`;
+    return { readings, from, to, drawing };
+  }
+  /** A finger opens the entity's own dialog instead, so only a mouse points. */
+  pointFigure(event, index, from, to) {
+    if (event.pointerType !== "touch") {
+      const box = event.currentTarget.getBoundingClientRect();
+      const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+      this.pointedFigure = { index, time: from + share * (to - from) };
+    }
   }
   session(charger, charging) {
     const priced = charger.price_kind !== "none";
@@ -3153,6 +3434,40 @@ var EvChargeCard = class extends i4 {
       this.failed = error?.code === "not_found" ? "not_found" : "unavailable";
     }
   }
+  /** The hours each entity's line is drawn for, the most of them for one shown many times. */
+  trendHours() {
+    const hours = /* @__PURE__ */ new Map();
+    for (const { entity, chart_hours: its } of this.shows("show_car") ? carEntities(this.config) : []) {
+      if (its) {
+        hours.set(entity, Math.max(its, hours.get(entity) ?? 0));
+      }
+    }
+    return hours;
+  }
+  async readTrends() {
+    const hours = this.trendHours();
+    const wanted = JSON.stringify([...hours]);
+    this.trendsOf = wanted;
+    this.trendsAt = Date.now();
+    if (!hours.size || !this.hass?.callWS) {
+      return;
+    }
+    const asked = this.trendsAt;
+    try {
+      const trends = await readTrends(this.hass, hours, asked);
+      if (wanted === this.trendsOf && asked === this.trendsAt) {
+        for (const [id, readings] of trends) {
+          readings.push(...(this.trends.get(id) ?? []).filter((entry) => entry.time > asked));
+        }
+        this.now = Date.now();
+        this.trends = trends;
+      }
+    } catch {
+      if (asked === this.trendsAt) {
+        this.trendsAt = 0;
+      }
+    }
+  }
   async readSessions() {
     const entry = this.config?.charger;
     const latest = this.charger?.last_session?.start ?? "";
@@ -3275,6 +3590,12 @@ __decorateClass([
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "pointedDay", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "pointedFigure", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "trends", 2);
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "dialog", 2);

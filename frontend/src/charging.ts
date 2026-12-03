@@ -1,4 +1,5 @@
 /** What the card works out from what the integration hands over. */
+import { niceUp } from "./scale";
 import type { Charger, Session } from "./types";
 
 export const SLOT_MS = 15 * 60_000;
@@ -225,6 +226,17 @@ export function daily(sessions: Session[], days: number, now: number, zone: stri
 /** Where a price is between the cheapest and the dearest, 0 to 1. */
 export function between(price: number, low: number, high: number): number {
     return high > low ? (price - low) / (high - low) : 0;
+}
+
+/** A scale of three or four round steps, from `low` under zero to `high` over it. */
+export function priceScale(high: number, low: number): { step: number; above: number; below: number } {
+    let step = niceUp((high + low) / 4);
+    const count = (value: number) => (step && value > 0 ? Math.ceil(value / step - 1e-9) : 0);
+    // Rounded up on each side of zero, there may be one too many.
+    while (count(high) + count(low) > 4) {
+        step = niceUp(step * 1.01);
+    }
+    return { step, above: count(high), below: count(low) };
 }
 
 /** The colour of a price, from cheap to dear, in the theme's colours. */

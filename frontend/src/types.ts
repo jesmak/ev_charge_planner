@@ -42,6 +42,8 @@ export interface EvChargeCardConfig extends LovelaceCardConfig, RowStepConfig, S
 export interface CarEntity {
     entity: string;
     name?: string;
+    /** The hours of the line behind it. None without. */
+    chart_hours?: number;
 }
 
 /** The car's entities in one form. One being added in the editor may have no entity yet. */

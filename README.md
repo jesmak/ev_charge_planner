@@ -140,7 +140,7 @@ the card is inside, even in a sections view.
 | `type`             | string  | `custom:ev-charge-card`                                                                                                                                                                                    | required |
 | `charger`          | string  | The charger, as the id of its entry. The editor lists the chargers by name                                                                                                                                 | required |
 | `style`            | string  | The layout, `chart` for the plan over the prices, or `timeline`                                                                                                                                            | `chart`  |
-| `car_entities`     | list    | Any entities, shown as the car's figures. Each is an entity id, or an `entity` and the `name` to show it with                                                                                              |          |
+| `car_entities`     | list    | Any entities, shown as the car's figures. Each is an entity id, or an `entity` with [options of its own](#car-figures)                                                                                     |          |
 | `show_status`      | boolean | What charging does and why                                                                                                                                                                                 | true     |
 | `show_battery`     | boolean | A bar of the battery level with the target, when the level is known. It takes the place of the progress bar while charging                                                                                 | true     |
 | `show_progress`    | boolean | The energy and cost so far and expected, while charging                                                                                                                                                    | true     |
@@ -161,6 +161,16 @@ the card is inside, even in a sections view.
 | `scroll_indicator` | string  | How a held card shows that there is more. `both` fades the edges and shows a thin scrollbar, `fade` only fades, `scrollbar` only shows the scrollbar                                                       | `both`   |
 
 A card of nothing but the history is one with the other parts switched off.
+
+#### Car figures
+
+| Name          | Type   | Description                                                                                                                      | Default           |
+| ------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `entity`      | string | The entity                                                                                                                       | required          |
+| `name`        | string | The name to show it with                                                                                                         | the entity's name |
+| `chart_hours` | number | Draws a numeric entity's recorded states behind the figure over as many latest hours, up to 100. A mouse on it shows past values | no chart          |
+
+A chart is scaled to its own values, a percentage's to 0–100.
 
 The colour of charging is the theme's `--success-color`, or its `--ev-charge-color`.
 
@@ -189,6 +199,7 @@ history: button
 car_entities:
   - entity: sensor.example_car_range
     name: Range
+    chart_hours: 48
   - lock.example_car
 ```
 

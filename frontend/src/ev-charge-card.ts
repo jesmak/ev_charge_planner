@@ -11,6 +11,7 @@ import {
     hourStart,
     meanPrice,
     nextTime,
+    priceScale,
     priceColor,
     recent,
     runs,
@@ -27,8 +28,10 @@ import { gridMinRows, heightCardSize, heightStyle, validHeight } from "./height"
 import { browserLanguage, translate } from "./localize/localize";
 import { scaleRoom } from "./plot";
 import { ROW_PX, drawnScale, fillLimit, filledHeight, filledStyle, spareRoom, validRowStep } from "./rows";
-import { decimals, niceUp } from "./scale";
+import { decimals } from "./scale";
 import { CHART_HEIGHT, AXIS_HEIGHT, GAP, MINIMUM_HEIGHT, PADDING, UNIT_HEIGHT, cardStyles } from "./styles";
+import { HOUR_MS, MAX_TREND_HOURS, midnights, reading, readTrends, trendPaths, valueAt } from "./trend";
+import type { Reading } from "./trend";
 import { carEntities, DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS } from "./types";
 import type { Charger, EvChargeCardConfig, HistoryPlace, Part, Session } from "./types";
 
@@ -36,7 +39,8 @@ import type { Charger, EvChargeCardConfig, HistoryPlace, Part, Session } from ".
 const READ_MS = 60_000;
 /** How long a changed number is shown before the entity's own state is trusted again. */
 const PENDING_MS = 3_000;
-const HOUR_MS = 3_600_000;
+/** How often the lines behind the figures are read again. In between they grow with the states. */
+const TRENDS_MS = 600_000;
 /** The most sessions listed, the latest. */
 const LISTED = 30;
 
@@ -64,6 +68,9 @@ export class EvChargeCard extends LitElement {
     @state() private pointed?: number;
     /** The history's day a popup is open on. */
     @state() private pointedDay?: number;
+    /** The car's figure whose line the mouse is on, and the moment it is at. */
+    @state() private pointedFigure?: { index: number; time: number };
+    @state() private trends = new Map<string, Reading[]>();
     @state() private dialog?: "history" | "settings";
     @state() private modeForm: ModeForm = "both";
     /** Numbers just changed, until their entities have them. */
@@ -78,6 +85,9 @@ export class EvChargeCard extends LitElement {
     private reads = 0;
     /** The session the history was last read at. */
     private historyOf?: string;
+    /** The entities and hours the lines were last read for, and when. */
+    private trendsOf = "";
+    private trendsAt = 0;
     private readonly resizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => this.measureSoon());
     private readonly outside = (event: Event) => {
         const inside = (name: string) => event.composedPath().some((target) => (target as HTMLElement).classList?.contains(name));
@@ -141,6 +151,13 @@ export class EvChargeCard extends LitElement {
         if (config.car_entities != null && !Array.isArray(config.car_entities)) {
             throw fail("invalid_car_entities");
         }
+        if (
+            carEntities(config).some(
+                ({ chart_hours: hours }) => hours != null && !(typeof hours === "number" && hours >= 1 && hours <= MAX_TREND_HOURS),
+            )
+        ) {
+            throw fail("invalid_chart_hours");
+        }
         if (config.charger !== this.config?.charger) {
             // An answer on its way is the earlier charger's.
             this.reads++;
@@ -170,12 +187,16 @@ export class EvChargeCard extends LitElement {
         this.timer = window.setInterval(() => {
             this.now = Date.now();
             void this.read();
+            if (this.now - this.trendsAt >= TRENDS_MS) {
+                void this.readTrends();
+            }
         }, READ_MS);
         window.addEventListener("pointerdown", this.outside);
         // Back on the page, what was read may be old. The first time, the first update reads.
         if (this.hasUpdated) {
             this.now = Date.now();
             void this.read();
+            void this.readTrends();
         }
     }
 
@@ -187,6 +208,7 @@ export class EvChargeCard extends LitElement {
         cancelAnimationFrame(this.frame ?? 0);
         this.pointed = undefined;
         this.pointedDay = undefined;
+        this.pointedFigure = undefined;
         this.dialog = undefined;
     }
 
@@ -220,6 +242,20 @@ export class EvChargeCard extends LitElement {
         ) {
             this.now = Date.now();
             void this.read();
+        }
+        const hours = this.trendHours();
+        if (this.hass && JSON.stringify([...hours]) !== this.trendsOf) {
+            this.pointedFigure = undefined;
+            void this.readTrends();
+        } else if (before) {
+            const news = [...hours.keys()].filter((id) => before.states[id]?.state !== this.hass?.states[id]?.state);
+            if (news.length) {
+                this.now = Date.now();
+                this.trends = new Map(this.trends);
+                for (const id of news) {
+                    this.trends.set(id, [...(this.trends.get(id) ?? []), reading(this.now, this.hass?.states[id]?.state ?? "")]);
+                }
+            }
         }
         if (changed.has("hass") && Object.keys(this.pending).length) {
             this.pending = Object.fromEntries(
@@ -257,7 +293,11 @@ export class EvChargeCard extends LitElement {
                         ${charging && this.shows("show_progress") ? this.progress(charger, battery) : nothing}
                         ${!charging && this.shows("show_plan") ? this.plan(charger) : nothing}
                         ${this.shows("show_chart") ? (strip ? this.strip(charger, list) : this.curve(charger, list)) : nothing}
-                        ${this.shows("show_chart") && this.shows("show_legend") ? this.legend(charger, list, strip) : nothing}
+                        ${
+                            strip && this.shows("show_chart") && this.shows("show_legend")
+                                ? html`<div class="part legend">${this.legend(charger, list, strip)}</div>`
+                                : nothing
+                        }
                         ${this.shows("show_modes") ? this.modes() : nothing}
                         ${this.shows("show_settings") ? this.settings(charger) : nothing} ${this.shows("show_car") ? this.car() : nothing}
                         ${this.shows("show_session") ? this.session(charger, charging) : nothing}
@@ -394,7 +434,7 @@ export class EvChargeCard extends LitElement {
                 ? undefined
                 : [
                       this.text("card.so_far", { cost: this.money(session.cost) }),
-                      ...(typeof ahead === "number" ? [this.text("card.about", { cost: this.money(session.cost + ahead) })] : []),
+                      ...(typeof ahead === "number" ? [this.text("card.estimate", { cost: this.money(session.cost + ahead) })] : []),
                   ].join(", ");
         return html`<div class="part progress">
             ${total && !battery ? html`<div class="bar"><div style="width: ${(session.energy / total) * 100}%"></div></div>` : nothing}
@@ -423,7 +463,7 @@ export class EvChargeCard extends LitElement {
         const cost = this.attribute("planned_cost");
         const parts = [`${this.number(energy, 1)} kWh`];
         if (typeof cost === "number" && charger.price_kind !== "none") {
-            parts.push(this.text("card.about", { cost: this.money(cost) }));
+            parts.push(this.text("card.estimate", { cost: this.money(cost) }));
         }
         return html`<div class="part line"><span>${this.text("card.plan")}</span><b>${parts.join(", ")}</b></div>`;
     }
@@ -436,14 +476,13 @@ export class EvChargeCard extends LitElement {
         const drawn = limit === undefined ? prices : [...prices, limit];
         const high = Math.max(0, ...drawn);
         const low = Math.max(0, ...drawn.map((price) => -price));
-        const step = niceUp((high + low) / 3);
-        const above = step ? Math.ceil(high / step - 1e-9) : 0;
-        const below = step ? Math.ceil(low / step - 1e-9) : 0;
+        const { step, above, below } = priceScale(high, low);
         const span = (above + below) * step || 1;
         const place = (value: number) => ((above * step - value) / span) * 100;
         const ticks = Array.from({ length: above + below + 1 }, (_, index) => (above - index) * step);
         const numbers = ticks.map((tick) => this.number(tick, 0, decimals(step)));
         const width = 1000 / list.length;
+        const legend = this.shows("show_legend") ? this.legend(charger, list, false) : [];
         return html`<div class="part chart">
             <div class="frame">
                 <div class="scale" data-room=${scaleRoom(numbers)} aria-hidden="true">
@@ -467,6 +506,7 @@ export class EvChargeCard extends LitElement {
                     )}
                     ${limit === undefined ? nothing : svg`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}`,
                 )}
+                ${legend.length ? html`<div class="legend inside">${legend}</div>` : nothing}
             </div>
             <div class="axis-row" aria-hidden="true">
                 <div class="room" data-room=${scaleRoom(numbers)}></div>
@@ -600,20 +640,24 @@ export class EvChargeCard extends LitElement {
         </div>`;
     }
 
-    private legend(charger: Charger, list: Slot[], strip: boolean): TemplateResult {
-        const priced = list.some((slot) => slot.price !== undefined);
-        const deadline = this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS);
-        return html`<div class="part legend">
-            ${list.some((slot) => slot.planned) ? html`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>` : nothing}
-            ${list.some((slot) => slot.charged) ? html`<span><i class="dot charged"></i>${this.text("card.charged")}</span>` : nothing}
-            ${
-                !strip && this.entity("mode")?.state === "price" && charger.forecast
-                    ? html`<span><i class="dash"></i>${this.text("card.limit")}</span>`
-                    : nothing
-            }
-            ${deadline === undefined ? nothing : html`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`}
-            ${strip && priced ? html`<span class="ramp">${this.text("card.cheap")}<i></i>${this.text("card.dear")}</span>` : nothing}
-        </div>`;
+    private legend(charger: Charger, list: Slot[], strip: boolean): TemplateResult[] {
+        const entries: [boolean, TemplateResult][] = [
+            [list.some((slot) => slot.planned), html`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>`],
+            [list.some((slot) => slot.charged), html`<span><i class="dot charged"></i>${this.text("card.charged")}</span>`],
+            [
+                !strip && this.entity("mode")?.state === "price" && charger.forecast,
+                html`<span><i class="dash"></i>${this.text("card.limit")}</span>`,
+            ],
+            [
+                this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS) !== undefined,
+                html`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`,
+            ],
+            [
+                strip && list.some((slot) => slot.price !== undefined),
+                html`<span class="ramp">${this.text("card.cheap")}<i></i>${this.text("card.dear")}</span>`,
+            ],
+        ];
+        return entries.filter(([shown]) => shown).map(([, entry]) => entry);
     }
 
     private point(event: PointerEvent, list: Slot[]): void {
@@ -886,25 +930,81 @@ export class EvChargeCard extends LitElement {
     // The figures
 
     private car(): TemplateResult | typeof nothing {
-        const figures = carEntities(this.config).flatMap(({ entity: id, name }) => {
+        const figures = carEntities(this.config).flatMap(({ entity: id, name, chart_hours }) => {
             const entity = this.hass?.states[id];
-            return entity ? [{ entity, given: name }] : [];
+            return entity ? [{ entity, given: name, hours: chart_hours }] : [];
         });
         if (!figures.length) {
             return nothing;
         }
         return html`<div class="part facts named ${figures.length === 4 ? "four" : ""}">
-            ${figures.map(({ entity, given }) => {
+            ${figures.map(({ entity, given, hours }, index) => {
                 const name =
                     given ||
                     this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) ||
                     String(entity.attributes.friendly_name ?? entity.entity_id);
                 const value = this.hass?.formatEntityState?.(entity) ?? entity.state;
-                return html`<button type="button" class="fact" title="${name} ${value}" @click=${() => this.moreInfo(entity.entity_id)}>
-                    <b>${value}</b><span>${name}</span>
+                const line = hours ? this.trend(entity, hours, index) : undefined;
+                if (!line) {
+                    return html`<button type="button" class="fact" title="${name} ${value}" @click=${() => this.moreInfo(entity.entity_id)}>
+                        <b>${value}</b><span>${name}</span>
+                    </button>`;
+                }
+                const pointed = this.pointedFigure?.index === index ? this.pointedFigure.time : undefined;
+                const then = pointed === undefined ? undefined : valueAt(line.readings, pointed);
+                const shown =
+                    pointed === undefined
+                        ? value
+                        : then === undefined
+                          ? "–"
+                          : (this.hass?.formatEntityState?.(entity, String(then)) ?? String(then));
+                return html`<button
+                    type="button"
+                    class="fact"
+                    @click=${() => this.moreInfo(entity.entity_id)}
+                    @pointermove=${(event: PointerEvent) => this.pointFigure(event, index, line.from, line.to)}
+                    @pointerleave=${() => (this.pointedFigure = undefined)}
+                >
+                    ${line.drawing}<b>${shown}</b
+                    ><span
+                        class=${pointed === undefined ? "" : "covered"}
+                        data-when=${
+                            pointed === undefined ? nothing : this.format(pointed, { weekday: "short", hour: "numeric", minute: "2-digit" })
+                        }
+                        >${name}</span
+                    >
                 </button>`;
             })}
         </div>`;
+    }
+
+    /** The line behind a figure, when its entity has had a number. */
+    private trend(entity: HassEntity, hours: number, index: number) {
+        const readings = this.trends.get(entity.entity_id) ?? [];
+        const to = this.now;
+        const from = to - hours * HOUR_MS;
+        const paths = trendPaths(readings, from, to, entity.attributes.unit_of_measurement === "%" ? [0, 100] : []);
+        if (!paths) {
+            return undefined;
+        }
+        const x = (time: number) => ((time - from) / (to - from)) * 1000;
+        const upright = (time: number, name: string) => svg`<line class=${name} x1=${x(time)} x2=${x(time)} y1="0" y2="100" />`;
+        const drawing = html`<svg class="trend" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            ${[25, 50, 75].map((y) => svg`<line class="grid" x1="0" x2="1000" y1=${y} y2=${y} />`)}
+            ${midnights(from, to, this.zone()).map((time) => upright(time, "grid"))}
+            ${svg`<path class="area" d=${paths.area} /><path class="line" d=${paths.line} />`}
+            ${this.pointedFigure?.index === index ? upright(this.pointedFigure.time, "at") : nothing}
+        </svg>`;
+        return { readings, from, to, drawing };
+    }
+
+    /** A finger opens the entity's own dialog instead, so only a mouse points. */
+    private pointFigure(event: PointerEvent, index: number, from: number, to: number): void {
+        if (event.pointerType !== "touch") {
+            const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+            const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+            this.pointedFigure = { index, time: from + share * (to - from) };
+        }
     }
 
     private session(charger: Charger, charging: boolean): TemplateResult | typeof nothing {
@@ -1178,6 +1278,44 @@ export class EvChargeCard extends LitElement {
             }
             // What was read earlier stays in view over a passing failure, such as a restart.
             this.failed = (error as { code?: string })?.code === "not_found" ? "not_found" : "unavailable";
+        }
+    }
+
+    /** The hours each entity's line is drawn for, the most of them for one shown many times. */
+    private trendHours(): Map<string, number> {
+        const hours = new Map<string, number>();
+        for (const { entity, chart_hours: its } of this.shows("show_car") ? carEntities(this.config) : []) {
+            if (its) {
+                hours.set(entity, Math.max(its, hours.get(entity) ?? 0));
+            }
+        }
+        return hours;
+    }
+
+    private async readTrends(): Promise<void> {
+        const hours = this.trendHours();
+        const wanted = JSON.stringify([...hours]);
+        this.trendsOf = wanted;
+        this.trendsAt = Date.now();
+        if (!hours.size || !this.hass?.callWS) {
+            return;
+        }
+        const asked = this.trendsAt;
+        try {
+            const trends = await readTrends(this.hass, hours, asked);
+            if (wanted === this.trendsOf && asked === this.trendsAt) {
+                for (const [id, readings] of trends) {
+                    // What came meanwhile may not be in the answer.
+                    readings.push(...(this.trends.get(id) ?? []).filter((entry) => entry.time > asked));
+                }
+                this.now = Date.now();
+                this.trends = trends;
+            }
+        } catch {
+            // The lines stay as they were, and are read again in a minute.
+            if (asked === this.trendsAt) {
+                this.trendsAt = 0;
+            }
         }
     }
 

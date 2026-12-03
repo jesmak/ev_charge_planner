@@ -8,6 +8,7 @@ import { scrollIndicatorData, scrollIndicatorSchema, tidyScrollIndicator } from 
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
 import { rowStepData, rowStepSchema, tidyRowStep } from "./rows";
+import { MAX_TREND_HOURS } from "./trend";
 import { carEntities, DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS, PARTS } from "./types";
 import type { EvChargeCardConfig } from "./types";
 
@@ -30,6 +31,11 @@ function carField(text: (key: string) => string) {
                     entity: { label: text("editor.car_entity"), required: true, selector: { entity: {} } },
                     // ha-form's computeHelper doesn't reach a field in here.
                     name: { label: text("editor.car_name"), description: text("editor.car_name_helper"), selector: { text: {} } },
+                    chart_hours: {
+                        label: text("editor.car_chart_hours"),
+                        description: text("editor.car_chart_hours_helper"),
+                        selector: { number: { min: 1, max: MAX_TREND_HOURS, mode: "box" } },
+                    },
                 },
             },
         },
@@ -93,8 +99,10 @@ export class EvChargeCardEditor extends LitElement {
         if (!config.charger) {
             delete config.charger;
         }
-        // A bare entity id where no name is set.
-        const entities = carEntities(config).map(({ entity, name }) => (name ? { entity, name } : entity));
+        // A bare entity id where nothing else is set.
+        const entities = carEntities(config).map(({ entity, name, chart_hours }) =>
+            name || chart_hours ? { entity, ...(name ? { name } : {}), ...(chart_hours ? { chart_hours } : {}) } : entity,
+        );
         if (entities.length) {
             config.car_entities = entities;
         } else {

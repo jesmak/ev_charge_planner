@@ -139,6 +139,17 @@ export const cardStyles = [
             color: var(--secondary-text-color);
             --mdc-icon-size: 22px;
         }
+        /* A tap would leave it on. */
+        @media (hover: hover) {
+            .icon-button:hover,
+            .modes button:hover,
+            .choice button:hover {
+                color: var(--primary-text-color);
+            }
+            button.fact:hover {
+                border-color: var(--secondary-text-color);
+            }
+        }
         .line {
             display: flex;
             flex-wrap: wrap;
@@ -209,6 +220,7 @@ export const cardStyles = [
             flex: 1 0 ${UNIT_HEIGHT + CHART_HEIGHT + AXIS_HEIGHT}px;
         }
         .chart .frame {
+            position: relative;
             flex: 1 1 0;
             min-height: 0;
             display: flex;
@@ -332,8 +344,27 @@ export const cardStyles = [
             line-height: 20px;
             color: var(--secondary-text-color);
         }
+        /* Over the bars, which show through the least that keeps it readable. */
+        .legend.inside {
+            position: absolute;
+            top: ${UNIT_HEIGHT + 5}px;
+            right: 5px;
+            justify-content: flex-end;
+            min-height: 0;
+            padding: 0 6px;
+            border-radius: 5px;
+            font-size: 11px;
+            line-height: 18px;
+            column-gap: 10px;
+            background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 80%, transparent);
+            pointer-events: none;
+        }
+        .legend span {
+            display: flex;
+            align-items: center;
+        }
         .legend i {
-            display: inline-block;
+            flex: none;
             margin-right: 6px;
         }
         .dot {
@@ -349,7 +380,6 @@ export const cardStyles = [
         }
         .dash {
             width: 14px;
-            vertical-align: middle;
             border-top: 1.5px dashed var(--warning-color, #ffa600);
         }
         .stem {
@@ -385,6 +415,8 @@ export const cardStyles = [
             border-radius: 8px;
             background: none;
             font-size: 12px;
+            /* The icon's height, so both are centred on the same pixels in any font. */
+            line-height: 18px;
             white-space: nowrap;
             color: var(--secondary-text-color);
             --mdc-icon-size: 18px;
@@ -406,9 +438,11 @@ export const cardStyles = [
         .ghost > div {
             flex: none;
         }
-        .ghost ha-icon {
+        .modes ha-icon {
             flex: none;
+            display: flex;
             width: 18px;
+            height: 18px;
         }
         .settings {
             display: flex;
@@ -550,6 +584,7 @@ export const cardStyles = [
             gap: 8px;
         }
         .fact {
+            position: relative;
             flex: 1 1 64px;
             min-width: 0;
             padding: 6px 8px;
@@ -560,7 +595,7 @@ export const cardStyles = [
             text-align: left;
             font-size: 11px;
             line-height: 15px;
-            color: var(--secondary-text-color);
+            color: var(--primary-text-color);
         }
         /* Wide enough for a long word of an entity's name. */
         .facts.named .fact {
@@ -574,6 +609,7 @@ export const cardStyles = [
         }
         .fact b,
         .fact span {
+            position: relative;
             display: block;
             overflow: hidden;
         }
@@ -591,6 +627,43 @@ export const cardStyles = [
             font-size: 14px;
             line-height: 19px;
             font-variant-numeric: tabular-nums;
+        }
+        /* The name keeps its room, so the tile stays as it is while a moment is in its place. */
+        .fact .covered {
+            color: transparent;
+        }
+        .fact .covered::after {
+            content: attr(data-when);
+            position: absolute;
+            top: 0;
+            left: 0;
+            white-space: nowrap;
+            color: var(--primary-text-color);
+        }
+        .trend {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 7px;
+        }
+        .trend * {
+            vector-effect: non-scaling-stroke;
+        }
+        .trend .area {
+            fill: var(--primary-color);
+            fill-opacity: 0.1;
+        }
+        .trend .line {
+            fill: none;
+            stroke: var(--primary-color);
+            stroke-opacity: 0.45;
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+        }
+        .trend .at {
+            stroke: var(--secondary-text-color);
+            stroke-dasharray: 2 2;
         }
         .history-title {
             display: flex;

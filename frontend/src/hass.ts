@@ -15,7 +15,7 @@ export interface HomeAssistant {
     states: Record<string, HassEntity | undefined>;
     callWS?<T>(message: Record<string, unknown>): Promise<T>;
     callService?(domain: string, service: string, data: Record<string, unknown>, target: { entity_id: string }): Promise<unknown>;
-    formatEntityState?(state: HassEntity): string;
+    formatEntityState?(state: HassEntity, value?: string): string;
     formatEntityName?(state: HassEntity, parts: NamePart[]): string;
     language?: string;
     locale?: { language?: string };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SLOT_MS, daily, hourStart, nextTime, meanPrice, recent, runs, sentence, slots, stepped } from "../src/charging";
+import { SLOT_MS, daily, hourStart, nextTime, meanPrice, priceScale, recent, runs, sentence, slots, stepped } from "../src/charging";
 import type { Said } from "../src/charging";
 import type { Charger, Session } from "../src/types";
 
@@ -186,5 +186,24 @@ describe("the zone's clock", () => {
         const night = (day: string) => Date.parse(`${day}T20:00:00Z`);
         expect(nextTime("07:00:00", night("2026-10-24"), "Europe/Helsinki")).toBe(Date.parse("2026-10-25T05:00:00Z"));
         expect(nextTime("07:00:00", night("2026-03-28"), "Europe/Helsinki")).toBe(Date.parse("2026-03-29T04:00:00Z"));
+    });
+});
+
+describe("the price scale", () => {
+    it("has three or four steps, under zero too", () => {
+        expect(priceScale(33, 0)).toEqual({ step: 10, above: 4, below: 0 });
+        expect(priceScale(41, 0)).toEqual({ step: 20, above: 3, below: 0 });
+        expect(priceScale(9, 0)).toEqual({ step: 2.5, above: 4, below: 0 });
+        expect(priceScale(30, 1)).toEqual({ step: 10, above: 3, below: 1 });
+        expect(priceScale(36, 1)).toEqual({ step: 20, above: 2, below: 1 });
+        expect(priceScale(0, 0)).toEqual({ step: 0, above: 0, below: 0 });
+        for (let high = 0.013; high < 1000; high *= 1.07) {
+            for (const low of [0, high / 50, high / 3, high]) {
+                const { step, above, below } = priceScale(high, low);
+                expect([3, 4]).toContain(above + below);
+                expect(step * above).toBeGreaterThanOrEqual(high * 0.999);
+                expect(step * below).toBeGreaterThanOrEqual(low * 0.999);
+            }
+        }
     });
 });
