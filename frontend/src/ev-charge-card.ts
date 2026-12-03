@@ -893,7 +893,7 @@ export class EvChargeCard extends LitElement {
         if (!figures.length) {
             return nothing;
         }
-        return html`<div class="part facts named">
+        return html`<div class="part facts named ${figures.length === 4 ? "four" : ""}">
             ${figures.map(({ entity, given }) => {
                 const name =
                     given ||

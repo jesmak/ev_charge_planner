@@ -2085,12 +2085,12 @@ var cardStyles = [
             line-height: 15px;
             color: var(--secondary-text-color);
         }
-        /* Four in a line only where their names fit. */
         /* Wide enough for a long word of an entity's name. */
         .facts.named .fact {
             flex-basis: 98px;
         }
-        @container (max-width: 440px) {
+        /* Four in a line only where their names fit, otherwise two and two. */
+        @container (max-width: 448px) {
             .facts.four .fact {
                 flex-basis: 40%;
             }
@@ -2925,7 +2925,7 @@ var EvChargeCard = class extends i4 {
     if (!figures.length) {
       return A;
     }
-    return b2`<div class="part facts named">
+    return b2`<div class="part facts named ${figures.length === 4 ? "four" : ""}">
             ${figures.map(({ entity, given }) => {
       const name = given || this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || String(entity.attributes.friendly_name ?? entity.entity_id);
       const value = this.hass?.formatEntityState?.(entity) ?? entity.state;

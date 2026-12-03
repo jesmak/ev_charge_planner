@@ -562,12 +562,12 @@ export const cardStyles = [
             line-height: 15px;
             color: var(--secondary-text-color);
         }
-        /* Four in a line only where their names fit. */
         /* Wide enough for a long word of an entity's name. */
         .facts.named .fact {
             flex-basis: 98px;
         }
-        @container (max-width: 440px) {
+        /* Four in a line only where their names fit, otherwise two and two. */
+        @container (max-width: 448px) {
             .facts.four .fact {
                 flex-basis: 40%;
             }
