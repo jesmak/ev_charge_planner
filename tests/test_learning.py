@@ -54,14 +54,14 @@ def test_the_latest_five_slow_ends_count():
 
 
 def estimate(has_full_state=True) -> SocEstimate:
-    return SocEstimate(20, timedelta(minutes=15), START, 30, 5, has_full_state)
+    return SocEstimate(20, START + timedelta(minutes=15), 30, has_full_state)
 
 
 def test_readings_settle_after_plug_in_and_only_rise_later():
     soc = estimate()
     soc.add_reading(START + timedelta(minutes=10), 20)
     assert soc.soc == 20
-    soc.add_energy(9)
+    soc.add_energy(4)
     assert soc.soc == 40
     soc.add_reading(START + timedelta(hours=2), 0)
     assert soc.soc == 40
@@ -69,10 +69,12 @@ def test_readings_settle_after_plug_in_and_only_rise_later():
     assert soc.soc == 43
 
 
-def test_the_energy_counter_may_start_over():
+def test_an_estimate_survives_a_restart():
     soc = estimate()
     soc.add_energy(1)
-    assert soc.soc == 35
+    restored = SocEstimate.restore(20, True, soc.as_dict())
+    restored.add_reading(START + timedelta(hours=1), 0)
+    assert restored.soc == 35
 
 
 def test_only_the_charger_can_say_full_when_it_is_able_to():

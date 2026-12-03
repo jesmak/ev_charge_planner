@@ -1,0 +1,430 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Charger",
+        "data": {
+          "name": "Name",
+          "method": "How charging is controlled",
+          "switch": "Charging switch",
+          "charging_entity": "Whether the car is charging",
+          "charging_states": "States in which the car is charging",
+          "power_entity": "Charging power sensor",
+          "energy_entity": "Charged energy sensor",
+          "full_entity": "Whether the battery is full",
+          "full_states": "States in which the battery is full"
+        },
+        "data_description": {
+          "name": "Such as the name of the car or the charger",
+          "switch": "The switch that allows charging when on and prevents it when off. Leave empty if you define the control yourself.",
+          "charging_entity": "If left empty, it is worked out from the charging power. Without a power sensor, charging is assumed to start whenever it is allowed.",
+          "charging_states": "Such as Charging. Leave empty if the entity you chose is a binary sensor and true means charging.",
+          "power_entity": "Shows the power the car is charging at right now",
+          "energy_entity": "Shows how much energy the charger has given. It can be a total that keeps growing or one that resets at the start of every charge. If left empty, the energy is calculated from the charging power.",
+          "full_entity": "Such as the charger's status sensor. When the battery is full, charging stopping isn't treated as a fault.",
+          "full_states": "The state exactly as Home Assistant's developer tools show it",
+          "method": "Choose the switch if a single switch starts and stops charging. Otherwise you can define the start and the stop yourself on the next page."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "start_on_plug": "Charging doesn't start automatically when the cable is plugged in",
+              "reassert": "How often to check the charger",
+              "fallback_start": "Fallback if charging doesn't start",
+              "fallback_stop": "Fallback if charging doesn't stop"
+            },
+            "data_description": {
+              "start_on_plug": "Not all chargers send a charging command automatically when the cable is plugged in. When this is on and the chosen mode allows charging, the integration sends a separate charging command after the cable is plugged in.",
+              "reassert": "If the charger isn't in the state it should be in, it is put back",
+              "fallback_start": "Run after three failed attempts to start. For example, you can start charging through the car's own integration instead.",
+              "fallback_stop": "Run after three failed attempts to stop. For example, you can stop charging through the car's own integration instead."
+            }
+          }
+        }
+      },
+      "actions": {
+        "title": "Own control",
+        "data": {
+          "start_action": "Starting charging",
+          "stop_action": "Stopping charging",
+          "allowed_entity": "Whether charging is allowed",
+          "allowed_states": "States in which charging is allowed"
+        },
+        "data_description": {
+          "allowed_entity": "Used to check whether the start or stop worked",
+          "allowed_states": "Leave empty if the entity you chose is a binary sensor and true means charging is allowed.",
+          "start_action": "What to do to start charging",
+          "stop_action": "What to do to stop charging"
+        }
+      },
+      "car": {
+        "title": "Car",
+        "description": "The car's details are optional. The more there are, the more accurately charging can be planned.",
+        "data": {
+          "plug_entity": "Whether the car is plugged in",
+          "plug_states": "States in which the car is plugged in",
+          "location_entity": "Car's location",
+          "soc_entity": "Battery level",
+          "capacity": "Energy for a full charge",
+          "estimate": "Calculate the battery level while charging",
+          "settle": "Time for the battery level to update"
+        },
+        "data_description": {
+          "plug_entity": "If left empty, the car is assumed to be always plugged in",
+          "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
+          "location_entity": "Needed if you want the mode to change when the car leaves home",
+          "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",
+          "estimate": "When this is on, the battery level is calculated from the charged energy. Useful when the car doesn't update its battery level while charging. Needs to know whether the car is plugged in, the battery level, the energy for a full charge, and the charger's energy or power.",
+          "settle": "How long to wait after plugging in for the car's battery level to update before calculating it",
+          "soc_entity": "The sensor that shows the battery level in percent"
+        }
+      },
+      "price": {
+        "title": "Price",
+        "data": {
+          "price_kind": "Where the electricity price comes from",
+          "fixed_price": "Fixed price",
+          "price_entity": "Electricity price sensor",
+          "price_unit": "Price unit"
+        },
+        "data_description": {
+          "fixed_price": "Price of one kilowatt-hour",
+          "price_entity": "The sensor that shows the price right now. If it also has the coming prices, charging can be planned for the cheapest times.",
+          "price_unit": "Whether the price of a kilowatt-hour is, for example, in euros or in cents"
+        }
+      },
+      "price_forecast": {
+        "title": "Coming prices found",
+        "description": "The sensor has prices until {until}. Charging can be planned for the cheapest times."
+      },
+      "price_current": {
+        "title": "Only the current price found",
+        "description": "The price is now {price} {unit}. Charging can follow a price limit, but the cheapest times can't be chosen in advance."
+      },
+      "planning": {
+        "title": "Planning",
+        "data": {
+          "charging_power": "Car's charging power",
+          "learn": "Learn the charging power",
+          "shortest_run": "Shortest continuous charge",
+          "margin": "Spare time before the ready-by time",
+          "safe_start": "Charge without a price from",
+          "safe_end": "Charge without a price until"
+        },
+        "data_description": {
+          "charging_power": "The power the car really charges at. It is often less than the charger's maximum.",
+          "learn": "The charging power is calculated from earlier charges, and replaces the value above once there are some. Needs the charger's power or energy.",
+          "shortest_run": "Keeps scheduled charging from being split into pieces shorter than this",
+          "margin": "How long before the ready-by time charging should be done",
+          "safe_start": "The time when the car may charge even if the electricity price isn't known. If you leave the times empty, the car doesn't charge without a price. If the times are the same, it may charge all day."
+        }
+      }
+    },
+    "error": {
+      "required": "Needed because of your other choices",
+      "invalid_action": "There is an error in the action",
+      "not_found": "The entity isn't available right now",
+      "unreadable_prices": "The sensor's coming prices can't be read",
+      "needs_energy": "Needs the charger's power or energy sensor. Add it to the charger's settings first."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "menu_options": {
+          "charger": "Charger",
+          "car": "Car",
+          "price": "Price",
+          "planning": "Planning"
+        }
+      },
+      "charger": {
+        "title": "Charger",
+        "data": {
+          "method": "How charging is controlled",
+          "switch": "Charging switch",
+          "charging_entity": "Whether the car is charging",
+          "charging_states": "States in which the car is charging",
+          "power_entity": "Charging power sensor",
+          "energy_entity": "Charged energy sensor",
+          "full_entity": "Whether the battery is full",
+          "full_states": "States in which the battery is full"
+        },
+        "data_description": {
+          "switch": "The switch that allows charging when on and prevents it when off. Leave empty if you define the control yourself.",
+          "charging_entity": "If left empty, it is worked out from the charging power. Without a power sensor, charging is assumed to start whenever it is allowed.",
+          "charging_states": "Such as Charging. Leave empty if the entity you chose is a binary sensor and true means charging.",
+          "power_entity": "Shows the power the car is charging at right now",
+          "energy_entity": "Shows how much energy the charger has given. It can be a total that keeps growing or one that resets at the start of every charge. If left empty, the energy is calculated from the charging power.",
+          "full_entity": "Such as the charger's status sensor. When the battery is full, charging stopping isn't treated as a fault.",
+          "full_states": "The state exactly as Home Assistant's developer tools show it",
+          "method": "Choose the switch if a single switch starts and stops charging. Otherwise you can define the start and the stop yourself on the next page."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "start_on_plug": "Charging doesn't start automatically when the cable is plugged in",
+              "reassert": "How often to check the charger",
+              "fallback_start": "Fallback if charging doesn't start",
+              "fallback_stop": "Fallback if charging doesn't stop"
+            },
+            "data_description": {
+              "start_on_plug": "Not all chargers send a charging command automatically when the cable is plugged in. When this is on and the chosen mode allows charging, the integration sends a separate charging command after the cable is plugged in.",
+              "reassert": "If the charger isn't in the state it should be in, it is put back",
+              "fallback_start": "Run after three failed attempts to start. For example, you can start charging through the car's own integration instead.",
+              "fallback_stop": "Run after three failed attempts to stop. For example, you can stop charging through the car's own integration instead."
+            }
+          }
+        }
+      },
+      "actions": {
+        "title": "Own control",
+        "data": {
+          "start_action": "Starting charging",
+          "stop_action": "Stopping charging",
+          "allowed_entity": "Whether charging is allowed",
+          "allowed_states": "States in which charging is allowed"
+        },
+        "data_description": {
+          "allowed_entity": "Used to check whether the start or stop worked",
+          "allowed_states": "Leave empty if the entity you chose is a binary sensor and true means charging is allowed.",
+          "start_action": "What to do to start charging",
+          "stop_action": "What to do to stop charging"
+        }
+      },
+      "car": {
+        "title": "Car",
+        "description": "The car's details are optional. The more there are, the more accurately charging can be planned.",
+        "data": {
+          "plug_entity": "Whether the car is plugged in",
+          "plug_states": "States in which the car is plugged in",
+          "location_entity": "Car's location",
+          "soc_entity": "Battery level",
+          "capacity": "Energy for a full charge",
+          "estimate": "Calculate the battery level while charging",
+          "settle": "Time for the battery level to update"
+        },
+        "data_description": {
+          "plug_entity": "If left empty, the car is assumed to be always plugged in",
+          "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
+          "location_entity": "Needed if you want the mode to change when the car leaves home",
+          "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",
+          "estimate": "When this is on, the battery level is calculated from the charged energy. Useful when the car doesn't update its battery level while charging. Needs to know whether the car is plugged in, the battery level, the energy for a full charge, and the charger's energy or power.",
+          "settle": "How long to wait after plugging in for the car's battery level to update before calculating it",
+          "soc_entity": "The sensor that shows the battery level in percent"
+        }
+      },
+      "price": {
+        "title": "Price",
+        "data": {
+          "price_kind": "Where the electricity price comes from",
+          "fixed_price": "Fixed price",
+          "price_entity": "Electricity price sensor",
+          "price_unit": "Price unit"
+        },
+        "data_description": {
+          "fixed_price": "Price of one kilowatt-hour",
+          "price_entity": "The sensor that shows the price right now. If it also has the coming prices, charging can be planned for the cheapest times.",
+          "price_unit": "Whether the price of a kilowatt-hour is, for example, in euros or in cents"
+        }
+      },
+      "price_forecast": {
+        "title": "Coming prices found",
+        "description": "The sensor has prices until {until}. Charging can be planned for the cheapest times."
+      },
+      "price_current": {
+        "title": "Only the current price found",
+        "description": "The price is now {price} {unit}. Charging can follow a price limit, but the cheapest times can't be chosen in advance."
+      },
+      "planning": {
+        "title": "Planning",
+        "data": {
+          "charging_power": "Car's charging power",
+          "learn": "Learn the charging power",
+          "shortest_run": "Shortest continuous charge",
+          "margin": "Spare time before the ready-by time",
+          "safe_start": "Charge without a price from",
+          "safe_end": "Charge without a price until"
+        },
+        "data_description": {
+          "charging_power": "The power the car really charges at. It is often less than the charger's maximum.",
+          "learn": "The charging power is calculated from earlier charges, and replaces the value above once there are some. Needs the charger's power or energy.",
+          "shortest_run": "Keeps scheduled charging from being split into pieces shorter than this",
+          "margin": "How long before the ready-by time charging should be done",
+          "safe_start": "The time when the car may charge even if the electricity price isn't known. If you leave the times empty, the car doesn't charge without a price. If the times are the same, it may charge all day."
+        }
+      }
+    },
+    "error": {
+      "required": "Needed because of your other choices",
+      "invalid_action": "There is an error in the action",
+      "not_found": "The entity isn't available right now",
+      "unreadable_prices": "The sensor's coming prices can't be read",
+      "needs_energy": "Needs the charger's power or energy sensor. Add it to the charger's settings first."
+    }
+  },
+  "selector": {
+    "method": {
+      "options": {
+        "switch": "With a switch",
+        "actions": "I'll define the control myself"
+      }
+    },
+    "price_kind": {
+      "options": {
+        "none": "The price isn't used",
+        "fixed": "Fixed price",
+        "sensor": "From a sensor"
+      }
+    },
+    "price_unit": {
+      "options": {
+        "currency": "Currency, such as euros",
+        "hundredths": "Hundredths, such as cents"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Charging mode",
+        "state": {
+          "price": "By price",
+          "always": "Always on",
+          "blocked": "Blocked",
+          "scheduled": "Scheduled"
+        }
+      },
+      "schedule": {
+        "name": "Schedule type",
+        "state": {
+          "ready_by": "Ready by a time",
+          "window": "Charge between times"
+        }
+      },
+      "target": {
+        "name": "Charging target",
+        "state": {
+          "percent": "Battery level",
+          "energy": "Charged energy",
+          "time": "Charging time"
+        }
+      },
+      "after_scheduled": {
+        "name": "Mode after the schedule",
+        "state": {
+          "stay": "Stays as it is",
+          "price": "By price",
+          "always": "Always on",
+          "blocked": "Blocked"
+        }
+      },
+      "after_always": {
+        "name": "Always on when the car leaves",
+        "state": {
+          "stay": "Stays as it is",
+          "price": "By price",
+          "blocked": "Blocked",
+          "scheduled": "Scheduled"
+        }
+      },
+      "after_blocked": {
+        "name": "Blocked when the car leaves",
+        "state": {
+          "stay": "Stays as it is",
+          "price": "By price",
+          "always": "Always on",
+          "scheduled": "Scheduled"
+        }
+      }
+    },
+    "number": {
+      "limit": {
+        "name": "Price limit"
+      },
+      "target_percent": {
+        "name": "Target battery level"
+      },
+      "target_energy": {
+        "name": "Energy to charge"
+      },
+      "target_time": {
+        "name": "Charging time"
+      }
+    },
+    "time": {
+      "window_start": {
+        "name": "Charging starts"
+      },
+      "window_end": {
+        "name": "Charging ends"
+      },
+      "ready_by": {
+        "name": "Ready by"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Charger problem",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "not_starting": "Charging doesn't start",
+              "not_stopping": "Charging doesn't stop"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Charging status",
+        "state": {
+          "not_plugged": "Not plugged in",
+          "not_responding": "Charger not responding",
+          "full": "Battery full",
+          "charging": "Charging",
+          "waiting_for_car": "Waiting for the car to start charging",
+          "blocked": "Charging blocked",
+          "price_too_high": "Electricity is too expensive",
+          "no_price": "Electricity price not known",
+          "waiting_for_window": "Waiting for the scheduled time",
+          "waiting_for_slot": "Waiting for the planned time",
+          "waiting_for_prices": "Waiting for coming prices",
+          "target_reached": "Target reached",
+          "target_unavailable": "Target can't be calculated",
+          "too_late": "Ready-by time has passed"
+        }
+      },
+      "session_energy": {
+        "name": "Charge energy"
+      },
+      "session_cost": {
+        "name": "Charge cost"
+      },
+      "month_energy": {
+        "name": "Energy this month"
+      },
+      "month_cost": {
+        "name": "Cost this month"
+      }
+    },
+    "event": {
+      "event": {
+        "name": "Charging event",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "session_ended": "Charging ended",
+              "target_unreachable": "Target can't be reached in time"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,430 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Laturi",
+        "data": {
+          "name": "Nimi",
+          "method": "Latauksen ohjaustapa",
+          "switch": "Latauksen kytkin",
+          "charging_entity": "Tieto siitä, latautuuko auto",
+          "charging_states": "Tilat, joissa auto latautuu",
+          "power_entity": "Lataustehon anturi",
+          "energy_entity": "Ladatun energian anturi",
+          "full_entity": "Tieto siitä, onko akku täynnä",
+          "full_states": "Tilat, joissa akku on täynnä"
+        },
+        "data_description": {
+          "name": "Esimerkiksi auton tai laturin nimi",
+          "switch": "Kytkin, joka sallii latauksen päällä ollessaan ja estää sen ollessaan pois päältä. Voit jättää tyhjäksi, jos määrität ohjauksen itse.",
+          "charging_entity": "Jos jätät tyhjäksi, latautuminen päätellään lataustehosta. Ilman tehoanturia latauksen oletetaan käynnistyvän aina, kun lataus on sallittu.",
+          "charging_states": "Esimerkiksi Charging. Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa lataamista.",
+          "power_entity": "Näyttää, millä teholla auto latautuu juuri nyt",
+          "energy_entity": "Näyttää, paljonko energiaa laturi on antanut. Lukema voi olla laturin koko ajan kasvava kokonaismäärä tai nollautua jokaisen latauksen alussa. Jos jätät tyhjäksi, energia lasketaan lataustehosta.",
+          "full_entity": "Esimerkiksi laturin tila-anturi. Kun akku on täynnä, latauksen pysähtymistä ei pidetä vikana.",
+          "full_states": "Tilan nimi juuri sellaisena kuin se näkyy Home Assistantin kehittäjätyökaluissa",
+          "method": "Valitse kytkin, jos lataus käynnistyy ja pysähtyy yhdellä kytkimellä. Muussa tapauksessa voit määrittää käynnistyksen ja pysäytyksen itse seuraavalla sivulla."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Lisäasetukset",
+            "data": {
+              "start_on_plug": "Lataus ei käynnisty automaattisesti kaapelia kytkettäessä",
+              "reassert": "Kuinka usein laturin tila varmistetaan",
+              "fallback_start": "Varatoiminto, jos lataus ei käynnisty",
+              "fallback_stop": "Varatoiminto, jos lataus ei pysähdy"
+            },
+            "data_description": {
+              "start_on_plug": "Kaikki laturit eivät lähetä latauskäskyä automaattisesti, kun kaapeli kytketään. Kun tämä asetus on päällä ja valittu lataustapa sallii latauksen, integraatio lähettää erillisen latauskäskyn kaapelin kytkemisen jälkeen.",
+              "reassert": "Jos laturi on eri tilassa kuin sen pitäisi, se ohjataan takaisin oikeaan tilaan",
+              "fallback_start": "Suoritetaan, kun kolme käynnistysyritystä on epäonnistunut. Voit esimerkiksi käynnistää latauksen toissijaisesti auton oman integraation kautta.",
+              "fallback_stop": "Suoritetaan, kun kolme pysäytysyritystä on epäonnistunut. Voit esimerkiksi keskeyttää latauksen toissijaisesti auton oman integraation kautta."
+            }
+          }
+        }
+      },
+      "actions": {
+        "title": "Oma ohjaus",
+        "data": {
+          "start_action": "Latauksen käynnistys",
+          "stop_action": "Latauksen pysäytys",
+          "allowed_entity": "Tieto siitä, onko lataus sallittu",
+          "allowed_states": "Tilat, joissa lataus on sallittu"
+        },
+        "data_description": {
+          "allowed_entity": "Tästä tarkistetaan, onnistuiko käynnistys tai pysäytys",
+          "allowed_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että lataus on sallittu.",
+          "start_action": "Mitä tehdään, kun lataus käynnistetään",
+          "stop_action": "Mitä tehdään, kun lataus pysäytetään"
+        }
+      },
+      "car": {
+        "title": "Auto",
+        "description": "Auton tiedot ovat vapaaehtoisia. Mitä enemmän niitä on, sitä tarkemmin lataus voidaan suunnitella.",
+        "data": {
+          "plug_entity": "Tieto siitä, onko auto kytketty laturiin",
+          "plug_states": "Tilat, joissa auto on kytketty laturiin",
+          "location_entity": "Auton sijainti",
+          "soc_entity": "Akun varaustaso",
+          "capacity": "Täyteen lataukseen kuluva energia",
+          "estimate": "Laske varaustaso latauksen aikana",
+          "settle": "Varaustason päivittymisaika"
+        },
+        "data_description": {
+          "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
+          "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
+          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotoa",
+          "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",
+          "estimate": "Kun tämä on valittuna, varaustaso lasketaan ladatusta energiasta. Hyödyllinen, kun auto ei päivitä varaustasoa kesken latauksen. Vaatii tiedon kytkennästä, varaustason, täyteen lataukseen kuluvan energian sekä laturin energian tai tehon.",
+          "settle": "Kuinka kauan auton varaustason päivittymistä odotetaan kytkemisen jälkeen, ennen kuin sitä aletaan laskea itse",
+          "soc_entity": "Anturi, joka näyttää akun varauksen prosentteina"
+        }
+      },
+      "price": {
+        "title": "Hinta",
+        "data": {
+          "price_kind": "Mistä sähkön hinta saadaan",
+          "fixed_price": "Kiinteä hinta",
+          "price_entity": "Sähkön hinnan anturi",
+          "price_unit": "Hinnan yksikkö"
+        },
+        "data_description": {
+          "fixed_price": "Hinta yhdeltä kilowattitunnilta",
+          "price_entity": "Anturi, joka näyttää sähkön hinnan juuri nyt. Jos anturi kertoo myös tulevat hinnat, lataus voidaan suunnitella halvimpiin aikoihin.",
+          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä"
+        }
+      },
+      "price_forecast": {
+        "title": "Tulevat hinnat löytyivät",
+        "description": "Anturi kertoo hinnat {until} asti. Lataus voidaan suunnitella halvimpiin aikoihin."
+      },
+      "price_current": {
+        "title": "Anturi kertoo vain nykyisen hinnan",
+        "description": "Hinta on nyt {price} {unit}. Lataus voidaan ohjata hintarajan mukaan, mutta halvimpia aikoja ei voida valita etukäteen."
+      },
+      "planning": {
+        "title": "Latauksen suunnittelu",
+        "data": {
+          "charging_power": "Auton latausteho",
+          "learn": "Opi latausteho itse",
+          "shortest_run": "Lyhin yhtäjaksoinen lataus",
+          "margin": "Pelivara ennen valmistumisaikaa",
+          "safe_start": "Lataa ilman hintatietoa klo",
+          "safe_end": "Lopeta ilman hintatietoa klo"
+        },
+        "data_description": {
+          "charging_power": "Teho, jolla auto oikeasti latautuu. Se on usein pienempi kuin laturin suurin teho.",
+          "learn": "Latausteho lasketaan aiemmista latauksista ja korvaa yllä olevan arvon, kun latauksia on kertynyt. Vaatii laturin tehon tai energian.",
+          "shortest_run": "Estää ajastetun latauksen jakautumisen tätä lyhyempiin pätkiin",
+          "margin": "Kuinka paljon ennen valmistumisaikaa latauksen pitäisi olla valmis",
+          "safe_start": "Aika, jolloin auto saa latautua, vaikka sähkön hintaa ei tiedetä. Jos jätät ajat tyhjiksi, auto ei lataudu ilman hintatietoa. Jos ajat ovat samat, auto saa latautua koko vuorokauden."
+        }
+      }
+    },
+    "error": {
+      "required": "Tämä tieto tarvitaan muiden valintojesi vuoksi",
+      "invalid_action": "Toiminnossa on virhe",
+      "not_found": "Entiteettiä ei ole juuri nyt saatavilla",
+      "unreadable_prices": "Anturin tulevia hintoja ei osata lukea",
+      "needs_energy": "Vaatii laturin teho- tai energia-anturin. Lisää se ensin laturin asetuksiin."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Asetukset",
+        "menu_options": {
+          "charger": "Laturi",
+          "car": "Auto",
+          "price": "Hinta",
+          "planning": "Latauksen suunnittelu"
+        }
+      },
+      "charger": {
+        "title": "Laturi",
+        "data": {
+          "method": "Latauksen ohjaustapa",
+          "switch": "Latauksen kytkin",
+          "charging_entity": "Tieto siitä, latautuuko auto",
+          "charging_states": "Tilat, joissa auto latautuu",
+          "power_entity": "Lataustehon anturi",
+          "energy_entity": "Ladatun energian anturi",
+          "full_entity": "Tieto siitä, onko akku täynnä",
+          "full_states": "Tilat, joissa akku on täynnä"
+        },
+        "data_description": {
+          "switch": "Kytkin, joka sallii latauksen päällä ollessaan ja estää sen ollessaan pois päältä. Voit jättää tyhjäksi, jos määrität ohjauksen itse.",
+          "charging_entity": "Jos jätät tyhjäksi, latautuminen päätellään lataustehosta. Ilman tehoanturia latauksen oletetaan käynnistyvän aina, kun lataus on sallittu.",
+          "charging_states": "Esimerkiksi Charging. Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa lataamista.",
+          "power_entity": "Näyttää, millä teholla auto latautuu juuri nyt",
+          "energy_entity": "Näyttää, paljonko energiaa laturi on antanut. Lukema voi olla laturin koko ajan kasvava kokonaismäärä tai nollautua jokaisen latauksen alussa. Jos jätät tyhjäksi, energia lasketaan lataustehosta.",
+          "full_entity": "Esimerkiksi laturin tila-anturi. Kun akku on täynnä, latauksen pysähtymistä ei pidetä vikana.",
+          "full_states": "Tilan nimi juuri sellaisena kuin se näkyy Home Assistantin kehittäjätyökaluissa",
+          "method": "Valitse kytkin, jos lataus käynnistyy ja pysähtyy yhdellä kytkimellä. Muussa tapauksessa voit määrittää käynnistyksen ja pysäytyksen itse seuraavalla sivulla."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Lisäasetukset",
+            "data": {
+              "start_on_plug": "Lataus ei käynnisty automaattisesti kaapelia kytkettäessä",
+              "reassert": "Kuinka usein laturin tila varmistetaan",
+              "fallback_start": "Varatoiminto, jos lataus ei käynnisty",
+              "fallback_stop": "Varatoiminto, jos lataus ei pysähdy"
+            },
+            "data_description": {
+              "start_on_plug": "Kaikki laturit eivät lähetä latauskäskyä automaattisesti, kun kaapeli kytketään. Kun tämä asetus on päällä ja valittu lataustapa sallii latauksen, integraatio lähettää erillisen latauskäskyn kaapelin kytkemisen jälkeen.",
+              "reassert": "Jos laturi on eri tilassa kuin sen pitäisi, se ohjataan takaisin oikeaan tilaan",
+              "fallback_start": "Suoritetaan, kun kolme käynnistysyritystä on epäonnistunut. Voit esimerkiksi käynnistää latauksen toissijaisesti auton oman integraation kautta.",
+              "fallback_stop": "Suoritetaan, kun kolme pysäytysyritystä on epäonnistunut. Voit esimerkiksi keskeyttää latauksen toissijaisesti auton oman integraation kautta."
+            }
+          }
+        }
+      },
+      "actions": {
+        "title": "Oma ohjaus",
+        "data": {
+          "start_action": "Latauksen käynnistys",
+          "stop_action": "Latauksen pysäytys",
+          "allowed_entity": "Tieto siitä, onko lataus sallittu",
+          "allowed_states": "Tilat, joissa lataus on sallittu"
+        },
+        "data_description": {
+          "allowed_entity": "Tästä tarkistetaan, onnistuiko käynnistys tai pysäytys",
+          "allowed_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että lataus on sallittu.",
+          "start_action": "Mitä tehdään, kun lataus käynnistetään",
+          "stop_action": "Mitä tehdään, kun lataus pysäytetään"
+        }
+      },
+      "car": {
+        "title": "Auto",
+        "description": "Auton tiedot ovat vapaaehtoisia. Mitä enemmän niitä on, sitä tarkemmin lataus voidaan suunnitella.",
+        "data": {
+          "plug_entity": "Tieto siitä, onko auto kytketty laturiin",
+          "plug_states": "Tilat, joissa auto on kytketty laturiin",
+          "location_entity": "Auton sijainti",
+          "soc_entity": "Akun varaustaso",
+          "capacity": "Täyteen lataukseen kuluva energia",
+          "estimate": "Laske varaustaso latauksen aikana",
+          "settle": "Varaustason päivittymisaika"
+        },
+        "data_description": {
+          "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
+          "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
+          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotoa",
+          "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",
+          "estimate": "Kun tämä on valittuna, varaustaso lasketaan ladatusta energiasta. Hyödyllinen, kun auto ei päivitä varaustasoa kesken latauksen. Vaatii tiedon kytkennästä, varaustason, täyteen lataukseen kuluvan energian sekä laturin energian tai tehon.",
+          "settle": "Kuinka kauan auton varaustason päivittymistä odotetaan kytkemisen jälkeen, ennen kuin sitä aletaan laskea itse",
+          "soc_entity": "Anturi, joka näyttää akun varauksen prosentteina"
+        }
+      },
+      "price": {
+        "title": "Hinta",
+        "data": {
+          "price_kind": "Mistä sähkön hinta saadaan",
+          "fixed_price": "Kiinteä hinta",
+          "price_entity": "Sähkön hinnan anturi",
+          "price_unit": "Hinnan yksikkö"
+        },
+        "data_description": {
+          "fixed_price": "Hinta yhdeltä kilowattitunnilta",
+          "price_entity": "Anturi, joka näyttää sähkön hinnan juuri nyt. Jos anturi kertoo myös tulevat hinnat, lataus voidaan suunnitella halvimpiin aikoihin.",
+          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä"
+        }
+      },
+      "price_forecast": {
+        "title": "Tulevat hinnat löytyivät",
+        "description": "Anturi kertoo hinnat {until} asti. Lataus voidaan suunnitella halvimpiin aikoihin."
+      },
+      "price_current": {
+        "title": "Anturi kertoo vain nykyisen hinnan",
+        "description": "Hinta on nyt {price} {unit}. Lataus voidaan ohjata hintarajan mukaan, mutta halvimpia aikoja ei voida valita etukäteen."
+      },
+      "planning": {
+        "title": "Latauksen suunnittelu",
+        "data": {
+          "charging_power": "Auton latausteho",
+          "learn": "Opi latausteho itse",
+          "shortest_run": "Lyhin yhtäjaksoinen lataus",
+          "margin": "Pelivara ennen valmistumisaikaa",
+          "safe_start": "Lataa ilman hintatietoa klo",
+          "safe_end": "Lopeta ilman hintatietoa klo"
+        },
+        "data_description": {
+          "charging_power": "Teho, jolla auto oikeasti latautuu. Se on usein pienempi kuin laturin suurin teho.",
+          "learn": "Latausteho lasketaan aiemmista latauksista ja korvaa yllä olevan arvon, kun latauksia on kertynyt. Vaatii laturin tehon tai energian.",
+          "shortest_run": "Estää ajastetun latauksen jakautumisen tätä lyhyempiin pätkiin",
+          "margin": "Kuinka paljon ennen valmistumisaikaa latauksen pitäisi olla valmis",
+          "safe_start": "Aika, jolloin auto saa latautua, vaikka sähkön hintaa ei tiedetä. Jos jätät ajat tyhjiksi, auto ei lataudu ilman hintatietoa. Jos ajat ovat samat, auto saa latautua koko vuorokauden."
+        }
+      }
+    },
+    "error": {
+      "required": "Tämä tieto tarvitaan muiden valintojesi vuoksi",
+      "invalid_action": "Toiminnossa on virhe",
+      "not_found": "Entiteettiä ei ole juuri nyt saatavilla",
+      "unreadable_prices": "Anturin tulevia hintoja ei osata lukea",
+      "needs_energy": "Vaatii laturin teho- tai energia-anturin. Lisää se ensin laturin asetuksiin."
+    }
+  },
+  "selector": {
+    "method": {
+      "options": {
+        "switch": "Kytkimellä",
+        "actions": "Määritän ohjauksen itse"
+      }
+    },
+    "price_kind": {
+      "options": {
+        "none": "Hintaa ei käytetä",
+        "fixed": "Kiinteä hinta",
+        "sensor": "Anturista"
+      }
+    },
+    "price_unit": {
+      "options": {
+        "currency": "Valuutta, esimerkiksi euroa",
+        "hundredths": "Sadasosat, esimerkiksi senttiä"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Lataustapa",
+        "state": {
+          "price": "Hintaohjattu",
+          "always": "Aina päällä",
+          "blocked": "Estetty",
+          "scheduled": "Ajastettu"
+        }
+      },
+      "schedule": {
+        "name": "Ajastuksen tyyppi",
+        "state": {
+          "ready_by": "Valmis tiettyyn aikaan",
+          "window": "Lataus tiettynä aikana"
+        }
+      },
+      "target": {
+        "name": "Lataustavoite",
+        "state": {
+          "percent": "Varaustaso",
+          "energy": "Ladattu energia",
+          "time": "Latauksen kesto"
+        }
+      },
+      "after_scheduled": {
+        "name": "Lataustapa ajastuksen jälkeen",
+        "state": {
+          "stay": "Pysyy samana",
+          "price": "Hintaohjattu",
+          "always": "Aina päällä",
+          "blocked": "Estetty"
+        }
+      },
+      "after_always": {
+        "name": "Aina päällä auton lähtiessä",
+        "state": {
+          "stay": "Pysyy samana",
+          "price": "Hintaohjattu",
+          "blocked": "Estetty",
+          "scheduled": "Ajastettu"
+        }
+      },
+      "after_blocked": {
+        "name": "Estetty auton lähtiessä",
+        "state": {
+          "stay": "Pysyy samana",
+          "price": "Hintaohjattu",
+          "always": "Aina päällä",
+          "scheduled": "Ajastettu"
+        }
+      }
+    },
+    "number": {
+      "limit": {
+        "name": "Hintaraja"
+      },
+      "target_percent": {
+        "name": "Tavoiteltu varaustaso"
+      },
+      "target_energy": {
+        "name": "Ladattava energia"
+      },
+      "target_time": {
+        "name": "Latauksen kesto"
+      }
+    },
+    "time": {
+      "window_start": {
+        "name": "Latauksen alku"
+      },
+      "window_end": {
+        "name": "Latauksen loppu"
+      },
+      "ready_by": {
+        "name": "Valmis klo"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Laturin vika",
+        "state_attributes": {
+          "reason": {
+            "name": "Syy",
+            "state": {
+              "not_starting": "Lataus ei käynnisty",
+              "not_stopping": "Lataus ei pysähdy"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Latauksen tila",
+        "state": {
+          "not_plugged": "Auto ei ole kytketty",
+          "not_responding": "Laturi ei vastaa",
+          "full": "Akku täynnä",
+          "charging": "Latautuu",
+          "waiting_for_car": "Odottaa, että auto alkaa latautua",
+          "blocked": "Lataus estetty",
+          "price_too_high": "Sähkö on liian kallista",
+          "no_price": "Sähkön hintaa ei tiedetä",
+          "waiting_for_window": "Odottaa ajastettua aikaa",
+          "waiting_for_slot": "Odottaa suunniteltua aikaa",
+          "waiting_for_prices": "Odottaa tulevia hintoja",
+          "target_reached": "Tavoite saavutettu",
+          "target_unavailable": "Tavoitetta ei voi laskea",
+          "too_late": "Valmistumisaika on jo ohi"
+        }
+      },
+      "session_energy": {
+        "name": "Latauksen energia"
+      },
+      "session_cost": {
+        "name": "Latauksen hinta"
+      },
+      "month_energy": {
+        "name": "Kuukauden latausenergia"
+      },
+      "month_cost": {
+        "name": "Kuukauden latauskulut"
+      }
+    },
+    "event": {
+      "event": {
+        "name": "Lataustapahtuma",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "session_ended": "Lataus päättyi",
+              "target_unreachable": "Tavoitetta ei saavuteta ajoissa"
+            }
+          }
+        }
+      }
+    }
+  }
+}

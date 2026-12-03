@@ -1,10 +1,13 @@
 """Learns the charging power and the slow end of a full charge from sessions, and estimates the state of charge."""
 
-from collections.abc import Sequence
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import pairwise
 from statistics import median
+from typing import Any
 
 STEADY_NEEDED = timedelta(minutes=30)
 _SESSIONS = 5
@@ -67,15 +70,14 @@ def learned_slow_extra(lessons: Sequence[Lesson]) -> timedelta | None:
 class SocEstimate:
     """The state of charge while plugged in, for a car whose own figure doesn't keep up."""
 
-    def __init__(self, capacity: float, settle: timedelta, plugged_at: datetime, soc: float, energy: float, has_full_state: bool) -> None:
-        """Start from the car's figure and the charger's energy counter at plug-in."""
+    def __init__(self, capacity: float, settled_at: datetime, soc: float, has_full_state: bool, full: bool = False) -> None:
+        """Start from the car's figure, which is believed until settled_at."""
         self._capacity = capacity
-        self._settled_at = plugged_at + settle
+        self._settled_at = settled_at
         self._soc = soc
-        self._energy = energy
         # Only a charger that tells when the battery is full can settle the last percent.
         self._ceiling = 99.0 if has_full_state else 100.0
-        self._full = False
+        self._full = full
 
     @property
     def soc(self) -> float:
@@ -83,10 +85,8 @@ class SocEstimate:
         return 100.0 if self._full else min(self._soc, self._ceiling)
 
     def add_energy(self, energy: float) -> None:
-        """Take in the charger's energy counter, which may start over."""
-        added = energy - self._energy if energy >= self._energy else energy
-        self._energy = energy
-        self._soc = min(100.0, self._soc + added / self._capacity * 100)
+        """Take in energy that the charger has given."""
+        self._soc = min(100.0, self._soc + energy / self._capacity * 100)
 
     def add_reading(self, moment: datetime, soc: float) -> None:
         """Take in the car's figure: any while settling, only a higher one after that."""
@@ -96,3 +96,12 @@ class SocEstimate:
     def set_full(self) -> None:
         """Take in that the charger says the battery is full."""
         self._full = True
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the estimate for storage."""
+        return {"settled_at": self._settled_at.isoformat(), "soc": self._soc, "full": self._full}
+
+    @classmethod
+    def restore(cls, capacity: float, has_full_state: bool, data: Mapping[str, Any]) -> SocEstimate:
+        """Return a stored estimate."""
+        return cls(capacity, datetime.fromisoformat(data["settled_at"]), data["soc"], has_full_state, data["full"])

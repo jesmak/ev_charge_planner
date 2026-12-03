@@ -1,0 +1,798 @@
+"""Decides what charging should do and why, and keeps what has been charged."""
+
+import logging
+from collections.abc import Callable, Mapping
+from datetime import datetime, time, timedelta
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfPower
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
+
+from .const import (
+    CONF_ALLOWED_ENTITY,
+    CONF_ALLOWED_STATES,
+    CONF_CAPACITY,
+    CONF_CHARGING_ENTITY,
+    CONF_CHARGING_STATES,
+    CONF_ENERGY_ENTITY,
+    CONF_ESTIMATE,
+    CONF_FIXED_PRICE,
+    CONF_FULL_ENTITY,
+    CONF_FULL_STATES,
+    CONF_LEARN,
+    CONF_LOCATION_ENTITY,
+    CONF_MARGIN,
+    CONF_METHOD,
+    CONF_PLUG_ENTITY,
+    CONF_PLUG_STATES,
+    CONF_POWER,
+    CONF_POWER_ENTITY,
+    CONF_PRICE_ENTITY,
+    CONF_PRICE_KIND,
+    CONF_PRICE_UNIT,
+    CONF_REASSERT,
+    CONF_SAFE_END,
+    CONF_SAFE_START,
+    CONF_SETTLE,
+    CONF_SHORTEST_RUN,
+    CONF_SOC_ENTITY,
+    CONF_START_ON_PLUG,
+    CONF_SWITCH,
+    DEFAULT_MARGIN,
+    DEFAULT_REASSERT,
+    DEFAULT_SETTLE,
+    DEFAULT_SHORTEST_RUN,
+    DOMAIN,
+    METHOD_SWITCH,
+    PRICE_FIXED,
+    PRICE_NONE,
+    PRICE_SENSOR,
+    READY_WAIT,
+    STAY,
+    UNIT_HUNDREDTHS,
+    Mode,
+    Schedule,
+    Status,
+    Target,
+)
+from .driver import Driver
+from .learning import Lesson, SocEstimate, learn, learned_power, learned_slow_extra
+from .planner import Plan, PlanState, Window, floor_slot, needed_time, plan_ready_by, price_allows, slots_between
+from .prices import SLOT, read_prices
+from .sessions import Session, is_idle
+
+_LOGGER = logging.getLogger(__name__)
+
+_SAVE_DELAY = 60
+# A sensor's parts change one after the other, and a current price is dropped once it has been gone for a while.
+_PRICE_DELAY = 5
+_PRICE_HOLD = timedelta(minutes=1)
+_PAST_PRICES = timedelta(hours=36)
+# Without a plug sensor, a session is over when nothing has been charged for this long.
+_IDLE_END = timedelta(hours=6)
+_LESSONS = 20
+_UNKNOWN = (STATE_UNAVAILABLE, STATE_UNKNOWN)
+
+DEFAULTS: dict[str, Any] = {
+    "mode": Mode.ALWAYS,
+    "limit": 10.0,
+    "schedule": Schedule.READY_BY,
+    "window_start": "22:00:00",
+    "window_end": "07:00:00",
+    "ready_by": "07:00:00",
+    "target": Target.TIME,
+    "target_percent": 80.0,
+    "target_energy": 10.0,
+    "target_time": 3.0,
+    "after_scheduled": STAY,
+    "after_always": STAY,
+    "after_blocked": STAY,
+}
+
+_PLAN_STATUS = {
+    PlanState.PLANNED: Status.WAITING_FOR_SLOT,
+    PlanState.WAITING_FOR_PRICES: Status.WAITING_FOR_PRICES,
+    PlanState.NO_PRICES: Status.WAITING_FOR_SLOT,
+    PlanState.REACHED: Status.TARGET_REACHED,
+    PlanState.TOO_LATE: Status.TOO_LATE,
+}
+
+
+class Controller:
+    """One charger and the car on it."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Take the settings of the entry."""
+        self.hass = hass
+        self.entry = entry
+        self.options: Mapping[str, Any] = entry.options
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self._listeners: set[Callable[[], None]] = set()
+        self._event_listeners: dict[str, Callable[[dict[str, Any]], None]] = {}
+        self._unsubscribe: list[CALLBACK_TYPE] = []
+        self._price_timer: CALLBACK_TYPE | None = None
+        self.settings = dict(DEFAULTS)
+        self.entity_keys: set[str] = set()
+        self.sessions: list[Session] = []
+        self.session: Session | None = None
+        self.lessons: list[Lesson] = []
+        self.month = {"month": "", "energy": 0.0, "cost": 0.0}
+        self.prices: dict[datetime, float] = {}
+        self._price_now: float | None = None
+        self._price_seen: datetime | None = None
+        self._forecast = False
+        self._unreadable = False
+        self._plugged = True
+        self._home: bool | None = None
+        self._soc: float | None = None
+        self._estimate: SocEstimate | None = None
+        self._energy: float | None = None
+        self._energy_at: datetime | None = None
+        self._power_at: datetime | None = None
+        self._power_held: float = 0.0
+        self._counted_at: datetime | None = None
+        self._was_charging = False
+        # What the current schedule has had so far, for targets in energy and time.
+        self._cycle_energy = 0.0
+        self._cycle_time = timedelta(0)
+        self._schedule_end: datetime | None = None
+        self._told_unreachable = False
+        self._held = False
+        self._plan: Plan | None = None
+        self._plan_key: Any = None
+        self._running_slots: list[datetime] = []
+        self._ready = False
+        self._force = False
+        self._start_time: datetime | None = None
+        self.charged_slots: list[datetime] = []
+        self.status = Status.NOT_PLUGGED
+        self.attributes: dict[str, Any] = {}
+        self._driver = Driver(hass, self.options, self.allowed, self.charging, self.full, self._async_changed)
+
+    # Setting up
+
+    async def async_load(self) -> None:
+        """Load what was stored, and the user's actions."""
+        if data := await self._store.async_load():
+            self.settings.update(data["settings"])
+            self.sessions = [Session.from_dict(row) for row in data["sessions"]]
+            self.session = Session.from_dict(data["session"]) if data["session"] else None
+            self.lessons = [
+                Lesson(row["power"], None if row["slow_extra"] is None else timedelta(seconds=row["slow_extra"])) for row in data["lessons"]
+            ]
+            self.month = data["month"]
+            # Another sensor's prices would be held on to as a forecast.
+            if data["price_entity"] == self._price_source:
+                self.prices = {datetime.fromisoformat(slot): price for slot, price in data["prices"]}
+                self._forecast = data["forecast"]
+            self._plugged, self._home, self._soc = data["plugged"], data["home"], data["soc"]
+            self._energy = data["energy"]
+            self._energy_at = datetime.fromisoformat(data["energy_at"]) if data["energy_at"] else None
+            self._cycle_energy, self._cycle_time = data["cycle_energy"], timedelta(seconds=data["cycle_time"])
+            self._schedule_end = datetime.fromisoformat(data["schedule_end"]) if data["schedule_end"] else None
+            self.charged_slots = [datetime.fromisoformat(slot) for slot in data["charged_slots"]]
+            if data["estimate"] is not None and self._estimates:
+                self._estimate = SocEstimate.restore(self.options[CONF_CAPACITY], self._has_full_state, data["estimate"])
+        if self.settings["mode"] not in self.modes:
+            self.settings["mode"] = Mode.ALWAYS
+        await self._driver.async_prepare()
+
+    async def async_start(self) -> None:
+        """Follow the entities and the clock."""
+        self._start_time = dt_util.utcnow()
+        entities = {
+            self.options.get(key)
+            for key in (
+                CONF_SWITCH,
+                CONF_ALLOWED_ENTITY,
+                CONF_CHARGING_ENTITY,
+                CONF_POWER_ENTITY,
+                CONF_ENERGY_ENTITY,
+                CONF_FULL_ENTITY,
+                CONF_PLUG_ENTITY,
+                CONF_LOCATION_ENTITY,
+                CONF_SOC_ENTITY,
+                CONF_PRICE_ENTITY,
+            )
+        } - {None}
+        if entities:
+            self._unsubscribe.append(async_track_state_change_event(self.hass, list(entities), self._async_state_changed))
+        self._unsubscribe.append(async_track_time_change(self.hass, self._async_tick, second=10))
+        if self.has_location:
+            # The car may have left while Home Assistant was down.
+            self._location_changed(self.hass.states.get(self.options[CONF_LOCATION_ENTITY]))
+        self._read_price()
+        self.async_evaluate()
+
+    async def async_stop(self) -> None:
+        """Stop following, and store everything."""
+        while self._unsubscribe:
+            self._unsubscribe.pop()()
+        if self._price_timer:
+            self._price_timer()
+        self._driver.stop()
+        await self._store.async_save(self._data())
+
+    async def async_remove(self) -> None:
+        """Remove what was stored."""
+        await self._store.async_remove()
+
+    def _data(self) -> dict[str, Any]:
+        return {
+            "settings": self.settings,
+            "sessions": [session.as_dict() for session in self.sessions],
+            "session": self.session.as_dict(samples=True) if self.session else None,
+            "lessons": [
+                {"power": lesson.power, "slow_extra": None if lesson.slow_extra is None else lesson.slow_extra.total_seconds()}
+                for lesson in self.lessons
+            ],
+            "month": self.month,
+            "prices": [[slot.isoformat(), price] for slot, price in self.prices.items()],
+            "forecast": self._forecast,
+            "price_entity": self._price_source,
+            "plugged": self._plugged,
+            "home": self._home,
+            "soc": self._soc,
+            "estimate": self._estimate.as_dict() if self._estimate else None,
+            "energy": self._energy,
+            "energy_at": self._energy_at.isoformat() if self._energy_at else None,
+            "cycle_energy": self._cycle_energy,
+            "cycle_time": self._cycle_time.total_seconds(),
+            "schedule_end": self._schedule_end.isoformat() if self._schedule_end else None,
+            "charged_slots": [slot.isoformat() for slot in self.charged_slots],
+        }
+
+    # The user's settings
+
+    @property
+    def modes(self) -> list[Mode]:
+        """Return the modes that make sense with the price there is."""
+        return [mode for mode in Mode if mode is not Mode.PRICE or self.options[CONF_PRICE_KIND] == PRICE_SENSOR]
+
+    @property
+    def targets(self) -> dict[Target, str]:
+        """Return what ready-by's target can be given in: ok, or learning when the charging power isn't known yet."""
+        power = "ok" if self.power else "learning" if self.options.get(CONF_LEARN) else None
+        targets = {}
+        if power and self.options.get(CONF_SOC_ENTITY) and self.options.get(CONF_CAPACITY):
+            targets[Target.PERCENT] = power
+        if power and self.counts_energy:
+            targets[Target.ENERGY] = power
+        targets[Target.TIME] = "ok"
+        return targets
+
+    @property
+    def problem(self) -> bool:
+        """Tell whether the charger doesn't obey."""
+        return self._driver.problem
+
+    @property
+    def problem_reason(self) -> str | None:
+        """Return what the charger fails to do."""
+        if not self.problem:
+            return None
+        return "not_starting" if self._driver.wanted else "not_stopping"
+
+    @property
+    def latest_session(self) -> Session | None:
+        """Return the session under way, or the last one."""
+        return self.session or (self.sessions[-1] if self.sessions else None)
+
+    @property
+    def has_location(self) -> bool:
+        """Tell whether the car's leaving can be seen."""
+        return bool(self.options.get(CONF_LOCATION_ENTITY))
+
+    @callback
+    def set(self, key: str, value: Any) -> None:
+        """Change a setting."""
+        if self.settings[key] == value:
+            return
+        self.settings[key] = value
+        if key in ("mode", "schedule", "window_end", "ready_by"):
+            self._start_cycle(dt_util.utcnow(), reset=key == "mode")
+        self._save()
+        self.async_evaluate()
+
+    @callback
+    def add_listener(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call the listener after every evaluation."""
+        self._listeners.add(listener)
+        return lambda: self._listeners.discard(listener)
+
+    @callback
+    def set_event_listener(self, event: str, listener: Callable[[dict[str, Any]], None]) -> None:
+        """Call the listener when the event happens."""
+        self._event_listeners[event] = listener
+
+    # Reading the entities
+
+    def _state(self, key: str) -> str | None:
+        entity_id = self.options.get(key)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return None if state is None or state.state in _UNKNOWN else state.state
+
+    def _is(self, key: str, states_key: str) -> bool | None:
+        state = self._state(key)
+        return None if state is None else state in (self.options.get(states_key) or [STATE_ON])
+
+    def _number(self, key: str) -> float | None:
+        try:
+            return float(self._state(key) or "")
+        except ValueError:
+            return None
+
+    def allowed(self) -> bool | None:
+        """Tell whether the charger allows charging, None when it can't be read."""
+        if self.options[CONF_METHOD] == METHOD_SWITCH:
+            state = self._state(CONF_SWITCH)
+            return None if state is None else state == STATE_ON
+        return self._is(CONF_ALLOWED_ENTITY, CONF_ALLOWED_STATES)
+
+    def charging(self) -> bool:
+        """Tell whether the car is charging, from the best there is to tell it."""
+        if self.options.get(CONF_CHARGING_ENTITY):
+            return bool(self._is(CONF_CHARGING_ENTITY, CONF_CHARGING_STATES))
+        if self.options.get(CONF_POWER_ENTITY):
+            return (self._read_power() or 0) > 0.1
+        return bool(self.allowed()) and not self.full()
+
+    def full(self) -> bool:
+        """Tell whether the charger says that the battery is full."""
+        return self._has_full_state and bool(self._is(CONF_FULL_ENTITY, CONF_FULL_STATES))
+
+    @property
+    def _has_full_state(self) -> bool:
+        return bool(self.options.get(CONF_FULL_ENTITY) and self.options.get(CONF_FULL_STATES))
+
+    @property
+    def counts_energy(self) -> bool:
+        """Tell whether the energy taken can be counted."""
+        return bool(self.options.get(CONF_ENERGY_ENTITY) or self.options.get(CONF_POWER_ENTITY))
+
+    @property
+    def _estimates(self) -> bool:
+        return bool(self.options.get(CONF_ESTIMATE) and self.options.get(CONF_CAPACITY) and self.counts_energy)
+
+    def _unit(self, key: str) -> str | None:
+        state = self.hass.states.get(self.options[key])
+        return state.attributes.get("unit_of_measurement") if state else None
+
+    def _read_power(self) -> float | None:
+        value = self._number(CONF_POWER_ENTITY)
+        unit = self._unit(CONF_POWER_ENTITY) if value is not None else None
+        return PowerConverter.convert(value, unit, UnitOfPower.KILO_WATT) if unit in PowerConverter.VALID_UNITS else value
+
+    def _read_energy(self) -> float | None:
+        value = self._number(CONF_ENERGY_ENTITY)
+        unit = self._unit(CONF_ENERGY_ENTITY) if value is not None else None
+        return EnergyConverter.convert(value, unit, UnitOfEnergy.KILO_WATT_HOUR) if unit in EnergyConverter.VALID_UNITS else value
+
+    @property
+    def soc(self) -> float | None:
+        """Return the state of charge, estimated when that is asked for."""
+        return self._estimate.soc if self._estimate else self._soc
+
+    @property
+    def power(self) -> float | None:
+        """Return the charging power to plan with."""
+        learned = learned_power(self.lessons) if self.options.get(CONF_LEARN) else None
+        return learned or self.options.get(CONF_POWER)
+
+    # The price
+
+    @property
+    def price_scale(self) -> float:
+        """Return what turns the price's unit into currency."""
+        return 0.01 if self.options.get(CONF_PRICE_UNIT) == UNIT_HUNDREDTHS else 1.0
+
+    @property
+    def _price_source(self) -> str | None:
+        return self.options[CONF_PRICE_ENTITY] if self.options[CONF_PRICE_KIND] == PRICE_SENSOR else None
+
+    def price_at(self, moment: datetime) -> float | None:
+        """Return the price of the moment's quarter."""
+        kind = self.options[CONF_PRICE_KIND]
+        if kind == PRICE_NONE:
+            return None
+        if kind == PRICE_FIXED:
+            return self.options[CONF_FIXED_PRICE]
+        if self._forecast:
+            return self.prices.get(floor_slot(moment))
+        return self.prices.get(floor_slot(moment), self._price_now)
+
+    def _cost_at(self, moment: datetime) -> float | None:
+        price = self.price_at(moment)
+        return None if price is None else price * self.price_scale
+
+    @callback
+    def _read_price(self) -> None:
+        if self.options[CONF_PRICE_KIND] != PRICE_SENSOR:
+            return
+        now = dt_util.utcnow()
+        state = self.hass.states.get(self.options[CONF_PRICE_ENTITY])
+        if state is not None:
+            try:
+                prices = read_prices(state.attributes)
+            except (KeyError, TypeError, ValueError) as err:
+                if not self._unreadable:
+                    _LOGGER.warning("The prices of %s can't be read: %s", state.entity_id, err)
+                self._unreadable = True
+                prices = {}
+            else:
+                self._unreadable = False
+            if prices:
+                self._forecast = True
+                self.prices.update(prices)
+                self.prices = {slot: price for slot, price in self.prices.items() if slot > now - _PAST_PRICES}
+                return
+        if self._forecast:
+            return
+        value = self._number(CONF_PRICE_ENTITY)
+        if value is not None:
+            self._price_now, self._price_seen = value, now
+            # The past quarters keep the price they had, for a session's cost.
+            self.prices[floor_slot(now)] = value
+            self.prices = {slot: price for slot, price in self.prices.items() if slot > now - _PAST_PRICES}
+        elif self._price_seen and now - self._price_seen > _PRICE_HOLD:
+            self._price_now = None
+
+    # Events
+
+    @callback
+    def _async_state_changed(self, event: Event[EventStateChangedData]) -> None:
+        entity_id, new, old = event.data["entity_id"], event.data["new_state"], event.data["old_state"]
+        if entity_id == self.options.get(CONF_PRICE_ENTITY):
+            if self._price_timer is None:
+                self._price_timer = async_call_later(self.hass, _PRICE_DELAY, self._async_price_changed)
+        if entity_id == self.options.get(CONF_LOCATION_ENTITY):
+            self._location_changed(new)
+        if old is None or new is None or old.state != new.state:
+            self._driver.news()
+            if entity_id != self.options.get(CONF_PRICE_ENTITY):
+                self.async_evaluate()
+
+    @callback
+    def _async_price_changed(self, _: datetime) -> None:
+        self._price_timer = None
+        self._read_price()
+        self._plan_key = None
+        self.async_evaluate()
+
+    @callback
+    def _location_changed(self, state: State | None) -> None:
+        if state is None or state.state in _UNKNOWN:
+            return
+        was_home, self._home = self._home, state.state == STATE_HOME
+        mode = self.settings["mode"]
+        after = self.settings.get(f"after_{mode}", STAY) if mode in (Mode.ALWAYS, Mode.BLOCKED) else STAY
+        if was_home and not self._home and after != STAY and after in self.modes:
+            self._change_mode(after)
+
+    @callback
+    def _async_tick(self, _: datetime) -> None:
+        self._read_price()
+        self.async_evaluate()
+
+    @callback
+    def _async_changed(self) -> None:
+        self.async_evaluate()
+
+    def _fire(self, event: str, data: dict[str, Any]) -> None:
+        if listener := self._event_listeners.get(event):
+            listener(data)
+
+    def _save(self) -> None:
+        self._store.async_delay_save(self._data, _SAVE_DELAY)
+
+    # Deciding
+
+    @callback
+    def async_evaluate(self) -> None:
+        """Work everything out again: what has been charged, what is wanted, and why."""
+        now = dt_util.utcnow()
+        self._count(now)
+        self._follow_plug(now)
+        self._follow_session(now)
+        self._end_schedule(now)
+        wanted, reason = self._decide(now)
+        if not self._ready and self._start_time and (self.allowed() is not None or now - self._start_time >= READY_WAIT):
+            self._ready = True
+        if self._ready:
+            force = self._force and bool(wanted)
+            self._force = False
+            self._driver.drive(wanted, now, timedelta(minutes=self.options.get(CONF_REASSERT, DEFAULT_REASSERT)), force)
+        self._held = self._held or (reason is Status.PRICE_TOO_HIGH and not self.full())
+        self._describe(now, wanted, reason)
+        for listener in list(self._listeners):
+            listener()
+
+    def _change_mode(self, mode: str) -> None:
+        self.settings["mode"] = Mode(mode)
+        self._start_cycle(dt_util.utcnow(), reset=True)
+        self._save()
+
+    def _follow_plug(self, now: datetime) -> None:
+        if not self.options.get(CONF_PLUG_ENTITY):
+            self._plugged = True
+            self._read_soc(now)
+            return
+        plugged = self._is(CONF_PLUG_ENTITY, CONF_PLUG_STATES)
+        was, self._plugged = self._plugged, self._plugged if plugged is None else plugged
+        if self._plugged and not was:
+            self._start_cycle(now, reset=True)
+            self._held = False
+            self._force = bool(self.options.get(CONF_START_ON_PLUG))
+            self._read_soc(now)
+            if self._estimates and self._soc is not None:
+                self._begin_estimate(now)
+        elif was and not self._plugged:
+            self._end_session(now)
+            self._estimate = None
+        self._read_soc(now)
+
+    def _begin_estimate(self, now: datetime) -> None:
+        settle = timedelta(minutes=self.options.get(CONF_SETTLE, DEFAULT_SETTLE))
+        self._estimate = SocEstimate(self.options[CONF_CAPACITY], now + settle, self._soc or 0.0, self._has_full_state)
+
+    def _read_soc(self, now: datetime) -> None:
+        soc = self._number(CONF_SOC_ENTITY)
+        if soc is None:
+            return
+        changed, self._soc = soc != self._soc, soc
+        if self._estimate and changed:
+            self._estimate.add_reading(now, soc)
+
+    def _count(self, now: datetime) -> None:
+        """Count the energy taken since the last time."""
+        charging, since = self.charging(), self._counted_at
+        was_charging, self._was_charging = self._was_charging, charging
+        self._counted_at = now
+        if since and was_charging:
+            self._cycle_time += now - since
+            slot = floor_slot(since)
+            if not self.charged_slots or self.charged_slots[-1] != slot:
+                self.charged_slots = [kept for kept in self.charged_slots if kept > now - timedelta(hours=24)] + [slot]
+        added, since = 0.0, since or now
+        power = self._read_power() if self.options.get(CONF_POWER_ENTITY) else None
+        if self.options.get(CONF_ENERGY_ENTITY):
+            energy = self._read_energy()
+            if energy is not None:
+                if self._energy is not None:
+                    added = energy - self._energy if energy >= self._energy else energy
+                    since = self._energy_at or now
+                if added or self._energy is None:
+                    self._energy_at = now
+                self._energy = energy
+        elif power is not None and self._power_at is not None:
+            added, since = self._power_held * ((now - self._power_at) / timedelta(hours=1)), self._power_at
+        if self.options.get(CONF_POWER_ENTITY):
+            self._power_at, self._power_held = (now, power) if power is not None else (None, 0.0)
+        if charging and self.session is None and not self.full():
+            # A session's first energy counts from its start, not from the end of the one before.
+            self.session = Session(now, now, held=self._held)
+            since = now
+        if added > 0:
+            self._take(added, since, now)
+        if self.session and self.counts_energy:
+            shown = power if power is not None else added / ((now - since) / timedelta(hours=1)) if added and now > since else None
+            if not charging:
+                shown = 0.0
+            if shown is not None and (not self.session.samples or self.session.samples[-1][1] != shown):
+                self.session.samples.append((now, shown))
+
+    def _take(self, energy: float, since: datetime, now: datetime) -> None:
+        self._cycle_energy += energy
+        if self._estimate:
+            self._estimate.add_energy(energy)
+        if self.session:
+            self.session.add(energy, since, now, self._cost_at)
+            month = dt_util.as_local(now).strftime("%Y-%m")
+            if self.month["month"] != month:
+                self.month = {"month": month, "energy": 0.0, "cost": 0.0}
+            self.month["energy"] += energy
+            part = Session(now, now)
+            part.add(energy, since, now, self._cost_at)
+            self.month["cost"] += part.cost or 0.0
+        self._save()
+
+    def _follow_session(self, now: datetime) -> None:
+        if self.session is None:
+            return
+        if self.charging():
+            self.session.end = now
+        self.session.held = self.session.held or self._held
+        if self.full():
+            self.session.full = True
+            if self._estimate:
+                self._estimate.set_full()
+            self._end_session(now)
+        elif not self.options.get(CONF_PLUG_ENTITY) and is_idle(self.session, now, _IDLE_END):
+            self._end_session(now)
+
+    def _end_session(self, now: datetime) -> None:
+        session, self.session = self.session, None
+        self._held = False
+        if session is None:
+            return
+        if self.options.get(CONF_LEARN) and session.samples:
+            if lesson := learn([*session.samples, (now, 0.0)], session.full):
+                self.lessons = [*self.lessons, lesson][-_LESSONS:]
+        session.samples = []
+        if session.energy > 0 or not self.counts_energy:
+            self.sessions.append(session)
+            self._fire("session_ended", {**session.as_dict(), "energy": round(session.energy, 3)})
+        self._save()
+
+    # The schedule
+
+    def _start_cycle(self, now: datetime, reset: bool) -> None:
+        self._schedule_end = None
+        self._told_unreachable = False
+        self._plan_key = None
+        if reset:
+            self._cycle_energy, self._cycle_time = 0.0, timedelta(0)
+
+    def _end_schedule(self, now: datetime) -> None:
+        if self.settings["mode"] != Mode.SCHEDULED:
+            return
+        if self._schedule_end and now >= self._schedule_end:
+            after = self.settings["after_scheduled"]
+            if after != STAY and after in self.modes:
+                self._change_mode(after)
+                return
+            self._start_cycle(now, reset=True)
+        if self._schedule_end is None:
+            key = "ready_by" if self.settings["schedule"] == Schedule.READY_BY else "window_end"
+            self._schedule_end = next_time(now, time.fromisoformat(self.settings[key]))
+            self._save()
+
+    def _needed(self) -> timedelta | None:
+        target = self.settings["target"]
+        if target == Target.TIME:
+            return max(timedelta(0), timedelta(hours=self.settings["target_time"]) - self._cycle_time)
+        if self.targets.get(target) != "ok":
+            return None
+        capacity, soc = self.options.get(CONF_CAPACITY), self.soc
+        if target == Target.PERCENT:
+            # A state of charge never seen is taken as empty, as the promise is to reach the target.
+            soc = soc or 0.0
+            energy = (self.settings["target_percent"] - soc) / 100 * capacity
+        else:
+            energy = self.settings["target_energy"] - self._cycle_energy
+        slow_extra = learned_slow_extra(self.lessons) if self.options.get(CONF_LEARN) else None
+        return needed_time(energy, self.power or 1.0, capacity, soc, slow_extra)
+
+    @property
+    def safe_window(self) -> Window | None:
+        """Return the window for missing prices."""
+        start, end = self.options.get(CONF_SAFE_START), self.options.get(CONF_SAFE_END)
+        return Window(time.fromisoformat(start), time.fromisoformat(end)) if start and end else None
+
+    def _ready_by_plan(self, now: datetime) -> Plan | None:
+        needed = self._needed()
+        if needed is None:
+            return None
+        if needed <= timedelta(0):
+            return Plan((), PlanState.REACHED)
+        # Within a quarter the plan stays, as the need shrinking by a quarter must not end the one being charged.
+        key = (floor_slot(now), self._plugged, tuple(self.settings.items()))
+        if key != self._plan_key or self._plan is None:
+            slot = floor_slot(now)
+            running = 0
+            while slot - SLOT * (running + 1) in self._running_slots:
+                running += 1
+            self._plan = plan_ready_by(
+                now,
+                self._schedule_end or now,
+                needed,
+                self.prices if self._forecast else {},
+                dt_util.get_default_time_zone(),
+                expects_prices=self._forecast,
+                margin=timedelta(minutes=self.options.get(CONF_MARGIN, DEFAULT_MARGIN)),
+                shortest_run=int(self.options.get(CONF_SHORTEST_RUN, DEFAULT_SHORTEST_RUN)) // 15,
+                running=running,
+                safe_window=self.safe_window,
+            )
+            self._plan_key = key
+            if not self._plan.reachable and not self._told_unreachable and self._plugged:
+                self._told_unreachable = True
+                self._fire("target_unreachable", {"ready_by": self._schedule_end.isoformat() if self._schedule_end else None})
+        return self._plan
+
+    def _decide(self, now: datetime) -> tuple[bool | None, Status | None]:
+        """Return whether to charge, and the reason when not. None leaves the charger alone."""
+        if not self._plugged:
+            return None, Status.NOT_PLUGGED
+        mode = self.settings["mode"]
+        if mode == Mode.ALWAYS:
+            return True, None
+        if mode == Mode.BLOCKED:
+            return False, Status.BLOCKED
+        zone = dt_util.get_default_time_zone()
+        if mode == Mode.PRICE:
+            price = self.price_at(now)
+            safe = self.safe_window is not None and self.safe_window.contains(now, zone)
+            allows = price_allows(price, self.settings["limit"], safe)
+            return allows, None if allows else Status.NO_PRICE if price is None else Status.PRICE_TOO_HIGH
+        if self.settings["schedule"] == Schedule.WINDOW:
+            inside = self._window.contains(now, zone)
+            return inside, None if inside else Status.WAITING_FOR_WINDOW
+        plan = self._ready_by_plan(now)
+        if plan is None:
+            return False, Status.TARGET_UNAVAILABLE
+        slot = floor_slot(now)
+        wanted = slot in plan.slots
+        self._running_slots = [kept for kept in self._running_slots if kept > slot - timedelta(hours=12) and kept != slot]
+        if wanted:
+            self._running_slots.append(slot)
+        return wanted, None if wanted else _PLAN_STATUS[plan.state]
+
+    @property
+    def _window(self) -> Window:
+        return Window(time.fromisoformat(self.settings["window_start"]), time.fromisoformat(self.settings["window_end"]))
+
+    # What the card shows
+
+    def planned_slots(self, now: datetime) -> list[datetime]:
+        """Return the quarters charging is expected in, as far as they can be told."""
+        mode = self.settings["mode"]
+        slots = slots_between(now, now + timedelta(hours=36))
+        zone = dt_util.get_default_time_zone()
+        if not self._plugged or self.full() or mode == Mode.BLOCKED:
+            return []
+        if mode == Mode.SCHEDULED and self.settings["schedule"] == Schedule.READY_BY:
+            return [slot for slot in self._plan.slots if slot >= floor_slot(now)] if self._plan and self._plan_key else []
+        if mode == Mode.SCHEDULED:
+            slots = [slot for slot in slots_between(now, self._schedule_end or now) if self._window.contains(slot, zone)]
+        elif mode == Mode.PRICE:
+            prices = {slot: self.price_at(slot) for slot in slots}
+            slots = [slot for slot in slots if prices[slot] is not None and prices[slot] < self.settings["limit"]]
+        if self.power and self.soc is not None and (capacity := self.options.get(CONF_CAPACITY)):
+            extra = learned_slow_extra(self.lessons) if self.options.get(CONF_LEARN) else None
+            left = needed_time((100 - self.soc) / 100 * capacity, self.power, capacity, self.soc, extra)
+            return slots[: -(-left // SLOT)]
+        # How much the car takes isn't known, so always on has no end to show.
+        return [] if mode == Mode.ALWAYS else slots
+
+    def _describe(self, now: datetime, wanted: bool | None, reason: Status | None) -> None:
+        if not self._plugged:
+            self.status = Status.NOT_PLUGGED
+        elif self._driver.problem:
+            self.status = Status.NOT_RESPONDING
+        elif self.full():
+            self.status = Status.FULL
+        elif self.charging():
+            self.status = Status.CHARGING
+        else:
+            self.status = reason or Status.WAITING_FOR_CAR
+        slots = self.planned_slots(now)
+        energy = len(slots) * self.power / 4 if self.power and slots else None
+        prices = [self._cost_at(slot) for slot in slots]
+        cost = sum(price * self.power / 4 for price in prices) if self.power and slots and None not in prices else None
+        later = [slot for slot in slots if slot > now]
+        self.attributes = {
+            "next_start": later[0].isoformat() if later and self.status is not Status.CHARGING else None,
+            "finish": (slots[-1] + SLOT).isoformat() if slots else None,
+            "planned_energy": None if energy is None else round(energy, 2),
+            "planned_cost": None if cost is None else round(cost, 2),
+            "state_of_charge": None if self.soc is None else round(self.soc, 1),
+            "charging_power": None if self.power is None else round(self.power, 2),
+            "reachable": self._plan.reachable if self._plan and self._plan_key else None,
+            "targets": {str(target): state for target, state in self.targets.items()},
+        }
+
+
+def next_time(now: datetime, local_time: time) -> datetime:
+    """Return the next moment, in UTC, that the local clock shows the time."""
+    local = dt_util.as_local(now)
+    for days in (0, 1):
+        moment = datetime.combine(local.date() + timedelta(days=days), local_time, local.tzinfo)
+        if dt_util.as_utc(moment) > now:
+            break
+    return dt_util.as_utc(moment)

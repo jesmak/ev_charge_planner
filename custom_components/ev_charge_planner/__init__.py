@@ -1,1 +1,58 @@
-"""EV charge planner."""
+"""EV charge planner: charges an electric car by price, by schedule or always, with any charger."""
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.typing import ConfigType
+
+from . import websocket
+from .const import DOMAIN
+from .controller import Controller
+
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.TIME]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+type PlannerConfigEntry = ConfigEntry[Controller]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the websocket command."""
+    websocket.async_register(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> bool:
+    """Set up a charger."""
+    controller = Controller(hass, entry)
+    await controller.async_load()
+    entry.runtime_data = controller
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # The entities a setting removed since leaves behind.
+    registry = er.async_get(hass)
+    current = {f"{entry.entry_id}_{key}" for key in controller.entity_keys}
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.unique_id not in current:
+            registry.async_remove(entity.entity_id)
+    await controller.async_start()
+    entry.async_on_unload(entry.add_update_listener(_async_updated))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> bool:
+    """Unload a charger."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.async_stop()
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: PlannerConfigEntry) -> None:
+    """Remove a charger's stored sessions and settings."""
+    await Controller(hass, entry).async_remove()
+
+
+async def _async_updated(hass: HomeAssistant, entry: PlannerConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
