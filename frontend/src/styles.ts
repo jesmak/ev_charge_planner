@@ -145,7 +145,10 @@ export const cardStyles = [
             .choice button:hover {
                 color: var(--primary-text-color);
             }
-            button.fact:hover {
+            button.fact:hover,
+            .stepper button:not(:disabled):hover,
+            select:hover,
+            input[type="time"]:hover {
                 border-color: var(--secondary-text-color);
             }
         }
