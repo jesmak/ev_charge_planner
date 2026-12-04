@@ -139,6 +139,9 @@ class Controller:
         self._power_held: float = 0.0
         self._counted_at: datetime | None = None
         self._was_charging = False
+        # What the charger last told, for when it can't be read.
+        self._last_charging = False
+        self._last_full = False
         # What the current schedule has had so far, for targets in energy and time.
         self._cycle_energy = 0.0
         self._cycle_time = timedelta(0)
@@ -154,7 +157,7 @@ class Controller:
         self.charged_slots: list[datetime] = []
         self.status = Status.NOT_PLUGGED
         self.attributes: dict[str, Any] = {}
-        self._driver = Driver(hass, self.options, self.allowed, self.charging, self.full, self._async_changed)
+        self._driver = Driver(hass, self.options, self.allowed, self._charging_or_last, self._full_or_last, self._async_changed)
 
     # Setting up
 
@@ -343,17 +346,40 @@ class Controller:
             return None if state is None else state == STATE_ON
         return self._is(CONF_ALLOWED_ENTITY, CONF_ALLOWED_STATES)
 
+    def _read_charging(self) -> bool | None:
+        if self.options.get(CONF_CHARGING_ENTITY):
+            return self._is(CONF_CHARGING_ENTITY, CONF_CHARGING_STATES)
+        if self.options.get(CONF_POWER_ENTITY):
+            power = self._read_power()
+            return None if power is None else power > 0.1
+        allowed = self.allowed()
+        return None if allowed is None else allowed and not self.full()
+
+    def _read_full(self) -> bool | None:
+        return self._is(CONF_FULL_ENTITY, CONF_FULL_STATES) if self._has_full_state else False
+
     def charging(self) -> bool:
         """Tell whether the car is charging, from the best there is to tell it."""
-        if self.options.get(CONF_CHARGING_ENTITY):
-            return bool(self._is(CONF_CHARGING_ENTITY, CONF_CHARGING_STATES))
-        if self.options.get(CONF_POWER_ENTITY):
-            return (self._read_power() or 0) > 0.1
-        return bool(self.allowed()) and not self.full()
+        return bool(self._read_charging())
 
     def full(self) -> bool:
         """Tell whether the charger says that the battery is full."""
-        return self._has_full_state and bool(self._is(CONF_FULL_ENTITY, CONF_FULL_STATES))
+        return bool(self._read_full())
+
+    def _charging_or_last(self) -> bool:
+        # Only a charger that can't be read at all is judged by what it last told.
+        charging = self._read_charging()
+        return self._last_charging if charging is None and self.allowed() is None else bool(charging)
+
+    def _full_or_last(self) -> bool:
+        full = self._read_full()
+        return self._last_full if full is None and self.allowed() is None else bool(full)
+
+    def _remember(self) -> None:
+        if (charging := self._read_charging()) is not None:
+            self._last_charging = charging
+        if (full := self._read_full()) is not None:
+            self._last_full = full
 
     @property
     def _has_full_state(self) -> bool:
@@ -542,6 +568,7 @@ class Controller:
     def async_evaluate(self) -> None:
         """Work everything out again: what has been charged, what is wanted, and why."""
         now = dt_util.utcnow()
+        self._remember()
         self._count(now)
         self._follow_plug(now)
         self._follow_session(now)
@@ -570,6 +597,9 @@ class Controller:
             return
         plugged = self._is(CONF_PLUG_ENTITY, CONF_PLUG_STATES)
         was, self._plugged = self._plugged, self._plugged if plugged is None else plugged
+        if self._plugged != was:
+            # Whatever the charger told last was about another visit.
+            self._last_charging, self._last_full = self.charging(), self.full()
         if self._plugged and not was:
             self._start_cycle(now, reset=True)
             self._held = False

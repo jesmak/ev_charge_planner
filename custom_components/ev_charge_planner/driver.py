@@ -41,7 +41,10 @@ class Driver:
         full: Callable[[], bool],
         changed: Callable[[], None],
     ) -> None:
-        """Take how to read the charger: whether it allows charging, is charging, or says the battery is full."""
+        """Take how to read the charger: whether it allows charging, is charging, or says the battery is full.
+
+        Charging and full give what the charger last told while it can't be read.
+        """
         self._hass = hass
         self._options = options
         self._allowed, self._charging, self._full, self._changed = allowed, charging, full, changed
@@ -100,8 +103,8 @@ class Driver:
         if self._allowed() == wanted:
             self._set_problem(False)
             return
-        if self._allowed() is None and self._charging() is False and (not wanted or self._full()):
-            # Nothing to stop, or nothing left to start, at a charger that can't be reached.
+        if self._allowed() is None and ((self._charging() or self._full()) if wanted else not self._charging()):
+            # Nothing to stop, or nothing to start, at a charger that can't be reached.
             self._set_problem(False)
             return
         if script := self._scripts.get(CONF_FALLBACK_START if wanted else CONF_FALLBACK_STOP):

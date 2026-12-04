@@ -558,3 +558,67 @@ async def test_unreadable_prices_are_logged_once(hass, charger: Charger, setup, 
         charger.set("sensor.price", 5, **attributes)
         await charger.pass_time(3)
     assert caplog.text.count("can't be read") == 2
+
+
+WALLBOX = {"charging_entity": "sensor.charger_status", "charging_states": ["Charging"]}
+
+
+def lose(charger: Charger) -> None:
+    """Take away everything the charger tells, as a failed poll of its cloud does."""
+    charger.obeys = False
+    for entity_id in ("sensor.charger_status", "sensor.power", "sensor.energy", SWITCH):
+        charger.set(entity_id, "unavailable")
+
+
+@pytest.mark.parametrize("state", ["Charging", "Waiting"])
+async def test_a_charger_lost_while_charging_or_full_is_no_problem(hass, charger: Charger, setup, state) -> None:
+    await setup(**WALLBOX)
+    charger.set("sensor.charger_status", state)
+    await charger.pass_time(2)
+    lose(charger)
+    await charger.pass_time(40)
+    assert hass.states.get("binary_sensor.car_problem").state == "off"
+
+
+async def test_a_charger_lost_while_charging_cannot_be_stopped(hass, charger: Charger, setup) -> None:
+    await setup(**WALLBOX)
+    await choose(hass, "number.car_limit", 6)
+    await choose(hass, "select.car_mode", "price")
+    charger.set("sensor.charger_status", "Charging")
+    await charger.pass_time(2)
+    lose(charger)
+    charger.set("sensor.price", 20)
+    await charger.pass_time(10)
+    assert hass.states.get("binary_sensor.car_problem").state == "on"
+    assert hass.states.get("binary_sensor.car_problem").attributes["reason"] == "not_stopping"
+    charger.set(SWITCH, "off")
+    await charger.settle()
+    assert hass.states.get("binary_sensor.car_problem").state == "off"
+
+
+async def test_a_charger_lost_before_the_car_came_is_a_problem(hass, charger: Charger, setup) -> None:
+    # The status is the full entity too, so the charger last told that the battery was full.
+    await setup(**WALLBOX)
+    charger.set("sensor.charger_status", "Waiting")
+    await charger.pass_time(2)
+    charger.set("binary_sensor.plug", "off")
+    await charger.settle()
+    lose(charger)
+    charger.set("binary_sensor.plug", "on")
+    await charger.pass_time(10)
+    assert hass.states.get("binary_sensor.car_problem").state == "on"
+
+
+async def test_a_charger_lost_for_a_moment_is_left_alone(hass, charger: Charger, setup) -> None:
+    await setup(**WALLBOX)
+    charger.set("sensor.charger_status", "Charging")
+    await charger.pass_time(2)
+    lose(charger)
+    await charger.settle()
+    charger.obeys = True
+    charger.set(SWITCH, "on")
+    charger.set("sensor.charger_status", "Charging")
+    await charger.pass_time(30)
+    assert charger.calls == ["on"]
+    assert hass.states.get("binary_sensor.car_problem").state == "off"
+    assert status(hass) == "charging"
