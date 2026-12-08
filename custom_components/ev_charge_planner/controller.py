@@ -820,7 +820,7 @@ class Controller:
         mode = self.settings["mode"]
         slots = slots_between(now, now + timedelta(hours=36))
         zone = dt_util.get_default_time_zone()
-        if not self._plugged or self.full() or mode == Mode.BLOCKED:
+        if not self._plugged or self._full_or_last() or mode == Mode.BLOCKED:
             return []
         if mode == Mode.SCHEDULED and self.settings["schedule"] == Schedule.READY_BY:
             return [slot for slot in self._plan.slots if slot >= floor_slot(now)] if self._plan and self._plan_key else []
@@ -841,9 +841,9 @@ class Controller:
             self.status = Status.NOT_PLUGGED
         elif self._driver.problem:
             self.status = Status.NOT_RESPONDING
-        elif self.full():
+        elif self._full_or_last():
             self.status = Status.FULL
-        elif self.charging():
+        elif self._charging_or_last():
             self.status = Status.CHARGING
         else:
             self.status = reason or Status.WAITING_FOR_CAR

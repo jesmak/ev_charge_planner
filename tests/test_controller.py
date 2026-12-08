@@ -622,3 +622,14 @@ async def test_a_charger_lost_for_a_moment_is_left_alone(hass, charger: Charger,
     assert charger.calls == ["on"]
     assert hass.states.get("binary_sensor.car_problem").state == "off"
     assert status(hass) == "charging"
+
+
+@pytest.mark.parametrize(("state", "shown"), [("Charging", "charging"), ("Waiting", "full")])
+async def test_a_charger_lost_for_a_moment_keeps_the_status(hass, charger: Charger, setup, state, shown) -> None:
+    await setup(**WALLBOX)
+    charger.set("sensor.charger_status", state)
+    await charger.pass_time(2)
+    assert status(hass) == shown
+    lose(charger)
+    await charger.settle()
+    assert status(hass) == shown
