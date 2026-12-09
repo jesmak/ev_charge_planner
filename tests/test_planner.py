@@ -109,6 +109,42 @@ def test_the_margin_gives_way_when_the_time_is_short():
     assert names(plan.slots) == ["06:30", "06:45"] and plan.reachable
 
 
+def test_ready_by_never_plans_a_quarter_at_or_over_the_hard_limit():
+    prices = priced(at(5, day=11), [1, 1, 30, 31, 2, 2, 2, 2])
+    plan = ready(at(5, day=11), prices, minutes=60, hard_limit=30)
+    assert names(plan.slots) == ["05:00", "05:15", "06:00", "06:15"] and plan.reachable
+
+
+def test_ready_by_under_the_hard_limit_charges_what_it_can_and_says_it_falls_short():
+    prices = priced(at(6, day=11), [40, 2, 40, 2])
+    plan = ready(at(6, day=11), prices, minutes=60, hard_limit=30)
+    assert names(plan.slots) == ["06:15", "06:45"] and not plan.reachable
+
+
+def test_a_run_cut_by_the_hard_limit_may_be_shorter():
+    prices = priced(at(0), [1, 1, 50, 3, 3, 3, 9])
+    blocked = frozenset(slot for slot, price in prices.items() if price >= 30)
+    assert names(cheapest(prices, list(prices), 5, shortest_run=3, blocked=blocked)) == ["00:00", "00:15", "00:45", "01:00", "01:15"]
+
+
+def test_a_short_run_at_the_end_counts_when_the_hard_limit_leaves_too_few():
+    prices = priced(at(0), [1, 1, 1, 50, 1, 1])
+    blocked = frozenset(slot for slot, price in prices.items() if price >= 30)
+    assert names(cheapest(prices, list(prices), 5, shortest_run=3, blocked=blocked)) == ["00:00", "00:15", "00:30", "01:00", "01:15"]
+
+
+def test_without_a_hard_limit_the_last_run_is_never_short():
+    prices = priced(at(0), [5, 5, 5, 9, 1, 1])
+    # Three at 5 and two at 1 would cost less, but the two would be a short run.
+    assert names(cheapest(prices, list(prices), 5, shortest_run=3)) == ["00:15", "00:30", "00:45", "01:00", "01:15"]
+
+
+def test_a_missing_price_plan_skips_known_quarters_over_the_hard_limit():
+    prices = priced(at(6, day=11), [40])
+    plan = ready(at(6, day=11), prices, minutes=60, hard_limit=30, expects_prices=False)
+    assert names(plan.slots) == ["06:15", "06:30", "06:45"] and not plan.reachable
+
+
 def test_a_target_out_of_reach_charges_all_the_time_left():
     plan = ready(at(6, 30, day=11), priced(at(6, 30, day=11), [5, 5]), minutes=60)
     assert len(plan.slots) == 2 and not plan.reachable

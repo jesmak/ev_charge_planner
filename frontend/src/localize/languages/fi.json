@@ -36,7 +36,17 @@
         "target_reached": "Tavoite saavutettu",
         "target_unavailable": "Tavoitetta ei voi laskea",
         "too_late": "Tavoitevalmistumisaika on jo ohitettu",
-        "unavailable": "Ei saatavilla"
+        "unavailable": "Ei saatavilla",
+        "off": "Ohjaus pois päältä",
+        "over_hard_limit": "Sähkö on yli hintakaton"
+    },
+    "charger": {
+        "charging": "Laturi lataa",
+        "charging_power": "Laturi lataa {power} kW",
+        "paused": "Laturi on tauolla",
+        "full": "Laturi odottaa, auto ei ota virtaa",
+        "not_plugged": "Autoa ei ole kytketty",
+        "unavailable": "Laturin tilaa ei tiedetä"
     },
     "reason": {
         "not_starting": "Lataus ei käynnisty",
@@ -49,6 +59,7 @@
         "starts": "Alkaa klo {time}",
         "latest": "Alkaa viimeistään klo {time}",
         "limit": "Raja on {limit}",
+        "hard_limit": "Hintakatto on {limit}",
         "cheaper": "Odottaa halvempaa sähköä",
         "until_leaves": "Kunnes auto lähtee kotisijainnista",
         "unreachable": "Tavoitetta ei saavuteta ajoissa"
@@ -98,7 +109,12 @@
         "less": "Vähemmän",
         "more": "Enemmän",
         "modes": "Lataustapa",
-        "settings": "Asetukset"
+        "settings": "Asetukset",
+        "hard_limit": "Ehdoton hintakatto",
+        "cap_obeyed": "Noudattaa",
+        "cap_ignored": "Ei koske",
+        "turn_on": "Ota ohjaus käyttöön",
+        "turn_off": "Ohjaus pois päältä"
     },
     "info": {
         "price": "Autoa ladataan, kun sähkön hinta on alle {limit}.",
@@ -111,7 +127,12 @@
         "percent_cheapest": "Autoa ladataan halvimpina ajankohtina niin, että akun varaus on {target} klo {time} mennessä",
         "amount": "Autoa ladataan yhteensä {target} niin, että lataus on valmis klo {time} mennessä",
         "amount_cheapest": "Autoa ladataan halvimpina ajankohtina yhteensä {target} niin, että lataus on valmis klo {time} mennessä",
-        "then": "{what}, jonka jälkeen lataustavaksi vaihdetaan {mode}"
+        "then": "{what}, jonka jälkeen lataustavaksi vaihdetaan {mode}",
+        "always_capped": "Lataus on aina päällä, paitsi kun sähkön hinta on hintakatossa tai sen yli.",
+        "always_capped_changes": "Lataus on aina päällä, paitsi hintakaton yli. Lataustavaksi vaihdetaan {mode}, kun auto lähtee kotisijainnista.",
+        "window_capped": "Autoa ladataan klo {start}–{end}, kun sähkön hinta on alle hintakaton",
+        "never_over_cap": "Ei koskaan hintakaton yli.",
+        "off": "Laturia ei ohjata. Lataustapa {mode} palaa voimaan, kun ohjaus otetaan käyttöön."
     },
     "editor": {
         "charger": "Laturi",

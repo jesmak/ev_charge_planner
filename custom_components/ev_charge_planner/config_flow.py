@@ -43,6 +43,7 @@ from .const import (
     CONF_FIXED_PRICE,
     CONF_FULL_ENTITY,
     CONF_FULL_STATES,
+    CONF_HARD_LIMIT,
     CONF_HOME_ZONE,
     CONF_LEARN,
     CONF_LOCATION_ENTITY,
@@ -174,6 +175,7 @@ def price_schema(values: Mapping[str, Any]) -> vol.Schema:
             _optional(CONF_FIXED_PRICE, values): _number(-1000, 1000, "any"),
             _optional(CONF_PRICE_ENTITY, values): _SENSOR,
             vol.Required(CONF_PRICE_UNIT, default=values.get(CONF_PRICE_UNIT, UNIT_CURRENCY)): _choice(units, "price_unit"),
+            vol.Required(CONF_HARD_LIMIT, default=values.get(CONF_HARD_LIMIT, False)): BooleanSelector(),
         }
     )
 

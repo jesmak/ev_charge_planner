@@ -676,6 +676,7 @@ function runs(charger, now) {
   return last === starts.length - 1 ? { finish } : { pause: starts[last] + SLOT_MS, next: starts[last + 1], finish };
 }
 var LOOKS = {
+  off: ["mdi:power-standby", "secondary-text"],
   charging: ["mdi:lightning-bolt", "success"],
   full: ["mdi:battery-check", "success"],
   target_reached: ["mdi:check", "success"],
@@ -683,6 +684,7 @@ var LOOKS = {
   blocked: ["mdi:cancel", "error"],
   not_plugged: ["mdi:power-plug-off", "secondary-text"],
   price_too_high: ["mdi:cash-clock", "warning"],
+  over_hard_limit: ["mdi:cash-lock", "warning"],
   no_price: ["mdi:database-off", "warning"],
   waiting_for_prices: ["mdi:timer-sand", "warning"],
   target_unavailable: ["mdi:help-circle", "warning"],
@@ -694,7 +696,13 @@ function sentence(said, charger, now, text, time, number) {
   const starts = next === void 0 ? void 0 : text("sentence.starts", { time: time(next) });
   let title = text(`status.${said.status}`);
   let detail;
+  const price = (value) => `${number(value, 2)} ${charger.price_unit ?? ""}`.trim();
   switch (said.status) {
+    case "off":
+      if (said.charger) {
+        detail = said.charger === "charging" && charger.power ? text("charger.charging_power", { power: number(charger.power, 1) }) : text(`charger.${said.charger}`);
+      }
+      break;
     case "charging":
       if (charger.power) {
         title = text("sentence.charging", { power: number(charger.power, 1) });
@@ -704,7 +712,10 @@ function sentence(said, charger, now, text, time, number) {
       }
       break;
     case "price_too_high":
-      detail = starts ?? (said.limit === void 0 ? void 0 : text("sentence.limit", { limit: `${number(said.limit, 2)} ${charger.price_unit ?? ""}`.trim() }));
+      detail = starts ?? (said.limit === void 0 ? void 0 : text("sentence.limit", { limit: price(said.limit) }));
+      break;
+    case "over_hard_limit":
+      detail = starts ?? (said.hardLimit === void 0 ? void 0 : text("sentence.hard_limit", { limit: price(said.hardLimit) }));
       break;
     case "waiting_for_slot":
       if (charger.forecast) {
@@ -730,7 +741,7 @@ function sentence(said, charger, now, text, time, number) {
       break;
   }
   const readyBy = said.mode === "scheduled" && said.schedule === "ready_by";
-  if (said.reachable === false && readyBy && !["not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
+  if (said.reachable === false && readyBy && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
     detail = text("sentence.unreachable");
   }
   return { icon, color, title, detail };
@@ -961,7 +972,17 @@ var en_default = {
     target_reached: "Target reached",
     target_unavailable: "Target can't be calculated",
     too_late: "Ready-by time has passed",
-    unavailable: "Not available"
+    unavailable: "Not available",
+    off: "Control off",
+    over_hard_limit: "Electricity is over the hard price cap"
+  },
+  charger: {
+    charging: "The charger is charging",
+    charging_power: "The charger is charging at {power} kW",
+    paused: "The charger is paused",
+    full: "The charger is waiting, the car takes no power",
+    not_plugged: "The car isn't plugged in",
+    unavailable: "The charger's state isn't known"
   },
   reason: {
     not_starting: "Charging doesn't start",
@@ -974,6 +995,7 @@ var en_default = {
     starts: "Starts at {time}",
     latest: "Starts at {time} at the latest",
     limit: "The limit is {limit}",
+    hard_limit: "The hard cap is {limit}",
     cheaper: "Waiting for cheaper electricity",
     until_leaves: "Until the car leaves the home location",
     unreachable: "Can't reach the target in time"
@@ -1023,7 +1045,12 @@ var en_default = {
     less: "Less",
     more: "More",
     modes: "Charging mode",
-    settings: "Settings"
+    settings: "Settings",
+    hard_limit: "Hard price cap",
+    cap_obeyed: "Obeys it",
+    cap_ignored: "Ignores it",
+    turn_on: "Turn control on",
+    turn_off: "Turn control off"
   },
   info: {
     price: "The car charges when the price of electricity is under {limit}.",
@@ -1036,7 +1063,12 @@ var en_default = {
     percent_cheapest: "The car is charged at the cheapest times so that the battery level is {target} by {time}",
     amount: "The car is charged for {target} in all, so that charging is done by {time}",
     amount_cheapest: "The car is charged at the cheapest times for {target} in all, so that charging is done by {time}",
-    then: "{what}, after which the mode changes to {mode}"
+    then: "{what}, after which the mode changes to {mode}",
+    always_capped: "Charging is always on, except when the price of electricity is at or over the hard cap.",
+    always_capped_changes: "Charging is always on, except over the hard cap. The mode changes to {mode} when the car leaves the home location.",
+    window_capped: "The car charges between {start} and {end} while the price of electricity is under the hard cap",
+    never_over_cap: "Never over the hard cap.",
+    off: "The charger isn't controlled. The {mode} mode comes back when control is turned on."
   },
   editor: {
     charger: "Charger",
@@ -1114,7 +1146,17 @@ var fi_default = {
     target_reached: "Tavoite saavutettu",
     target_unavailable: "Tavoitetta ei voi laskea",
     too_late: "Tavoitevalmistumisaika on jo ohitettu",
-    unavailable: "Ei saatavilla"
+    unavailable: "Ei saatavilla",
+    off: "Ohjaus pois p\xE4\xE4lt\xE4",
+    over_hard_limit: "S\xE4hk\xF6 on yli hintakaton"
+  },
+  charger: {
+    charging: "Laturi lataa",
+    charging_power: "Laturi lataa {power} kW",
+    paused: "Laturi on tauolla",
+    full: "Laturi odottaa, auto ei ota virtaa",
+    not_plugged: "Autoa ei ole kytketty",
+    unavailable: "Laturin tilaa ei tiedet\xE4"
   },
   reason: {
     not_starting: "Lataus ei k\xE4ynnisty",
@@ -1127,6 +1169,7 @@ var fi_default = {
     starts: "Alkaa klo {time}",
     latest: "Alkaa viimeist\xE4\xE4n klo {time}",
     limit: "Raja on {limit}",
+    hard_limit: "Hintakatto on {limit}",
     cheaper: "Odottaa halvempaa s\xE4hk\xF6\xE4",
     until_leaves: "Kunnes auto l\xE4htee kotisijainnista",
     unreachable: "Tavoitetta ei saavuteta ajoissa"
@@ -1176,7 +1219,12 @@ var fi_default = {
     less: "V\xE4hemm\xE4n",
     more: "Enemm\xE4n",
     modes: "Lataustapa",
-    settings: "Asetukset"
+    settings: "Asetukset",
+    hard_limit: "Ehdoton hintakatto",
+    cap_obeyed: "Noudattaa",
+    cap_ignored: "Ei koske",
+    turn_on: "Ota ohjaus k\xE4ytt\xF6\xF6n",
+    turn_off: "Ohjaus pois p\xE4\xE4lt\xE4"
   },
   info: {
     price: "Autoa ladataan, kun s\xE4hk\xF6n hinta on alle {limit}.",
@@ -1189,7 +1237,12 @@ var fi_default = {
     percent_cheapest: "Autoa ladataan halvimpina ajankohtina niin, ett\xE4 akun varaus on {target} klo {time} menness\xE4",
     amount: "Autoa ladataan yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
     amount_cheapest: "Autoa ladataan halvimpina ajankohtina yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
-    then: "{what}, jonka j\xE4lkeen lataustavaksi vaihdetaan {mode}"
+    then: "{what}, jonka j\xE4lkeen lataustavaksi vaihdetaan {mode}",
+    always_capped: "Lataus on aina p\xE4\xE4ll\xE4, paitsi kun s\xE4hk\xF6n hinta on hintakatossa tai sen yli.",
+    always_capped_changes: "Lataus on aina p\xE4\xE4ll\xE4, paitsi hintakaton yli. Lataustavaksi vaihdetaan {mode}, kun auto l\xE4htee kotisijainnista.",
+    window_capped: "Autoa ladataan klo {start}\u2013{end}, kun s\xE4hk\xF6n hinta on alle hintakaton",
+    never_over_cap: "Ei koskaan hintakaton yli.",
+    off: "Laturia ei ohjata. Lataustapa {mode} palaa voimaan, kun ohjaus otetaan k\xE4ytt\xF6\xF6n."
   },
   editor: {
     charger: "Laturi",
@@ -1833,6 +1886,9 @@ var cardStyles = [
             color: var(--secondary-text-color);
             --mdc-icon-size: 22px;
         }
+        .icon-button.power.on {
+            color: var(--primary-color);
+        }
         /* A tap would leave it on. */
         @media (hover: hover) {
             .icon-button:hover,
@@ -1975,6 +2031,9 @@ var cardStyles = [
             stroke-width: 1.5;
             stroke-dasharray: 4 4;
         }
+        .limit.cap {
+            stroke: var(--error-color, #db4437);
+        }
         .deadline {
             stroke: var(--primary-text-color);
             stroke-width: 1.5;
@@ -2053,6 +2112,9 @@ var cardStyles = [
             width: 14px;
             border-top: 1.5px dashed var(--warning-color, #ffa600);
         }
+        .dash.cap {
+            border-top-color: var(--error-color, #db4437);
+        }
         .stem {
             height: 10px;
             border-left: 2px solid var(--primary-text-color);
@@ -2095,6 +2157,9 @@ var cardStyles = [
         .modes button.on {
             color: var(--primary-text-color);
             background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+        }
+        .modes.off button {
+            opacity: 0.38;
         }
         .ghost {
             position: absolute;
@@ -2702,7 +2767,18 @@ var EvChargeCard = class extends i4 {
   }
   // The header
   header(charger) {
-    const button = this.place() === "button" ? b2`<button
+    const enabled = this.entity("enabled");
+    const power = enabled ? b2`<button
+                  type="button"
+                  class="icon-button power ${this.off() ? "" : "on"}"
+                  title=${this.text(this.off() ? "card.turn_on" : "card.turn_off")}
+                  aria-label=${this.text(this.off() ? "card.turn_on" : "card.turn_off")}
+                  aria-pressed=${!this.off()}
+                  @click=${() => void this.call("enabled", "switch", this.off() ? "turn_on" : "turn_off", {})}
+              >
+                  <ha-icon icon="mdi:power-standby"></ha-icon>
+              </button>` : A;
+    const history = this.place() === "button" ? b2`<button
                       type="button"
                       class="icon-button"
                       title=${this.text("card.history")}
@@ -2711,8 +2787,9 @@ var EvChargeCard = class extends i4 {
                   >
                       <ha-icon icon="mdi:history"></ha-icon>
                   </button>` : A;
+    const buttons = b2`${power}${history}`;
     if (!this.shows("show_status")) {
-      return button === A ? A : b2`<div class="part header bare"><span class="name">${charger.name}</span>${button}</div>`;
+      return power === A && history === A ? A : b2`<div class="part header bare"><span class="name">${charger.name}</span>${buttons}</div>`;
     }
     const status = this.entity("status")?.state ?? "unavailable";
     const said = sentence(
@@ -2723,7 +2800,9 @@ var EvChargeCard = class extends i4 {
         afterBlocked: this.entity("after_blocked")?.state,
         reason: this.entity("problem")?.attributes.reason,
         reachable: this.attribute("reachable"),
-        limit: this.value("limit")
+        limit: this.value("limit"),
+        hardLimit: this.value("hard_limit"),
+        charger: this.attribute("charger")
       },
       charger,
       this.now,
@@ -2734,8 +2813,12 @@ var EvChargeCard = class extends i4 {
     return b2`<div class="part header" style="--tone: var(--${said.color}-color)">
             <div class="disc"><ha-icon .icon=${said.icon}></ha-icon></div>
             <div class="said" role="status"><b>${said.title}</b>${said.detail ? b2`<span>${said.detail}</span>` : A}</div>
-            ${button}
+            ${buttons}
         </div>`;
+  }
+  /** Whether the integration is turned off, when it leaves the charger alone. */
+  off() {
+    return this.entity("enabled")?.state === "off";
   }
   battery(charger) {
     const soc = this.soc();
@@ -2744,7 +2827,7 @@ var EvChargeCard = class extends i4 {
     }
     const planned = this.attribute("planned_energy");
     const added = typeof planned === "number" && charger.capacity ? Math.min(100 - soc, planned / charger.capacity * 100) : 0;
-    const targeted = this.entity("mode")?.state === "scheduled" && this.entity("schedule")?.state === "ready_by" && this.entity("target")?.state === "percent";
+    const targeted = !this.off() && this.entity("mode")?.state === "scheduled" && this.entity("schedule")?.state === "ready_by" && this.entity("target")?.state === "percent";
     const target = targeted ? this.value("target_percent") : void 0;
     return b2`<div
             class="part battery"
@@ -2788,7 +2871,7 @@ var EvChargeCard = class extends i4 {
     const energy = this.attribute("planned_energy");
     if (typeof energy !== "number") {
       const status = this.entity("status")?.state ?? "";
-      const none = ["not_plugged", "full", "unavailable", "unknown", ""].includes(status);
+      const none = ["off", "not_plugged", "full", "unavailable", "unknown", ""].includes(status);
       return none || typeof this.attribute("charging_power") !== "number" ? A : b2`<div class="part line"><span>${this.text("card.plan")}</span><b>–</b></div>`;
     }
     const cost = this.attribute("planned_cost");
@@ -2801,8 +2884,9 @@ var EvChargeCard = class extends i4 {
   // The charts
   curve(charger, list) {
     const prices = list.map((slot) => slot.price).filter((price) => price !== void 0);
-    const limit = this.entity("mode")?.state === "price" ? this.value("limit") : void 0;
-    const drawn = limit === void 0 ? prices : [...prices, limit];
+    const limit = this.entity("mode")?.state === "price" && !this.off() ? this.value("limit") : void 0;
+    const cap = this.capShown() ? this.value("hard_limit") : void 0;
+    const drawn = [...prices, ...[limit, cap].filter((value) => value !== void 0)];
     const high = Math.max(0, ...drawn);
     const low = Math.max(0, ...drawn.map((price) => -price));
     const { step: step2, above, below } = priceScale(high, low);
@@ -2831,7 +2915,8 @@ var EvChargeCard = class extends i4 {
         ) : w`<rect class="slot ${this.slotClass(slot)}" x=${(index + 0.08) * width} width=${width * 0.84}
                                   y=${place(Math.max(slot.price, 0))} height=${Math.max(0.8, place(Math.min(slot.price, 0)) - place(Math.max(slot.price, 0)))} />`
       )}
-                    ${limit === void 0 ? A : w`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}`,
+                    ${limit === void 0 ? A : w`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}
+                    ${cap === void 0 ? A : w`<line class="limit cap" x1="0" x2="1000" y1=${place(cap)} y2=${place(cap)} />`}`,
       b2`<div class="numbers" aria-hidden="true">
                         <i data-room=${numbersRoom(numbers.map(number), unit)}></i>
                         ${numbers.map(
@@ -2899,9 +2984,15 @@ var EvChargeCard = class extends i4 {
             ${numbers} ${index < 0 ? A : this.tip(charger, list[index], (index + 0.5) / list.length)}
         </div>`;
   }
+  /** The hard limit is drawn where it decides: the price-steered and scheduled modes, and always on that obeys it. */
+  capShown() {
+    const mode = this.entity("mode")?.state;
+    const always = mode === "always" && this.entity("always_hard_limit")?.state === "on";
+    return !this.off() && this.entity("hard_limit") !== void 0 && (mode === "price" || mode === "scheduled" || always);
+  }
   /** The ready-by time, when it is drawn: the next time the clock shows it. */
   deadline(from, to) {
-    if (this.entity("mode")?.state !== "scheduled" || this.entity("schedule")?.state !== "ready_by") {
+    if (this.off() || this.entity("mode")?.state !== "scheduled" || this.entity("schedule")?.state !== "ready_by") {
       return void 0;
     }
     const at = nextTime(this.entity("ready_by")?.state ?? "", this.now, this.zone());
@@ -2945,9 +3036,10 @@ var EvChargeCard = class extends i4 {
       [list.some((slot) => slot.planned), b2`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>`],
       [list.some((slot) => slot.charged), b2`<span><i class="dot charged"></i>${this.text("card.charged")}</span>`],
       [
-        !strip && this.entity("mode")?.state === "price" && charger.forecast,
+        !strip && this.entity("mode")?.state === "price" && charger.forecast && !this.off(),
         b2`<span><i class="dash"></i>${this.text("card.limit")}</span>`
       ],
+      [!strip && charger.forecast && this.capShown(), b2`<span><i class="dash cap"></i>${this.text("card.hard_limit")}</span>`],
       [
         this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS) !== void 0,
         b2`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`
@@ -2975,10 +3067,12 @@ var EvChargeCard = class extends i4 {
             ${form === "icon" ? A : b2`<span>${this.text(`mode.${mode}`)}</span>`}
         `;
     const name = (mode) => this.text(`mode.${mode}`);
-    return b2`<div class="part modes" role="group" aria-label=${this.text("card.modes")}>
+    const off = this.off();
+    return b2`<div class="part modes ${off ? "off" : ""}" role="group" aria-label=${this.text("card.modes")}>
             ${options.map(
       (mode) => b2`<button
                         type="button"
+                        ?disabled=${off}
                         class=${mode === entity.state ? "on" : ""}
                         aria-pressed=${mode === entity.state}
                         title=${name(mode)}
@@ -3003,6 +3097,13 @@ var EvChargeCard = class extends i4 {
     if (!entity || !Array.isArray(options) || !options.includes(entity.state)) {
       return A;
     }
+    if (this.off()) {
+      return b2`<div class="part settings">
+                <div class="explanations">
+                    <span class="explanation">${this.text("info.off", { mode: this.text(`mode.${entity.state}`) })}</span>
+                </div>
+            </div>`;
+    }
     const label = this.text("card.settings");
     return b2`<div class="part settings">
             <div class="explanations">
@@ -3016,24 +3117,28 @@ var EvChargeCard = class extends i4 {
         </div>`;
   }
   hasSettings(mode) {
-    return mode === "price" || mode === "scheduled" || this.entity(`after_${mode}`) !== void 0;
+    return mode === "price" || mode === "scheduled" || this.entity(`after_${mode}`) !== void 0 || mode === "always" && this.entity("always_hard_limit") !== void 0;
   }
   /** What a mode does, with the settings as they are now. */
   explanation(mode, charger) {
     const set = this.entity(`after_${mode}`)?.state ?? "";
     const after = MODE_ICONS[set] === void 0 ? void 0 : this.text(`mode.${set}`);
+    const ready = mode === "scheduled" && this.entity("schedule")?.state === "ready_by";
+    const never = this.entity("hard_limit") && (mode === "price" || ready) ? ` ${this.text("info.never_over_cap")}` : "";
     if (mode === "scheduled") {
       const what = this.schedule(charger);
-      return `${after ? this.text("info.then", { what, mode: after }) : what}.`;
+      return `${after ? this.text("info.then", { what, mode: after }) : what}.${never}`;
     }
     const limit = this.value("limit");
     const price = limit === void 0 ? "\u2013" : `${this.number(limit, 0, 3)} ${charger.price_unit ?? ""}`.trim();
-    return this.text(after ? `info.${mode}_changes` : `info.${mode}`, { limit: price, mode: after ?? "" });
+    const capped = mode === "always" && this.entity("always_hard_limit")?.state === "on" ? "_capped" : "";
+    return `${this.text(`info.${mode}${capped}${after ? "_changes" : ""}`, { limit: price, mode: after ?? "" })}${never}`;
   }
   schedule(charger) {
     const clock2 = (key) => this.entityClock(this.entity(key)?.state);
     if (this.entity("schedule")?.state !== "ready_by") {
-      return this.text("info.window", { start: clock2("window_start"), end: clock2("window_end") });
+      const window2 = this.entity("hard_limit") ? "info.window_capped" : "info.window";
+      return this.text(window2, { start: clock2("window_start"), end: clock2("window_end") });
     }
     const kind = this.entity("target")?.state === "percent" ? "percent" : "amount";
     return this.text(charger.forecast ? `info.${kind}_cheapest` : `info.${kind}`, {
@@ -3042,14 +3147,19 @@ var EvChargeCard = class extends i4 {
     });
   }
   fields(mode, charger) {
+    const step2 = charger.price_scale < 1 ? 0.5 : 0.01;
+    const cap = this.entity("hard_limit") ? b2`<div class="row">
+                  <span>${this.text("card.hard_limit")}</span>${this.stepper("hard_limit", step2, charger.price_unit ?? "")}
+              </div>` : A;
     if (mode === "price") {
       return b2`<div class="row">
-                <span>${this.text("card.price_limit")}</span
-                >${this.stepper("limit", charger.price_scale < 1 ? 0.5 : 0.01, charger.price_unit ?? "")}
-            </div>`;
+                    <span>${this.text("card.price_limit")}</span>${this.stepper("limit", step2, charger.price_unit ?? "")}
+                </div>
+                ${cap}`;
     }
     if (mode !== "scheduled") {
-      return b2`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>`;
+      const leaves = this.entity(`after_${mode}`) ? b2`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>` : A;
+      return b2`${leaves}${mode === "always" ? this.capObeyed() : A}`;
     }
     const ready = this.entity("schedule")?.state === "ready_by";
     return b2`<div class="row">
@@ -3069,7 +3179,30 @@ var EvChargeCard = class extends i4 {
             ${ready ? b2`<div class="row"><span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}</div>
                           ${this.target()}` : b2`<div class="row"><span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}</div>
                           <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`}
-            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>`;
+            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
+            ${cap}`;
+  }
+  /** Whether always on obeys the hard limit. */
+  capObeyed() {
+    const obeys = this.entity("always_hard_limit")?.state;
+    if (obeys === void 0) {
+      return A;
+    }
+    return b2`<div class="row">
+            <span>${this.text("card.hard_limit")}</span>
+            <span class="choice" role="group">
+                ${[false, true].map(
+      (on) => b2`<button
+                            type="button"
+                            class=${obeys === "on" === on ? "on" : ""}
+                            aria-pressed=${obeys === "on" === on}
+                            @click=${() => void this.call("always_hard_limit", "switch", on ? "turn_on" : "turn_off", {})}
+                        >
+                            ${this.text(on ? "card.cap_obeyed" : "card.cap_ignored")}
+                        </button>`
+    )}
+            </span>
+        </div>`;
   }
   settingsDialog(charger) {
     const mode = this.entity("mode")?.state ?? "";

@@ -1,4 +1,4 @@
-"""The price limit and the targets."""
+"""The price limit, the hard limit and the targets."""
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfTime
@@ -21,6 +21,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry, asyn
         entities.append(PlannerNumber(controller, "target_percent", 5, 100, 1, PERCENTAGE))
     if Mode.PRICE in controller.modes:
         entities.append(LimitNumber(controller, "limit", -1000, 1000, 0.001, None))
+    if controller.has_hard_limit:
+        entities.append(LimitNumber(controller, "hard_limit", -1000, 1000, 0.001, None))
     async_add_entities(entities)
 
 
@@ -47,7 +49,7 @@ class PlannerNumber(PlannerEntity, NumberEntity):
 
 
 class LimitNumber(PlannerNumber):
-    """The price limit, in the price sensor's unit."""
+    """A price limit, in the price sensor's unit."""
 
     @property
     def native_unit_of_measurement(self) -> str | None:

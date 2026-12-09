@@ -318,7 +318,7 @@ async def test_a_charger_alone_has_only_what_it_can_do(hass, charger: Charger, s
     }
     assert entities == {
         "mode", "schedule", "target", "after_scheduled", "target_time", "window_start", "window_end", "ready_by",
-        "status", "problem", "event",
+        "status", "problem", "event", "enabled",
     }  # fmt: skip
     assert hass.states.get("select.car_mode").attributes["options"] == ["always", "blocked", "scheduled"]
     assert status(hass) == "charging"
@@ -633,3 +633,107 @@ async def test_a_charger_lost_for_a_moment_keeps_the_status(hass, charger: Charg
     lose(charger)
     await charger.settle()
     assert status(hass) == shown
+
+
+async def test_the_hard_limit_holds_the_price_mode_under_a_higher_limit(hass, charger: Charger, setup) -> None:
+    await setup(hard_limit=True)
+    await choose(hass, "number.car_limit", 20)
+    await choose(hass, "number.car_hard_limit", 8)
+    await choose(hass, "select.car_mode", "price")
+    assert hass.states.get(SWITCH).state == "on"
+    charger.set("sensor.price", 8)
+    await charger.pass_time(1)
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "over_hard_limit")
+
+
+async def test_always_on_obeys_the_hard_limit_only_when_told(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 40)
+    await setup(hard_limit=True)
+    assert hass.states.get(SWITCH).state == "on"
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_always_hard_limit"}, blocking=True)
+    await charger.settle()
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "over_hard_limit")
+
+
+async def test_without_the_option_there_is_no_hard_limit(hass, charger: Charger, setup) -> None:
+    await setup()
+    assert hass.states.get("number.car_hard_limit") is None
+    assert hass.states.get("switch.car_always_hard_limit") is None
+
+
+async def test_off_touches_nothing_and_tells_what_the_charger_does(hass, charger: Charger, setup) -> None:
+    await setup()
+    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.car_enabled"}, blocking=True)
+    await choose(hass, "select.car_mode", "blocked")
+    await choose(hass, "select.car_after_blocked", "price")
+    charger.set("binary_sensor.charging", "on")
+    charger.set("device_tracker.car", "not_home")
+    await charger.pass_time(60)
+    assert charger.calls == ["on"]
+    assert status(hass) == "off"
+    assert hass.states.get("sensor.car_status").attributes["charger"] == "charging"
+    assert hass.states.get("select.car_mode").state == "blocked"
+
+
+async def test_turned_on_again_it_takes_over_at_once(hass, charger: Charger, setup) -> None:
+    await setup()
+    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.car_enabled"}, blocking=True)
+    await choose(hass, "select.car_mode", "blocked")
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_enabled"}, blocking=True)
+    await charger.settle()
+    assert (charger.calls, status(hass)) == (["on", "off"], "blocked")
+
+
+@pytest.mark.parametrize(("mode", "calls"), [("price", ["off"]), ("blocked", ["off"]), ("always", ["off"]), ("scheduled", [])])
+async def test_a_charge_that_starts_by_itself_is_stopped_at_once_where_price_says_no(hass, charger: Charger, setup, mode, calls) -> None:
+    charger.set("sensor.price", 9)
+    await setup(hard_limit=True)
+    await choose(hass, "number.car_hard_limit", 8)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_always_hard_limit"}, blocking=True)
+    await choose(hass, "number.car_limit", 5)
+    await choose(hass, "select.car_target", "time")
+    await choose(hass, "number.car_target_time", 0.25)
+    await choose(hass, "time.car_ready_by", "11:30:00")
+    await choose(hass, "select.car_mode", mode)
+    await charger.settle()
+    # A charger that shows charging allowed and ignores the stop, as a full car's does, until the reassert.
+    charger.obeys = False
+    charger.set(SWITCH, "on")
+    await charger.pass_time(1)
+    charger.calls.clear()
+    charger.set("binary_sensor.charging", "on")
+    await charger.pass_time(1)
+    assert charger.calls == calls
+
+
+async def test_ready_by_obeys_the_hard_limit_without_coming_prices(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 9)
+    await setup(hard_limit=True, safe_start="00:00:00", safe_end="00:00:00")
+    await choose(hass, "number.car_hard_limit", 8)
+    await choose(hass, "time.car_ready_by", "13:00:00")
+    await choose(hass, "number.car_target_time", 3)
+    await choose(hass, "select.car_mode", "scheduled")
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "over_hard_limit")
+
+
+async def test_the_hard_limit_alone_can_make_the_target_unreachable(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 9, **forecast(9, 9, 1, 9))
+    await setup(hard_limit=True)
+    await choose(hass, "number.car_hard_limit", 8)
+    await choose(hass, "time.car_ready_by", "13:00:00")
+    await choose(hass, "number.car_target_time", 1)
+    await choose(hass, "select.car_mode", "scheduled")
+    assert hass.states.get("event.car_event").attributes["event_type"] == "target_unreachable"
+
+
+async def test_a_start_on_plug_waits_while_off(hass, charger: Charger, setup) -> None:
+    charger.set("binary_sensor.plug", "off")
+    charger.set(SWITCH, "on")
+    await setup(start_on_plug=True)
+    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.car_enabled"}, blocking=True)
+    charger.set("binary_sensor.plug", "on")
+    await charger.settle()
+    assert charger.calls == []
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_enabled"}, blocking=True)
+    await charger.settle()
+    assert charger.calls == ["on"]

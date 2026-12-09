@@ -40,7 +40,8 @@ OPTIONS: dict[str, Any] = {
 
 ENTITIES = [
     *(f"select.{key}" for key in ("mode", "schedule", "target", "after_scheduled", "after_always", "after_blocked")),
-    *(f"number.{key}" for key in ("limit", "target_time", "target_energy", "target_percent")),
+    *(f"number.{key}" for key in ("limit", "hard_limit", "target_time", "target_energy", "target_percent")),
+    *(f"switch.{key}" for key in ("enabled", "always_hard_limit")),
     *(f"time.{key}" for key in ("window_start", "window_end", "ready_by")),
     *(f"sensor.{key}" for key in ("status", "session_energy", "session_cost", "month_energy", "month_cost")),
     "binary_sensor.problem",

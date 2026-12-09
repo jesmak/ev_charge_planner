@@ -105,9 +105,13 @@ export interface Said {
     reason?: string;
     reachable?: boolean;
     limit?: number;
+    hardLimit?: number;
+    /** What the charger does by itself while the integration is off. */
+    charger?: string;
 }
 
 const LOOKS: Record<string, [string, string]> = {
+    off: ["mdi:power-standby", "secondary-text"],
     charging: ["mdi:lightning-bolt", "success"],
     full: ["mdi:battery-check", "success"],
     target_reached: ["mdi:check", "success"],
@@ -115,6 +119,7 @@ const LOOKS: Record<string, [string, string]> = {
     blocked: ["mdi:cancel", "error"],
     not_plugged: ["mdi:power-plug-off", "secondary-text"],
     price_too_high: ["mdi:cash-clock", "warning"],
+    over_hard_limit: ["mdi:cash-lock", "warning"],
     no_price: ["mdi:database-off", "warning"],
     waiting_for_prices: ["mdi:timer-sand", "warning"],
     target_unavailable: ["mdi:help-circle", "warning"],
@@ -135,7 +140,16 @@ export function sentence(
     const starts = next === undefined ? undefined : text("sentence.starts", { time: time(next) });
     let title = text(`status.${said.status}`);
     let detail: string | undefined;
+    const price = (value: number) => `${number(value, 2)} ${charger.price_unit ?? ""}`.trim();
     switch (said.status) {
+        case "off":
+            if (said.charger) {
+                detail =
+                    said.charger === "charging" && charger.power
+                        ? text("charger.charging_power", { power: number(charger.power, 1) })
+                        : text(`charger.${said.charger}`);
+            }
+            break;
         case "charging":
             if (charger.power) {
                 title = text("sentence.charging", { power: number(charger.power, 1) });
@@ -148,11 +162,10 @@ export function sentence(
             }
             break;
         case "price_too_high":
-            detail =
-                starts ??
-                (said.limit === undefined
-                    ? undefined
-                    : text("sentence.limit", { limit: `${number(said.limit, 2)} ${charger.price_unit ?? ""}`.trim() }));
+            detail = starts ?? (said.limit === undefined ? undefined : text("sentence.limit", { limit: price(said.limit) }));
+            break;
+        case "over_hard_limit":
+            detail = starts ?? (said.hardLimit === undefined ? undefined : text("sentence.hard_limit", { limit: price(said.hardLimit) }));
             break;
         case "waiting_for_slot":
             if (charger.forecast) {
@@ -178,7 +191,7 @@ export function sentence(
             break;
     }
     const readyBy = said.mode === "scheduled" && said.schedule === "ready_by";
-    if (said.reachable === false && readyBy && !["not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
+    if (said.reachable === false && readyBy && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
         detail = text("sentence.unreachable");
     }
     return { icon, color, title, detail };

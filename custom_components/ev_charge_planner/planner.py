@@ -67,24 +67,31 @@ def price_allows(price: float | None, limit: float, in_safe_window: bool) -> boo
 
 
 def cheapest(
-    prices: Mapping[datetime, float], slots: Sequence[datetime], count: int, shortest_run: int = 1, running: int = 0
+    prices: Mapping[datetime, float],
+    slots: Sequence[datetime],
+    count: int,
+    shortest_run: int = 1,
+    running: int = 0,
+    blocked: frozenset[datetime] = frozenset(),
 ) -> list[datetime]:
     """Return the cheapest of consecutive slots in runs of at least shortest_run, the earlier ones of equal price.
 
     running is how many quarters have been charged without a break right before the first slot, so that a run under way
-    isn't cut short by planning again.
+    isn't cut short by planning again. Blocked slots are never taken. When they leave too few for count, as many as fit
+    are returned, and a run that a blocked slot or the last slot cuts may then be shorter.
     """
-    count = min(count, len(slots))
+    open_slots = [slot for slot in slots if slot not in blocked]
+    count = min(count, len(open_slots))
     if count <= 0:
         return []
     shortest_run = min(shortest_run, count + running)
     if shortest_run > 1:
-        return _cheapest_runs(prices, slots, count, shortest_run, running)
-    return sorted(sorted(slots, key=lambda slot: (prices[slot], slot))[:count])
+        return _cheapest_runs(prices, slots, count, shortest_run, running, blocked)
+    return sorted(sorted(open_slots, key=lambda slot: (prices[slot], slot))[:count])
 
 
 def _cheapest_runs(
-    prices: Mapping[datetime, float], slots: Sequence[datetime], count: int, shortest_run: int, running: int
+    prices: Mapping[datetime, float], slots: Sequence[datetime], count: int, shortest_run: int, running: int, blocked: frozenset[datetime]
 ) -> list[datetime]:
     # Best cost by (quarters taken, length of the run the previous slot is in, up to shortest_run), with the slots chosen
     # as a linked list. Run length 0 is a slot not taken.
@@ -93,16 +100,21 @@ def _cheapest_runs(
         following: dict[tuple[int, int], tuple[float, tuple | None]] = {}
         for (taken, run), (cost, chain) in best.items():
             options = []
-            if taken < count:
-                options.append(((taken + 1, min(run + 1, shortest_run)), (cost + prices[slot], (slot, chain))))
-            if run in (0, shortest_run):
+            if slot in blocked:
                 options.append(((taken, 0), (cost, chain)))
+            else:
+                if taken < count:
+                    options.append(((taken + 1, min(run + 1, shortest_run)), (cost + prices[slot], (slot, chain))))
+                if run in (0, shortest_run):
+                    options.append(((taken, 0), (cost, chain)))
             for key, value in options:
                 if key not in following or value[0] < following[key][0] - 1e-9:
                     following[key] = value
         best = following
-    ends = [best[key] for key in ((count, 0), (count, shortest_run)) if key in best]
-    chain, chosen = min(ends, key=lambda end: end[0])[1], []
+    # The most quarters, then a last run that isn't cut short by the end, then the cost. Without blocked slots count
+    # always fits in whole runs.
+    taken, run = min(best, key=lambda key: (-key[0], 0 < key[1] < shortest_run, best[key][0]))
+    chain, chosen = best[taken, run][1], []
     while chain:
         slot, chain = chain
         chosen.append(slot)
@@ -131,11 +143,13 @@ def plan_ready_by(
     shortest_run: int = 1,
     running: int = 0,
     safe_window: Window | None = None,
+    hard_limit: float | None = None,
 ) -> Plan:
     """Plan the quarters that deliver the needed charging time by ready_by, aiming to finish earlier by the margin.
 
     While the prices don't reach the deadline the plan follows the rule for missing prices, which charges late enough to
-    leave time for them to come. expects_prices tells waiting for a forecast apart from never having one.
+    leave time for them to come. expects_prices tells waiting for a forecast apart from never having one. A quarter whose
+    known price is at or above the hard limit is never planned, even when the target then can't be reached.
     """
     count = ceil(needed / SLOT)
     if count <= 0:
@@ -145,10 +159,15 @@ def plan_ready_by(
         slots = slots_between(now, ready_by)
     if not slots:
         return Plan((), PlanState.TOO_LATE, False)
-    reachable = count <= len(slots)
+    blocked = frozenset(slot for slot in slots if hard_limit is not None and slot in prices and prices[slot] >= hard_limit)
     if all(slot in prices for slot in slots):
-        return Plan(tuple(cheapest(prices, slots, count, shortest_run, running)), PlanState.PLANNED, reachable)
-    chosen = without_prices(slots, count, safe_window, zone)
+        chosen = cheapest(prices, slots, count, shortest_run, running, blocked)
+        return Plan(tuple(chosen), PlanState.PLANNED, len(chosen) >= count)
+    open_slots = [slot for slot in slots if slot not in blocked]
+    chosen = without_prices(open_slots, count, safe_window, zone)
+    reachable = count <= len(open_slots)
+    if not chosen:
+        return Plan((), PlanState.NO_PRICES, False)
     if expects_prices and chosen[0] > floor_slot(now):
         return Plan(tuple(chosen), PlanState.WAITING_FOR_PRICES, reachable)
     return Plan(tuple(chosen), PlanState.NO_PRICES, reachable)

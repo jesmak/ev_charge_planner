@@ -24,6 +24,7 @@ from .const import (
     CONF_FIXED_PRICE,
     CONF_FULL_ENTITY,
     CONF_FULL_STATES,
+    CONF_HARD_LIMIT,
     CONF_HOME_ZONE,
     CONF_LEARN,
     CONF_LOCATION_ENTITY,
@@ -81,8 +82,11 @@ _LESSONS = 20
 _UNKNOWN = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 DEFAULTS: dict[str, Any] = {
+    "enabled": True,
     "mode": Mode.ALWAYS,
     "limit": 10.0,
+    "hard_limit": 30.0,
+    "always_hard_limit": False,
     "schedule": Schedule.READY_BY,
     "window_start": "22:00:00",
     "window_end": "07:00:00",
@@ -299,6 +303,27 @@ class Controller:
     def has_location(self) -> bool:
         """Tell whether the car's leaving can be seen."""
         return bool(self.options.get(CONF_LOCATION_ENTITY))
+
+    @property
+    def has_hard_limit(self) -> bool:
+        """Tell whether the hard limit is in use, which needs a price sensor."""
+        return bool(self.options.get(CONF_HARD_LIMIT)) and self.options[CONF_PRICE_KIND] == PRICE_SENSOR
+
+    @property
+    def hard_limit(self) -> float | None:
+        """Return the price at or above which nothing charges, if there is one."""
+        return self.settings["hard_limit"] if self.has_hard_limit else None
+
+    @property
+    def enabled(self) -> bool:
+        """Tell whether the integration controls the charger at all."""
+        return bool(self.settings["enabled"])
+
+    def _over_hard_limit(self, moment: datetime, always: bool = False) -> bool:
+        if always and not self.settings["always_hard_limit"]:
+            return False
+        price, limit = self.price_at(moment), self.hard_limit
+        return limit is not None and price is not None and price >= limit
 
     @callback
     def set(self, key: str, value: Any) -> None:
@@ -541,6 +566,8 @@ class Controller:
         if (home := self._is_home(state)) is None:
             return
         was_home, self._home = self._home, home
+        if not self.enabled:
+            return
         mode = self.settings["mode"]
         after = self.settings.get(f"after_{mode}", STAY) if mode in (Mode.ALWAYS, Mode.BLOCKED) else STAY
         if was_home and not self._home and after != STAY and after in self.modes:
@@ -556,6 +583,8 @@ class Controller:
         self.async_evaluate()
 
     def _fire(self, event: str, data: dict[str, Any]) -> None:
+        if not self.enabled:
+            return
         if listener := self._event_listeners.get(event):
             listener(data)
 
@@ -569,18 +598,26 @@ class Controller:
         """Work everything out again: what has been charged, what is wanted, and why."""
         now = dt_util.utcnow()
         self._remember()
+        was_charging = self._was_charging
         self._count(now)
         self._follow_plug(now)
         self._follow_session(now)
         self._end_schedule(now)
-        wanted, reason = self._decide(now)
+        wanted, reason = self._decide(now) if self.enabled else (None, Status.OFF)
         if not self._ready and self._start_time and (self.allowed() is not None or now - self._start_time >= READY_WAIT):
             self._ready = True
         if self._ready:
-            force = self._force and bool(wanted)
-            self._force = False
+            # A car that starts by itself, as one preconditioning on a full battery does, is stopped at once where the
+            # price or the user says no. The scheduled mode leaves it to the reassert, as stopping it there would take
+            # what the plan charged.
+            mode = self.settings["mode"]
+            refused = mode in (Mode.PRICE, Mode.BLOCKED) or (mode == Mode.ALWAYS and reason == Status.OVER_HARD_LIMIT)
+            started = self._was_charging and not was_charging and wanted is False and refused
+            force = (self._force and bool(wanted)) or started
+            # Kept while off, so a charger that starts only when told still starts once control is back.
+            self._force = self._force and not self.enabled
             self._driver.drive(wanted, now, timedelta(minutes=self.options.get(CONF_REASSERT, DEFAULT_REASSERT)), force)
-        self._held = self._held or (reason is Status.PRICE_TOO_HIGH and not self.full())
+        self._held = self._held or (reason in (Status.PRICE_TOO_HIGH, Status.OVER_HARD_LIMIT) and not self.full())
         self._describe(now, wanted, reason)
         for listener in list(self._listeners):
             listener()
@@ -719,7 +756,7 @@ class Controller:
             return
         if self._schedule_end and now >= self._schedule_end:
             after = self.settings["after_scheduled"]
-            if after != STAY and after in self.modes:
+            if after != STAY and after in self.modes and self.enabled:
                 self._change_mode(after)
                 return
             self._start_cycle(now, reset=True)
@@ -774,6 +811,7 @@ class Controller:
                 shortest_run=int(self.options.get(CONF_SHORTEST_RUN, DEFAULT_SHORTEST_RUN)) // 15,
                 running=running,
                 safe_window=self.safe_window,
+                hard_limit=self.hard_limit,
             )
             self._plan_key = key
             if not self._plan.reachable and not self._told_unreachable and self._plugged:
@@ -787,26 +825,32 @@ class Controller:
             return None, Status.NOT_PLUGGED
         mode = self.settings["mode"]
         if mode == Mode.ALWAYS:
-            return True, None
+            return (False, Status.OVER_HARD_LIMIT) if self._over_hard_limit(now, always=True) else (True, None)
         if mode == Mode.BLOCKED:
             return False, Status.BLOCKED
         zone = dt_util.get_default_time_zone()
         if mode == Mode.PRICE:
             price = self.price_at(now)
             safe = self.safe_window is not None and self.safe_window.contains(now, zone)
-            allows = price_allows(price, self.settings["limit"], safe)
-            return allows, None if allows else Status.NO_PRICE if price is None else Status.PRICE_TOO_HIGH
+            if not price_allows(price, self.settings["limit"], safe):
+                return False, Status.NO_PRICE if price is None else Status.PRICE_TOO_HIGH
+            return (False, Status.OVER_HARD_LIMIT) if self._over_hard_limit(now) else (True, None)
         if self.settings["schedule"] == Schedule.WINDOW:
-            inside = self._window.contains(now, zone)
-            return inside, None if inside else Status.WAITING_FOR_WINDOW
+            if not self._window.contains(now, zone):
+                return False, Status.WAITING_FOR_WINDOW
+            return (False, Status.OVER_HARD_LIMIT) if self._over_hard_limit(now) else (True, None)
         plan = self._ready_by_plan(now)
         if plan is None:
             return False, Status.TARGET_UNAVAILABLE
         slot = floor_slot(now)
-        wanted = slot in plan.slots
+        # The plan knows only the prices it was given, and a sensor without coming prices gives none.
+        capped = slot in plan.slots and self._over_hard_limit(now)
+        wanted = slot in plan.slots and not capped
         self._running_slots = [kept for kept in self._running_slots if kept > slot - timedelta(hours=12) and kept != slot]
         if wanted:
             self._running_slots.append(slot)
+        if capped:
+            return False, Status.OVER_HARD_LIMIT
         return wanted, None if wanted else _PLAN_STATUS[plan.state]
 
     @property
@@ -820,7 +864,7 @@ class Controller:
         mode = self.settings["mode"]
         slots = slots_between(now, now + timedelta(hours=36))
         zone = dt_util.get_default_time_zone()
-        if not self._plugged or self._full_or_last() or mode == Mode.BLOCKED:
+        if not self._plugged or self._full_or_last() or mode == Mode.BLOCKED or not self.enabled:
             return []
         if mode == Mode.SCHEDULED and self.settings["schedule"] == Schedule.READY_BY:
             return [slot for slot in self._plan.slots if slot >= floor_slot(now)] if self._plan and self._plan_key else []
@@ -829,6 +873,7 @@ class Controller:
         elif mode == Mode.PRICE:
             prices = {slot: self.price_at(slot) for slot in slots}
             slots = [slot for slot in slots if prices[slot] is not None and prices[slot] < self.settings["limit"]]
+        slots = [slot for slot in slots if not self._over_hard_limit(slot, always=mode == Mode.ALWAYS)]
         if self.power and self.soc is not None and (capacity := self.options.get(CONF_CAPACITY)):
             extra = learned_slow_extra(self.lessons) if self.options.get(CONF_LEARN) else None
             left = needed_time((100 - self.soc) / 100 * capacity, self.power, capacity, self.soc, extra)
@@ -837,7 +882,9 @@ class Controller:
         return [] if mode == Mode.ALWAYS else slots
 
     def _describe(self, now: datetime, wanted: bool | None, reason: Status | None) -> None:
-        if not self._plugged:
+        if not self.enabled:
+            self.status = Status.OFF
+        elif not self._plugged:
             self.status = Status.NOT_PLUGGED
         elif self._driver.problem:
             self.status = Status.NOT_RESPONDING
@@ -861,7 +908,18 @@ class Controller:
             "charging_power": None if self.power is None else round(self.power, 2),
             "reachable": self._plan.reachable if self._plan and self._plan_key else None,
             "targets": {str(target): state for target, state in self.targets.items()},
+            # What the charger does by itself, for when the integration is off.
+            "charger": None if self.enabled else self._charger_state(),
         }
+
+    def _charger_state(self) -> str:
+        if not self._plugged:
+            return "not_plugged"
+        if self.allowed() is None:
+            return "unavailable"
+        if self._full_or_last():
+            return "full"
+        return "charging" if self._charging_or_last() else "paused"
 
 
 def next_time(now: datetime, local_time: time) -> datetime:

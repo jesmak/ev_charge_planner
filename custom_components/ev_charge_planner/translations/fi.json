@@ -88,12 +88,14 @@
           "price_kind": "Mistä sähkön hinta saadaan",
           "fixed_price": "Kiinteä hinta",
           "price_entity": "Sähkön hinnan anturi",
-          "price_unit": "Hinnan yksikkö"
+          "price_unit": "Hinnan yksikkö",
+          "hard_limit": "Ehdoton hintakatto"
         },
         "data_description": {
           "fixed_price": "Hinta yhdeltä kilowattitunnilta",
           "price_entity": "Anturi, joka näyttää sähkön hinnan juuri nyt. Jos anturi kertoo myös tulevat hinnat, lataus voidaan suunnitella halvimpiin aikoihin.",
-          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä"
+          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä",
+          "hard_limit": "Kun hinta saavuttaa katon, autoa ei ladata hintaohjatussa eikä ajastetussa tilassa, eikä aina päällä -tilassa, asetuksista riippuen. Katto asetetaan kortista tai sen omasta entiteetistä. Vaatii hinta-anturin."
         }
       },
       "price_forecast": {
@@ -227,12 +229,14 @@
           "price_kind": "Mistä sähkön hinta saadaan",
           "fixed_price": "Kiinteä hinta",
           "price_entity": "Sähkön hinnan anturi",
-          "price_unit": "Hinnan yksikkö"
+          "price_unit": "Hinnan yksikkö",
+          "hard_limit": "Ehdoton hintakatto"
         },
         "data_description": {
           "fixed_price": "Hinta yhdeltä kilowattitunnilta",
           "price_entity": "Anturi, joka näyttää sähkön hinnan juuri nyt. Jos anturi kertoo myös tulevat hinnat, lataus voidaan suunnitella halvimpiin aikoihin.",
-          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä"
+          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä",
+          "hard_limit": "Kun hinta saavuttaa katon, autoa ei ladata hintaohjatussa eikä ajastetussa tilassa, eikä aina päällä -tilassa, asetuksista riippuen. Katto asetetaan kortista tai sen omasta entiteetistä. Vaatii hinta-anturin."
         }
       },
       "price_forecast": {
@@ -349,6 +353,9 @@
       "limit": {
         "name": "Hintaraja"
       },
+      "hard_limit": {
+        "name": "Ehdoton hintakatto"
+      },
       "target_percent": {
         "name": "Tavoiteltu varaustaso"
       },
@@ -357,6 +364,14 @@
       },
       "target_time": {
         "name": "Latauksen kesto"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Latauksen ohjaus"
+      },
+      "always_hard_limit": {
+        "name": "Aina päällä noudattaa hintakattoa"
       }
     },
     "time": {
@@ -388,6 +403,7 @@
       "status": {
         "name": "Latauksen tila",
         "state": {
+          "off": "Ohjaus pois päältä",
           "not_plugged": "Auto ei ole kytketty",
           "not_responding": "Laturi ei vastaa",
           "full": "Akku täynnä",
@@ -395,6 +411,7 @@
           "waiting_for_car": "Odottaa, että auto alkaa latautua",
           "blocked": "Lataus estetty",
           "price_too_high": "Sähkö on liian kallista",
+          "over_hard_limit": "Sähkö on yli hintakaton",
           "no_price": "Sähkön hintaa ei tiedetä",
           "waiting_for_window": "Odottaa ajastettua aikaa",
           "waiting_for_slot": "Odottaa suunniteltua aikaa",

@@ -88,12 +88,14 @@
           "price_kind": "Where the electricity price comes from",
           "fixed_price": "Fixed price",
           "price_entity": "Electricity price sensor",
-          "price_unit": "Price unit"
+          "price_unit": "Price unit",
+          "hard_limit": "Hard price cap"
         },
         "data_description": {
           "fixed_price": "Price of one kilowatt-hour",
           "price_entity": "The sensor that shows the price right now. If it also has the coming prices, charging can be planned for the cheapest times.",
-          "price_unit": "Whether the price of a kilowatt-hour is, for example, in euros or in cents"
+          "price_unit": "Whether the price of a kilowatt-hour is, for example, in euros or in cents",
+          "hard_limit": "When the price reaches the cap, the car doesn't charge in the by price and scheduled modes, or in always on, depending on the settings. The cap is set on the card or with its own entity. Needs a price sensor."
         }
       },
       "price_forecast": {
@@ -227,12 +229,14 @@
           "price_kind": "Where the electricity price comes from",
           "fixed_price": "Fixed price",
           "price_entity": "Electricity price sensor",
-          "price_unit": "Price unit"
+          "price_unit": "Price unit",
+          "hard_limit": "Hard price cap"
         },
         "data_description": {
           "fixed_price": "Price of one kilowatt-hour",
           "price_entity": "The sensor that shows the price right now. If it also has the coming prices, charging can be planned for the cheapest times.",
-          "price_unit": "Whether the price of a kilowatt-hour is, for example, in euros or in cents"
+          "price_unit": "Whether the price of a kilowatt-hour is, for example, in euros or in cents",
+          "hard_limit": "When the price reaches the cap, the car doesn't charge in the by price and scheduled modes, or in always on, depending on the settings. The cap is set on the card or with its own entity. Needs a price sensor."
         }
       },
       "price_forecast": {
@@ -349,6 +353,9 @@
       "limit": {
         "name": "Price limit"
       },
+      "hard_limit": {
+        "name": "Hard price cap"
+      },
       "target_percent": {
         "name": "Target battery level"
       },
@@ -357,6 +364,14 @@
       },
       "target_time": {
         "name": "Charging time"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Charging control"
+      },
+      "always_hard_limit": {
+        "name": "Always on obeys the hard price cap"
       }
     },
     "time": {
@@ -388,6 +403,7 @@
       "status": {
         "name": "Charging status",
         "state": {
+          "off": "Control off",
           "not_plugged": "Not plugged in",
           "not_responding": "Charger not responding",
           "full": "Battery full",
@@ -395,6 +411,7 @@
           "waiting_for_car": "Waiting for the car to start charging",
           "blocked": "Charging blocked",
           "price_too_high": "Electricity is too expensive",
+          "over_hard_limit": "Electricity is over the hard price cap",
           "no_price": "Electricity price not known",
           "waiting_for_window": "Waiting for the scheduled time",
           "waiting_for_slot": "Waiting for the planned time",

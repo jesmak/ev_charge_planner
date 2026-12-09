@@ -356,7 +356,20 @@ export class EvChargeCard extends LitElement {
     // The header
 
     private header(charger: Charger): TemplateResult | typeof nothing {
-        const button =
+        const enabled = this.entity("enabled");
+        const power = enabled
+            ? html`<button
+                  type="button"
+                  class="icon-button power ${this.off() ? "" : "on"}"
+                  title=${this.text(this.off() ? "card.turn_on" : "card.turn_off")}
+                  aria-label=${this.text(this.off() ? "card.turn_on" : "card.turn_off")}
+                  aria-pressed=${!this.off()}
+                  @click=${() => void this.call("enabled", "switch", this.off() ? "turn_on" : "turn_off", {})}
+              >
+                  <ha-icon icon="mdi:power-standby"></ha-icon>
+              </button>`
+            : nothing;
+        const history =
             this.place() === "button"
                 ? html`<button
                       type="button"
@@ -368,10 +381,11 @@ export class EvChargeCard extends LitElement {
                       <ha-icon icon="mdi:history"></ha-icon>
                   </button>`
                 : nothing;
+        const buttons = html`${power}${history}`;
         if (!this.shows("show_status")) {
-            return button === nothing
+            return power === nothing && history === nothing
                 ? nothing
-                : html`<div class="part header bare"><span class="name">${charger.name}</span>${button}</div>`;
+                : html`<div class="part header bare"><span class="name">${charger.name}</span>${buttons}</div>`;
         }
         const status = this.entity("status")?.state ?? "unavailable";
         const said = sentence(
@@ -383,6 +397,8 @@ export class EvChargeCard extends LitElement {
                 reason: this.entity("problem")?.attributes.reason as string | undefined,
                 reachable: this.attribute("reachable") as boolean | undefined,
                 limit: this.value("limit"),
+                hardLimit: this.value("hard_limit"),
+                charger: this.attribute("charger") as string | undefined,
             },
             charger,
             this.now,
@@ -393,8 +409,13 @@ export class EvChargeCard extends LitElement {
         return html`<div class="part header" style="--tone: var(--${said.color}-color)">
             <div class="disc"><ha-icon .icon=${said.icon}></ha-icon></div>
             <div class="said" role="status"><b>${said.title}</b>${said.detail ? html`<span>${said.detail}</span>` : nothing}</div>
-            ${button}
+            ${buttons}
         </div>`;
+    }
+
+    /** Whether the integration is turned off, when it leaves the charger alone. */
+    private off(): boolean {
+        return this.entity("enabled")?.state === "off";
     }
 
     private battery(charger: Charger): TemplateResult | typeof nothing {
@@ -405,6 +426,7 @@ export class EvChargeCard extends LitElement {
         const planned = this.attribute("planned_energy");
         const added = typeof planned === "number" && charger.capacity ? Math.min(100 - soc, (planned / charger.capacity) * 100) : 0;
         const targeted =
+            !this.off() &&
             this.entity("mode")?.state === "scheduled" &&
             this.entity("schedule")?.state === "ready_by" &&
             this.entity("target")?.state === "percent";
@@ -461,7 +483,7 @@ export class EvChargeCard extends LitElement {
         if (typeof energy !== "number") {
             // Keeps its line when a mode plans nothing, so choosing one doesn't move the modes.
             const status = this.entity("status")?.state ?? "";
-            const none = ["not_plugged", "full", "unavailable", "unknown", ""].includes(status);
+            const none = ["off", "not_plugged", "full", "unavailable", "unknown", ""].includes(status);
             return none || typeof this.attribute("charging_power") !== "number"
                 ? nothing
                 : html`<div class="part line"><span>${this.text("card.plan")}</span><b>–</b></div>`;
@@ -478,8 +500,9 @@ export class EvChargeCard extends LitElement {
 
     private curve(charger: Charger, list: Slot[]): TemplateResult {
         const prices = list.map((slot) => slot.price).filter((price) => price !== undefined);
-        const limit = this.entity("mode")?.state === "price" ? this.value("limit") : undefined;
-        const drawn = limit === undefined ? prices : [...prices, limit];
+        const limit = this.entity("mode")?.state === "price" && !this.off() ? this.value("limit") : undefined;
+        const cap = this.capShown() ? this.value("hard_limit") : undefined;
+        const drawn = [...prices, ...[limit, cap].filter((value) => value !== undefined)];
         const high = Math.max(0, ...drawn);
         const low = Math.max(0, ...drawn.map((price) => -price));
         const { step, above, below } = priceScale(high, low);
@@ -514,7 +537,8 @@ export class EvChargeCard extends LitElement {
                             : svg`<rect class="slot ${this.slotClass(slot)}" x=${(index + 0.08) * width} width=${width * 0.84}
                                   y=${place(Math.max(slot.price, 0))} height=${Math.max(0.8, place(Math.min(slot.price, 0)) - place(Math.max(slot.price, 0)))} />`,
                     )}
-                    ${limit === undefined ? nothing : svg`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}`,
+                    ${limit === undefined ? nothing : svg`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}
+                    ${cap === undefined ? nothing : svg`<line class="limit cap" x1="0" x2="1000" y1=${place(cap)} y2=${place(cap)} />`}`,
                     html`<div class="numbers" aria-hidden="true">
                         <i data-room=${numbersRoom(numbers.map(number), unit)}></i>
                         ${numbers.map(
@@ -606,9 +630,16 @@ export class EvChargeCard extends LitElement {
         </div>`;
     }
 
+    /** The hard limit is drawn where it decides: the price-steered and scheduled modes, and always on that obeys it. */
+    private capShown(): boolean {
+        const mode = this.entity("mode")?.state;
+        const always = mode === "always" && this.entity("always_hard_limit")?.state === "on";
+        return !this.off() && this.entity("hard_limit") !== undefined && (mode === "price" || mode === "scheduled" || always);
+    }
+
     /** The ready-by time, when it is drawn: the next time the clock shows it. */
     private deadline(from: number, to: number): number | undefined {
-        if (this.entity("mode")?.state !== "scheduled" || this.entity("schedule")?.state !== "ready_by") {
+        if (this.off() || this.entity("mode")?.state !== "scheduled" || this.entity("schedule")?.state !== "ready_by") {
             return undefined;
         }
         const at = nextTime(this.entity("ready_by")?.state ?? "", this.now, this.zone());
@@ -661,9 +692,10 @@ export class EvChargeCard extends LitElement {
             [list.some((slot) => slot.planned), html`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>`],
             [list.some((slot) => slot.charged), html`<span><i class="dot charged"></i>${this.text("card.charged")}</span>`],
             [
-                !strip && this.entity("mode")?.state === "price" && charger.forecast,
+                !strip && this.entity("mode")?.state === "price" && charger.forecast && !this.off(),
                 html`<span><i class="dash"></i>${this.text("card.limit")}</span>`,
             ],
+            [!strip && charger.forecast && this.capShown(), html`<span><i class="dash cap"></i>${this.text("card.hard_limit")}</span>`],
             [
                 this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS) !== undefined,
                 html`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`,
@@ -694,11 +726,13 @@ export class EvChargeCard extends LitElement {
             ${form === "icon" ? nothing : html`<span>${this.text(`mode.${mode}`)}</span>`}
         `;
         const name = (mode: string) => this.text(`mode.${mode}`);
-        return html`<div class="part modes" role="group" aria-label=${this.text("card.modes")}>
+        const off = this.off();
+        return html`<div class="part modes ${off ? "off" : ""}" role="group" aria-label=${this.text("card.modes")}>
             ${options.map(
                 (mode: string) =>
                     html`<button
                         type="button"
+                        ?disabled=${off}
                         class=${mode === entity.state ? "on" : ""}
                         aria-pressed=${mode === entity.state}
                         title=${name(mode)}
@@ -725,6 +759,13 @@ export class EvChargeCard extends LitElement {
         if (!entity || !Array.isArray(options) || !options.includes(entity.state)) {
             return nothing;
         }
+        if (this.off()) {
+            return html`<div class="part settings">
+                <div class="explanations">
+                    <span class="explanation">${this.text("info.off", { mode: this.text(`mode.${entity.state}`) })}</span>
+                </div>
+            </div>`;
+        }
         const label = this.text("card.settings");
         return html`<div class="part settings">
             <div class="explanations">
@@ -745,26 +786,36 @@ export class EvChargeCard extends LitElement {
     }
 
     private hasSettings(mode: string): boolean {
-        return mode === "price" || mode === "scheduled" || this.entity(`after_${mode}`) !== undefined;
+        return (
+            mode === "price" ||
+            mode === "scheduled" ||
+            this.entity(`after_${mode}`) !== undefined ||
+            (mode === "always" && this.entity("always_hard_limit") !== undefined)
+        );
     }
 
     /** What a mode does, with the settings as they are now. */
     private explanation(mode: string, charger: Charger): string {
         const set = this.entity(`after_${mode}`)?.state ?? "";
         const after = MODE_ICONS[set] === undefined ? undefined : this.text(`mode.${set}`);
+        // The window's own text tells of the cap, as do always on's.
+        const ready = mode === "scheduled" && this.entity("schedule")?.state === "ready_by";
+        const never = this.entity("hard_limit") && (mode === "price" || ready) ? ` ${this.text("info.never_over_cap")}` : "";
         if (mode === "scheduled") {
             const what = this.schedule(charger);
-            return `${after ? this.text("info.then", { what, mode: after }) : what}.`;
+            return `${after ? this.text("info.then", { what, mode: after }) : what}.${never}`;
         }
         const limit = this.value("limit");
         const price = limit === undefined ? "–" : `${this.number(limit, 0, 3)} ${charger.price_unit ?? ""}`.trim();
-        return this.text(after ? `info.${mode}_changes` : `info.${mode}`, { limit: price, mode: after ?? "" });
+        const capped = mode === "always" && this.entity("always_hard_limit")?.state === "on" ? "_capped" : "";
+        return `${this.text(`info.${mode}${capped}${after ? "_changes" : ""}`, { limit: price, mode: after ?? "" })}${never}`;
     }
 
     private schedule(charger: Charger): string {
         const clock = (key: string) => this.entityClock(this.entity(key)?.state);
         if (this.entity("schedule")?.state !== "ready_by") {
-            return this.text("info.window", { start: clock("window_start"), end: clock("window_end") });
+            const window = this.entity("hard_limit") ? "info.window_capped" : "info.window";
+            return this.text(window, { start: clock("window_start"), end: clock("window_end") });
         }
         const kind = this.entity("target")?.state === "percent" ? "percent" : "amount";
         return this.text(charger.forecast ? `info.${kind}_cheapest` : `info.${kind}`, {
@@ -774,14 +825,23 @@ export class EvChargeCard extends LitElement {
     }
 
     private fields(mode: string, charger: Charger): TemplateResult {
+        const step = charger.price_scale < 1 ? 0.5 : 0.01;
+        const cap = this.entity("hard_limit")
+            ? html`<div class="row">
+                  <span>${this.text("card.hard_limit")}</span>${this.stepper("hard_limit", step, charger.price_unit ?? "")}
+              </div>`
+            : nothing;
         if (mode === "price") {
             return html`<div class="row">
-                <span>${this.text("card.price_limit")}</span
-                >${this.stepper("limit", charger.price_scale < 1 ? 0.5 : 0.01, charger.price_unit ?? "")}
-            </div>`;
+                    <span>${this.text("card.price_limit")}</span>${this.stepper("limit", step, charger.price_unit ?? "")}
+                </div>
+                ${cap}`;
         }
         if (mode !== "scheduled") {
-            return html`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>`;
+            const leaves = this.entity(`after_${mode}`)
+                ? html`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>`
+                : nothing;
+            return html`${leaves}${mode === "always" ? this.capObeyed() : nothing}`;
         }
         const ready = this.entity("schedule")?.state === "ready_by";
         return html`<div class="row">
@@ -806,7 +866,32 @@ export class EvChargeCard extends LitElement {
                     : html`<div class="row"><span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}</div>
                           <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`
             }
-            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>`;
+            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
+            ${cap}`;
+    }
+
+    /** Whether always on obeys the hard limit. */
+    private capObeyed(): TemplateResult | typeof nothing {
+        const obeys = this.entity("always_hard_limit")?.state;
+        if (obeys === undefined) {
+            return nothing;
+        }
+        return html`<div class="row">
+            <span>${this.text("card.hard_limit")}</span>
+            <span class="choice" role="group">
+                ${([false, true] as const).map(
+                    (on) =>
+                        html`<button
+                            type="button"
+                            class=${(obeys === "on") === on ? "on" : ""}
+                            aria-pressed=${(obeys === "on") === on}
+                            @click=${() => void this.call("always_hard_limit", "switch", on ? "turn_on" : "turn_off", {})}
+                        >
+                            ${this.text(on ? "card.cap_obeyed" : "card.cap_ignored")}
+                        </button>`,
+                )}
+            </span>
+        </div>`;
     }
 
     private settingsDialog(charger: Charger): TemplateResult | typeof nothing {

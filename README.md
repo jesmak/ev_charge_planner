@@ -19,6 +19,15 @@ Everything besides the charger is optional. With no electricity price the planne
 data of the car it charges by energy or by time. When the car's battery level and the energy of a full charge are known,
 a target can be a battery level. Coming prices let it choose the cheapest quarter hours in advance.
 
+A hard price cap can be turned on besides the limit. At or above it nothing charges in the by price and scheduled modes,
+and in always on when you choose so. That lets a ready-by plan stay on every night without a costly one getting through,
+and the price limit stay low for daytime charging. A charge the car starts by itself is stopped at once in the by price
+and blocked modes, and in always on when the cap holds it. The scheduled mode stops it at its next check, as stopping it
+there would take what the plan charged.
+
+Charging control can be turned off with a switch. The planner then sends no commands, changes no modes and leaves the
+charger as it is, until control is turned on again.
+
 It checks that the charger does what it was told, tries again and runs a fallback when it doesn't. It also keeps every
 charge with its energy and cost.
 
@@ -77,12 +86,13 @@ An entity that tells something can be a binary sensor, or any entity with the st
 
 ### Price
 
-| Name                                   | Type   | Description                                                                          | Default  |
-| -------------------------------------- | ------ | ------------------------------------------------------------------------------------ | -------- |
-| Where the electricity price comes from | choice | Not used, a fixed price, or a sensor                                                 | not used |
-| Fixed price                            | number | Price of one kilowatt-hour                                                           |          |
-| Electricity price sensor               | entity | The price right now. Coming prices are read from its attributes                      |          |
-| Price unit                             | choice | Whether the price is in the currency, such as euros, or in hundredths, such as cents | currency |
+| Name                                   | Type    | Description                                                                                                                | Default  |
+| -------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Where the electricity price comes from | choice  | Not used, a fixed price, or a sensor                                                                                       | not used |
+| Fixed price                            | number  | Price of one kilowatt-hour                                                                                                 |          |
+| Electricity price sensor               | entity  | The price right now. Coming prices are read from its attributes                                                            |          |
+| Price unit                             | choice  | Whether the price is in the currency, such as euros, or in hundredths, such as cents                                       | currency |
+| Hard price cap                         | boolean | At or above the cap nothing charges in the by price and scheduled modes, or in always on when chosen. Needs a price sensor | off      |
 
 Coming prices are read from `prices_today` and `prices_tomorrow`, with `time` and `price` in each row, or from
 `raw_today` and `raw_tomorrow`, with `start` and `value`. The form tells which prices it found. A sensor without them
@@ -100,24 +110,27 @@ can be followed by a price limit, but the cheapest times can't be chosen in adva
 
 ## Entities
 
-| Entity                                                     | What it is                                                                                               |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Charging mode                                              | By price, always on, blocked or scheduled. By price is there when there is a price                       |
-| Price limit                                                | The limit of the by price mode                                                                           |
-| Schedule type                                              | Ready by a time, or charge between times                                                                 |
-| Ready by, Charging starts, Charging ends                   | The schedule's times                                                                                     |
-| Charging target                                            | A battery level, charged energy or charging time, the ones that can be calculated                        |
-| Target battery level, Energy to charge, Charging time      | The target's amount                                                                                      |
-| Mode after the schedule                                    | What the mode changes to when the schedule is done                                                       |
-| Always on when the car leaves, Blocked when the car leaves | What the mode changes to when the car leaves the home location, when its location is known               |
-| Charging status                                            | What charging does and why, with the next start, the finish and the plan's energy and cost as attributes |
-| Charge energy, Charge cost                                 | The charge under way                                                                                     |
-| Energy this month, Cost this month                         | The month's charges                                                                                      |
-| Charger problem                                            | On when charging doesn't start or stop after the attempts, with the `reason` as an attribute             |
+| Entity                                                     | What it is                                                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Charging mode                                              | By price, always on, blocked or scheduled. By price is there when there is a price                           |
+| Price limit                                                | The limit of the by price mode                                                                               |
+| Hard price cap                                             | With the option on, the price at or above which nothing charges. A ready-by plan uses only quarters under it |
+| Always on obeys the hard price cap                         | With the option on, whether always on stops at the cap too                                                   |
+| Charging control                                           | Off leaves the charger alone, with no commands, mode changes or events                                       |
+| Schedule type                                              | Ready by a time, or charge between times                                                                     |
+| Ready by, Charging starts, Charging ends                   | The schedule's times                                                                                         |
+| Charging target                                            | A battery level, charged energy or charging time, the ones that can be calculated                            |
+| Target battery level, Energy to charge, Charging time      | The target's amount                                                                                          |
+| Mode after the schedule                                    | What the mode changes to when the schedule is done                                                           |
+| Always on when the car leaves, Blocked when the car leaves | What the mode changes to when the car leaves the home location, when its location is known                   |
+| Charging status                                            | What charging does and why, with the next start, the finish and the plan's energy and cost as attributes     |
+| Charge energy, Charge cost                                 | The charge under way                                                                                         |
+| Energy this month, Cost this month                         | The month's charges                                                                                          |
+| Charger problem                                            | On when charging doesn't start or stop after the attempts, with the `reason` as an attribute                 |
 
 ## Events
 
-The Charging event entity has two events. `session_ended` comes when a charge has ended, with its `energy` and `cost`. `target_unreachable` comes when the target can't be reached by the ready-by time, with `ready_by`.
+The Charging event entity has two events. `session_ended` comes when a charge has ended, with its `energy` and `cost`. `target_unreachable` comes when the target can't be reached by the ready-by time, the hard price cap included, with `ready_by`.
 
 ## EV charge card
 
@@ -127,6 +140,10 @@ Only what there is data for is shown. Without coming prices the plan is drawn wi
 
 Pointing at the chart shows the quarter's price and what the plan does in it. The modes stay on one line at every width,
 with an icon and a text, the text alone or the icon alone, whichever fits.
+
+The button in the header turns charging control on and off. While it is off, the card shows what the charger does by
+itself, and the modes can't be chosen. With the hard price cap on, the chart draws it as a line of its own, and the
+settings of the modes it applies to have it.
 
 ### Card options
 

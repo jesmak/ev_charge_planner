@@ -138,6 +138,9 @@ export const cardStyles = [
             color: var(--secondary-text-color);
             --mdc-icon-size: 22px;
         }
+        .icon-button.power.on {
+            color: var(--primary-color);
+        }
         /* A tap would leave it on. */
         @media (hover: hover) {
             .icon-button:hover,
@@ -280,6 +283,9 @@ export const cardStyles = [
             stroke-width: 1.5;
             stroke-dasharray: 4 4;
         }
+        .limit.cap {
+            stroke: var(--error-color, #db4437);
+        }
         .deadline {
             stroke: var(--primary-text-color);
             stroke-width: 1.5;
@@ -358,6 +364,9 @@ export const cardStyles = [
             width: 14px;
             border-top: 1.5px dashed var(--warning-color, #ffa600);
         }
+        .dash.cap {
+            border-top-color: var(--error-color, #db4437);
+        }
         .stem {
             height: 10px;
             border-left: 2px solid var(--primary-text-color);
@@ -400,6 +409,9 @@ export const cardStyles = [
         .modes button.on {
             color: var(--primary-text-color);
             background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+        }
+        .modes.off button {
+            opacity: 0.38;
         }
         .ghost {
             position: absolute;

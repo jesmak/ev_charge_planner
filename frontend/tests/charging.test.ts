@@ -113,6 +113,17 @@ describe("sentence", () => {
         expect(say({ status: "price_too_high", limit: 8 }).detail).toBe("sentence.limit 8.00 c/kWh");
     });
 
+    it("tells when it starts under the hard cap, or the cap when nothing is planned", () => {
+        expect(say({ status: "over_hard_limit", hardLimit: 30 }, { planned: [iso("12:00")] }).detail).toBe("sentence.starts 12:00");
+        expect(say({ status: "over_hard_limit", hardLimit: 30 }).detail).toBe("sentence.hard_limit 30.00 c/kWh");
+    });
+
+    it("tells what the charger does by itself while off, and never that a target is out of reach", () => {
+        expect(say({ status: "off", charger: "charging" }, { power: 3.42 }).detail).toBe("charger.charging_power 3.4");
+        expect(say({ status: "off", charger: "charging" }, { power: null }).detail).toBe("charger.charging");
+        expect(say({ status: "off", charger: "paused", mode: "scheduled", reachable: false }).detail).toBe("charger.paused");
+    });
+
     it("speaks of cheaper electricity only with coming prices", () => {
         expect(say({ status: "waiting_for_slot" }).title).toBe("sentence.cheaper");
         expect(say({ status: "waiting_for_slot" }, { forecast: false }).title).toBe("status.waiting_for_slot");

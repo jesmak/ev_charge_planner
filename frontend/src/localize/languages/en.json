@@ -36,7 +36,17 @@
         "target_reached": "Target reached",
         "target_unavailable": "Target can't be calculated",
         "too_late": "Ready-by time has passed",
-        "unavailable": "Not available"
+        "unavailable": "Not available",
+        "off": "Control off",
+        "over_hard_limit": "Electricity is over the hard price cap"
+    },
+    "charger": {
+        "charging": "The charger is charging",
+        "charging_power": "The charger is charging at {power} kW",
+        "paused": "The charger is paused",
+        "full": "The charger is waiting, the car takes no power",
+        "not_plugged": "The car isn't plugged in",
+        "unavailable": "The charger's state isn't known"
     },
     "reason": {
         "not_starting": "Charging doesn't start",
@@ -49,6 +59,7 @@
         "starts": "Starts at {time}",
         "latest": "Starts at {time} at the latest",
         "limit": "The limit is {limit}",
+        "hard_limit": "The hard cap is {limit}",
         "cheaper": "Waiting for cheaper electricity",
         "until_leaves": "Until the car leaves the home location",
         "unreachable": "Can't reach the target in time"
@@ -98,7 +109,12 @@
         "less": "Less",
         "more": "More",
         "modes": "Charging mode",
-        "settings": "Settings"
+        "settings": "Settings",
+        "hard_limit": "Hard price cap",
+        "cap_obeyed": "Obeys it",
+        "cap_ignored": "Ignores it",
+        "turn_on": "Turn control on",
+        "turn_off": "Turn control off"
     },
     "info": {
         "price": "The car charges when the price of electricity is under {limit}.",
@@ -111,7 +127,12 @@
         "percent_cheapest": "The car is charged at the cheapest times so that the battery level is {target} by {time}",
         "amount": "The car is charged for {target} in all, so that charging is done by {time}",
         "amount_cheapest": "The car is charged at the cheapest times for {target} in all, so that charging is done by {time}",
-        "then": "{what}, after which the mode changes to {mode}"
+        "then": "{what}, after which the mode changes to {mode}",
+        "always_capped": "Charging is always on, except when the price of electricity is at or over the hard cap.",
+        "always_capped_changes": "Charging is always on, except over the hard cap. The mode changes to {mode} when the car leaves the home location.",
+        "window_capped": "The car charges between {start} and {end} while the price of electricity is under the hard cap",
+        "never_over_cap": "Never over the hard cap.",
+        "off": "The charger isn't controlled. The {mode} mode comes back when control is turned on."
     },
     "editor": {
         "charger": "Charger",

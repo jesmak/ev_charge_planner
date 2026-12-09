@@ -47,6 +47,7 @@ CONF_PRICE_ENTITY = "price_entity"
 CONF_PRICE_UNIT = "price_unit"
 UNIT_CURRENCY = "currency"
 UNIT_HUNDREDTHS = "hundredths"
+CONF_HARD_LIMIT = "hard_limit"
 
 # Planning
 CONF_POWER = "charging_power"
@@ -96,6 +97,7 @@ STAY = "stay"
 class Status(StrEnum):
     """What charging is doing and why."""
 
+    OFF = "off"
     NOT_PLUGGED = "not_plugged"
     NOT_RESPONDING = "not_responding"
     FULL = "full"
@@ -103,6 +105,7 @@ class Status(StrEnum):
     WAITING_FOR_CAR = "waiting_for_car"
     BLOCKED = "blocked"
     PRICE_TOO_HIGH = "price_too_high"
+    OVER_HARD_LIMIT = "over_hard_limit"
     NO_PRICE = "no_price"
     WAITING_FOR_WINDOW = "waiting_for_window"
     WAITING_FOR_SLOT = "waiting_for_slot"
