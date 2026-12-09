@@ -142,8 +142,11 @@ Pointing at the chart shows the quarter's price and what the plan does in it. Th
 with an icon and a text, the text alone or the icon alone, whichever fits.
 
 The button in the header turns charging control on and off. While it is off, the card shows what the charger does by
-itself, and the modes can't be chosen. With the hard price cap on, the chart draws it as a line of its own, and the
-settings of the modes it applies to have it.
+itself, and the modes can't be chosen. The cog beside it opens the price limit and the hard price cap, which are
+seldom changed. With the cap on, the chart draws it as a line of its own.
+
+Choosing the scheduled mode opens its settings first, and it is taken into use from there, so a schedule left from
+last time doesn't start before it has been checked.
 
 ### Card options
 

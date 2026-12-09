@@ -93,6 +93,11 @@ async function openSettings(card: EvChargeCard) {
     await card.updateComplete;
 }
 
+async function openLimits(card: EvChargeCard) {
+    find(card, '.header [aria-label="Price limits"]')!.click();
+    await card.updateComplete;
+}
+
 afterEach(() => document.body.replaceChildren());
 
 describe("the configuration", () => {
@@ -116,7 +121,7 @@ describe("the configuration", () => {
 
     it("hides the parts switched off", async () => {
         const { card } = await mount({ show_chart: false, show_modes: false, show_session: false, show_history: false });
-        for (const part of [".plot", ".legend", ".modes", ".facts", ".header .icon-button"]) {
+        for (const part of [".plot", ".legend", ".modes", ".facts", '.header [aria-label="History"]']) {
             expect(find(card, part)).toBeNull();
         }
         expect(find(card, ".header")).not.toBeNull();
@@ -265,6 +270,30 @@ describe("the card", () => {
         }
     });
 
+    it("sets the limits in their own dialog, and the price mode has no settings of its own", async () => {
+        const { card } = await mount();
+        expect(find(card, ".gear")).toBeNull();
+        await openLimits(card);
+        expect(find(card, "dialog .title")?.textContent).toBe("Price limits");
+        expect(card.renderRoot.querySelectorAll("dialog .stepper")).toHaveLength(1);
+    });
+
+    it("shows the schedule's settings before taking it into use, and keeps the mode when closed", async () => {
+        const { card, callService } = await mount();
+        const scheduled = () => [...card.renderRoot.querySelectorAll<HTMLElement>(".modes button")].find((b) => b.title === "Scheduled")!;
+        scheduled().click();
+        await card.updateComplete;
+        expect(find(card, "dialog .title")?.textContent).toBe("Scheduled");
+        expect(callService).not.toHaveBeenCalled();
+        find(card, '[aria-label="Close"]')!.click();
+        await card.updateComplete;
+        expect(callService).not.toHaveBeenCalled();
+        scheduled().click();
+        await card.updateComplete;
+        find(card, ".take")!.click();
+        expect(callService.mock.calls).toEqual([["select", "select_option", { option: "scheduled" }, { entity_id: "select.mode" }]]);
+    });
+
     it("chooses a mode, but not the one it has", async () => {
         const { card, callService } = await mount();
         const buttons = card.renderRoot.querySelectorAll<HTMLElement>(".modes button");
@@ -275,7 +304,7 @@ describe("the card", () => {
 
     it("steps from the number just chosen, before its entity has it", async () => {
         const { card, callService } = await mount();
-        await openSettings(card);
+        await openLimits(card);
         const plus = () => card.renderRoot.querySelectorAll<HTMLElement>(".stepper button")[1];
         plus().click();
         await card.updateComplete;

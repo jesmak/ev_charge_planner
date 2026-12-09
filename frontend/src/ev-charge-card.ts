@@ -75,7 +75,9 @@ export class EvChargeCard extends LitElement {
     /** The car's figure whose line the mouse is on, and the moment it is at. */
     @state() private pointedFigure?: { index: number; time: number };
     @state() private trends = new Map<string, Reading[]>();
-    @state() private dialog?: "history" | "settings";
+    @state() private dialog?: "history" | "settings" | "limits";
+    /** The mode whose settings are open before it is taken into use. */
+    @state() private trying?: string;
     @state() private modeForm: ModeForm = "both";
     /** Numbers just changed, until their entities have them. */
     @state() private pending: Record<string, number> = {};
@@ -316,7 +318,8 @@ export class EvChargeCard extends LitElement {
                     </div>
                 </div>
                 ${this.dialog === "history" ? this.historyDialog(charger) : nothing}
-                ${this.dialog === "settings" ? this.settingsDialog(charger) : nothing}
+                ${this.dialog === "settings" ? this.settingsDialog() : nothing}
+                ${this.dialog === "limits" ? this.limitsDialog(charger) : nothing}
             </ha-card>
         `;
     }
@@ -381,9 +384,22 @@ export class EvChargeCard extends LitElement {
                       <ha-icon icon="mdi:history"></ha-icon>
                   </button>`
                 : nothing;
-        const buttons = html`${power}${history}`;
+        // The limits are set seldom, so they have a dialog of their own rather than a place in the modes' settings.
+        const limits =
+            this.entity("limit") || this.entity("hard_limit")
+                ? html`<button
+                      type="button"
+                      class="icon-button"
+                      title=${this.text("card.limits")}
+                      aria-label=${this.text("card.limits")}
+                      @click=${this.openLimits}
+                  >
+                      <ha-icon icon="mdi:cog-outline"></ha-icon>
+                  </button>`
+                : nothing;
+        const buttons = html`${power}${limits}${history}`;
         if (!this.shows("show_status")) {
-            return power === nothing && history === nothing
+            return power === nothing && limits === nothing && history === nothing
                 ? nothing
                 : html`<div class="part header bare"><span class="name">${charger.name}</span>${buttons}</div>`;
         }
@@ -737,7 +753,7 @@ export class EvChargeCard extends LitElement {
                         aria-pressed=${mode === entity.state}
                         title=${name(mode)}
                         aria-label=${name(mode)}
-                        @click=${() => this.select("mode", mode)}
+                        @click=${() => this.chooseMode(mode)}
                     >
                         ${label(mode, this.modeForm)}
                     </button>`,
@@ -787,7 +803,6 @@ export class EvChargeCard extends LitElement {
 
     private hasSettings(mode: string): boolean {
         return (
-            mode === "price" ||
             mode === "scheduled" ||
             this.entity(`after_${mode}`) !== undefined ||
             (mode === "always" && this.entity("always_hard_limit") !== undefined)
@@ -824,19 +839,7 @@ export class EvChargeCard extends LitElement {
         });
     }
 
-    private fields(mode: string, charger: Charger): TemplateResult {
-        const step = charger.price_scale < 1 ? 0.5 : 0.01;
-        const cap = this.entity("hard_limit")
-            ? html`<div class="row">
-                  <span>${this.text("card.hard_limit")}</span>${this.stepper("hard_limit", step, charger.price_unit ?? "")}
-              </div>`
-            : nothing;
-        if (mode === "price") {
-            return html`<div class="row">
-                    <span>${this.text("card.price_limit")}</span>${this.stepper("limit", step, charger.price_unit ?? "")}
-                </div>
-                ${cap}`;
-        }
+    private fields(mode: string): TemplateResult {
         if (mode !== "scheduled") {
             const leaves = this.entity(`after_${mode}`)
                 ? html`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>`
@@ -866,8 +869,7 @@ export class EvChargeCard extends LitElement {
                     : html`<div class="row"><span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}</div>
                           <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`
             }
-            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
-            ${cap}`;
+            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>`;
     }
 
     /** Whether always on obeys the hard limit. */
@@ -894,10 +896,52 @@ export class EvChargeCard extends LitElement {
         </div>`;
     }
 
-    private settingsDialog(charger: Charger): TemplateResult | typeof nothing {
-        const mode = this.entity("mode")?.state ?? "";
-        return this.hasSettings(mode) ? this.popup(this.text(`mode.${mode}`), html`<div>${this.fields(mode, charger)}</div>`) : nothing;
+    private settingsDialog(): TemplateResult | typeof nothing {
+        const mode = this.trying ?? this.entity("mode")?.state ?? "";
+        const take = this.trying
+            ? html`<button type="button" class="take" @click=${() => this.takeMode(mode)}>${this.text("card.take_into_use")}</button>`
+            : nothing;
+        return this.hasSettings(mode)
+            ? this.popup(
+                  this.text(`mode.${mode}`),
+                  html`<div>${this.fields(mode)}</div>
+                      ${take}`,
+              )
+            : nothing;
     }
+
+    /** A schedule left from last time would start at once, so its settings are shown before it is taken into use. */
+    private chooseMode(mode: string): void {
+        if (mode === "scheduled" && mode !== this.entity("mode")?.state) {
+            this.trying = mode;
+            void this.openSettings();
+            return;
+        }
+        this.select("mode", mode);
+    }
+
+    private takeMode(mode: string): void {
+        this.select("mode", mode);
+        this.closeDialog();
+    }
+
+    private limitsDialog(charger: Charger): TemplateResult {
+        const step = charger.price_scale < 1 ? 0.5 : 0.01;
+        const row = (key: string, label: string) =>
+            this.entity(key)
+                ? html`<div class="row"><span>${this.text(label)}</span>${this.stepper(key, step, charger.price_unit ?? "")}</div>`
+                : nothing;
+        return this.popup(
+            this.text("card.limits"),
+            html`<div>${row("limit", "card.price_limit")}${row("hard_limit", "card.hard_limit")}</div>`,
+        );
+    }
+
+    private readonly openLimits = async () => {
+        this.dialog = "limits";
+        await this.updateComplete;
+        this.renderRoot.querySelector("dialog")?.showModal();
+    };
 
     private readonly openSettings = async () => {
         this.dialog = "settings";
@@ -1268,7 +1312,10 @@ export class EvChargeCard extends LitElement {
     private popup(title: string, content: unknown, aside: unknown = nothing): TemplateResult {
         return html`<dialog
             aria-labelledby="dialog-title"
-            @close=${() => (this.dialog = undefined)}
+            @close=${() => {
+                this.dialog = undefined;
+                this.trying = undefined;
+            }}
             @click=${(event: Event) => event.target === event.currentTarget && this.closeDialog()}
         >
             <div class="dialog-content">

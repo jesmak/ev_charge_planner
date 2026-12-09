@@ -1046,6 +1046,8 @@ var en_default = {
     more: "More",
     modes: "Charging mode",
     settings: "Settings",
+    limits: "Price limits",
+    take_into_use: "Use this mode",
     hard_limit: "Hard price cap",
     cap_obeyed: "Obeys it",
     cap_ignored: "Ignores it",
@@ -1220,6 +1222,8 @@ var fi_default = {
     more: "Enemm\xE4n",
     modes: "Lataustapa",
     settings: "Asetukset",
+    limits: "Hintarajat",
+    take_into_use: "Ota k\xE4ytt\xF6\xF6n",
     hard_limit: "Ehdoton hintakatto",
     cap_obeyed: "Noudattaa",
     cap_ignored: "Ei koske",
@@ -2500,6 +2504,17 @@ var cardStyles = [
         dialog::backdrop {
             background: rgba(0, 0, 0, 0.6);
         }
+        .take {
+            width: 100%;
+            margin-top: 12px;
+            padding: 8px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--primary-color);
+            color: var(--text-primary-color, #fff);
+            font: inherit;
+            font-size: 13px;
+        }
         .dialog-content {
             display: flex;
             flex-direction: column;
@@ -2547,6 +2562,11 @@ var EvChargeCard = class extends i4 {
       if (this.pointedDay !== void 0 && !inside("day-bars")) {
         this.pointedDay = void 0;
       }
+    };
+    this.openLimits = async () => {
+      this.dialog = "limits";
+      await this.updateComplete;
+      this.renderRoot.querySelector("dialog")?.showModal();
     };
     this.openSettings = async () => {
       this.dialog = "settings";
@@ -2735,7 +2755,8 @@ var EvChargeCard = class extends i4 {
                     </div>
                 </div>
                 ${this.dialog === "history" ? this.historyDialog(charger) : A}
-                ${this.dialog === "settings" ? this.settingsDialog(charger) : A}
+                ${this.dialog === "settings" ? this.settingsDialog() : A}
+                ${this.dialog === "limits" ? this.limitsDialog(charger) : A}
             </ha-card>
         `;
   }
@@ -2787,9 +2808,18 @@ var EvChargeCard = class extends i4 {
                   >
                       <ha-icon icon="mdi:history"></ha-icon>
                   </button>` : A;
-    const buttons = b2`${power}${history}`;
+    const limits = this.entity("limit") || this.entity("hard_limit") ? b2`<button
+                      type="button"
+                      class="icon-button"
+                      title=${this.text("card.limits")}
+                      aria-label=${this.text("card.limits")}
+                      @click=${this.openLimits}
+                  >
+                      <ha-icon icon="mdi:cog-outline"></ha-icon>
+                  </button>` : A;
+    const buttons = b2`${power}${limits}${history}`;
     if (!this.shows("show_status")) {
-      return power === A && history === A ? A : b2`<div class="part header bare"><span class="name">${charger.name}</span>${buttons}</div>`;
+      return power === A && limits === A && history === A ? A : b2`<div class="part header bare"><span class="name">${charger.name}</span>${buttons}</div>`;
     }
     const status = this.entity("status")?.state ?? "unavailable";
     const said = sentence(
@@ -3077,7 +3107,7 @@ var EvChargeCard = class extends i4 {
                         aria-pressed=${mode === entity.state}
                         title=${name(mode)}
                         aria-label=${name(mode)}
-                        @click=${() => this.select("mode", mode)}
+                        @click=${() => this.chooseMode(mode)}
                     >
                         ${label(mode, this.modeForm)}
                     </button>`
@@ -3117,7 +3147,7 @@ var EvChargeCard = class extends i4 {
         </div>`;
   }
   hasSettings(mode) {
-    return mode === "price" || mode === "scheduled" || this.entity(`after_${mode}`) !== void 0 || mode === "always" && this.entity("always_hard_limit") !== void 0;
+    return mode === "scheduled" || this.entity(`after_${mode}`) !== void 0 || mode === "always" && this.entity("always_hard_limit") !== void 0;
   }
   /** What a mode does, with the settings as they are now. */
   explanation(mode, charger) {
@@ -3146,17 +3176,7 @@ var EvChargeCard = class extends i4 {
       time: clock2("ready_by")
     });
   }
-  fields(mode, charger) {
-    const step2 = charger.price_scale < 1 ? 0.5 : 0.01;
-    const cap = this.entity("hard_limit") ? b2`<div class="row">
-                  <span>${this.text("card.hard_limit")}</span>${this.stepper("hard_limit", step2, charger.price_unit ?? "")}
-              </div>` : A;
-    if (mode === "price") {
-      return b2`<div class="row">
-                    <span>${this.text("card.price_limit")}</span>${this.stepper("limit", step2, charger.price_unit ?? "")}
-                </div>
-                ${cap}`;
-    }
+  fields(mode) {
     if (mode !== "scheduled") {
       const leaves = this.entity(`after_${mode}`) ? b2`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>` : A;
       return b2`${leaves}${mode === "always" ? this.capObeyed() : A}`;
@@ -3179,8 +3199,7 @@ var EvChargeCard = class extends i4 {
             ${ready ? b2`<div class="row"><span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}</div>
                           ${this.target()}` : b2`<div class="row"><span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}</div>
                           <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`}
-            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
-            ${cap}`;
+            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>`;
   }
   /** Whether always on obeys the hard limit. */
   capObeyed() {
@@ -3204,9 +3223,35 @@ var EvChargeCard = class extends i4 {
             </span>
         </div>`;
   }
-  settingsDialog(charger) {
-    const mode = this.entity("mode")?.state ?? "";
-    return this.hasSettings(mode) ? this.popup(this.text(`mode.${mode}`), b2`<div>${this.fields(mode, charger)}</div>`) : A;
+  settingsDialog() {
+    const mode = this.trying ?? this.entity("mode")?.state ?? "";
+    const take = this.trying ? b2`<button type="button" class="take" @click=${() => this.takeMode(mode)}>${this.text("card.take_into_use")}</button>` : A;
+    return this.hasSettings(mode) ? this.popup(
+      this.text(`mode.${mode}`),
+      b2`<div>${this.fields(mode)}</div>
+                      ${take}`
+    ) : A;
+  }
+  /** A schedule left from last time would start at once, so its settings are shown before it is taken into use. */
+  chooseMode(mode) {
+    if (mode === "scheduled" && mode !== this.entity("mode")?.state) {
+      this.trying = mode;
+      void this.openSettings();
+      return;
+    }
+    this.select("mode", mode);
+  }
+  takeMode(mode) {
+    this.select("mode", mode);
+    this.closeDialog();
+  }
+  limitsDialog(charger) {
+    const step2 = charger.price_scale < 1 ? 0.5 : 0.01;
+    const row = (key, label) => this.entity(key) ? b2`<div class="row"><span>${this.text(label)}</span>${this.stepper(key, step2, charger.price_unit ?? "")}</div>` : A;
+    return this.popup(
+      this.text("card.limits"),
+      b2`<div>${row("limit", "card.price_limit")}${row("hard_limit", "card.hard_limit")}</div>`
+    );
   }
   targetText() {
     const kind = this.entity("target")?.state ?? "";
@@ -3519,7 +3564,10 @@ var EvChargeCard = class extends i4 {
   popup(title, content, aside = A) {
     return b2`<dialog
             aria-labelledby="dialog-title"
-            @close=${() => this.dialog = void 0}
+            @close=${() => {
+      this.dialog = void 0;
+      this.trying = void 0;
+    }}
             @click=${(event) => event.target === event.currentTarget && this.closeDialog()}
         >
             <div class="dialog-content">
@@ -3785,6 +3833,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "dialog", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "trying", 2);
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "modeForm", 2);

@@ -752,6 +752,17 @@ export const cardStyles = [
         dialog::backdrop {
             background: rgba(0, 0, 0, 0.6);
         }
+        .take {
+            width: 100%;
+            margin-top: 12px;
+            padding: 8px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--primary-color);
+            color: var(--text-primary-color, #fff);
+            font: inherit;
+            font-size: 13px;
+        }
         .dialog-content {
             display: flex;
             flex-direction: column;

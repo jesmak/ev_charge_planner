@@ -110,6 +110,8 @@
         "more": "Enemmän",
         "modes": "Lataustapa",
         "settings": "Asetukset",
+        "limits": "Hintarajat",
+        "take_into_use": "Ota käyttöön",
         "hard_limit": "Ehdoton hintakatto",
         "cap_obeyed": "Noudattaa",
         "cap_ignored": "Ei koske",

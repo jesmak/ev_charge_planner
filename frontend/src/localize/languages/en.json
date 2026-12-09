@@ -110,6 +110,8 @@
         "more": "More",
         "modes": "Charging mode",
         "settings": "Settings",
+        "limits": "Price limits",
+        "take_into_use": "Use this mode",
         "hard_limit": "Hard price cap",
         "cap_obeyed": "Obeys it",
         "cap_ignored": "Ignores it",
