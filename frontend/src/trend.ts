@@ -1,4 +1,4 @@
-/** The line behind a figure's tile: an entity's recorded states over the latest hours. */
+/** The chart in a figure's tile: an entity's recorded states over the latest hours. */
 import { nextTime } from "./charging";
 import type { HomeAssistant } from "./hass";
 

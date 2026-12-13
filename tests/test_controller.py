@@ -635,30 +635,38 @@ async def test_a_charger_lost_for_a_moment_keeps_the_status(hass, charger: Charg
     assert status(hass) == shown
 
 
-async def test_the_hard_limit_holds_the_price_mode_under_a_higher_limit(hass, charger: Charger, setup) -> None:
-    await setup(hard_limit=True)
-    await choose(hass, "number.car_limit", 20)
-    await choose(hass, "number.car_hard_limit", 8)
-    await choose(hass, "select.car_mode", "price")
-    assert hass.states.get(SWITCH).state == "on"
-    charger.set("sensor.price", 8)
-    await charger.pass_time(1)
-    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "over_hard_limit")
+async def limit_schedule(hass, limit: float) -> None:
+    """Give the schedule a price limit."""
+    await choose(hass, "number.car_schedule_limit", limit)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_schedule_limit_on"}, blocking=True)
 
 
-async def test_always_on_obeys_the_hard_limit_only_when_told(hass, charger: Charger, setup) -> None:
+async def test_the_schedules_limit_holds_its_window_only_when_on(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 40)
-    await setup(hard_limit=True)
-    assert hass.states.get(SWITCH).state == "on"
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_always_hard_limit"}, blocking=True)
-    await charger.settle()
-    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "over_hard_limit")
-
-
-async def test_without_the_option_there_is_no_hard_limit(hass, charger: Charger, setup) -> None:
     await setup()
-    assert hass.states.get("number.car_hard_limit") is None
-    assert hass.states.get("switch.car_always_hard_limit") is None
+    await choose(hass, "time.car_window_start", "11:00:00")
+    await choose(hass, "time.car_window_end", "15:00:00")
+    await choose(hass, "select.car_schedule", "window")
+    await choose(hass, "select.car_mode", "scheduled")
+    assert hass.states.get(SWITCH).state == "on"
+    await limit_schedule(hass, 40)
+    await charger.settle()
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "price_too_high")
+    charger.set("sensor.price", 39)
+    await charger.pass_time(1)
+    assert hass.states.get(SWITCH).state == "on"
+
+
+async def test_the_schedules_limit_holds_no_other_mode(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 40)
+    await setup()
+    await limit_schedule(hass, 8)
+    await charger.settle()
+    assert hass.states.get(SWITCH).state == "on"
+    await choose(hass, "number.car_limit", 50)
+    await choose(hass, "select.car_mode", "price")
+    await charger.settle()
+    assert hass.states.get(SWITCH).state == "on"
 
 
 async def test_off_touches_nothing_and_tells_what_the_charger_does(hass, charger: Charger, setup) -> None:
@@ -684,12 +692,11 @@ async def test_turned_on_again_it_takes_over_at_once(hass, charger: Charger, set
     assert (charger.calls, status(hass)) == (["on", "off"], "blocked")
 
 
-@pytest.mark.parametrize(("mode", "calls"), [("price", ["off"]), ("blocked", ["off"]), ("always", ["off"]), ("scheduled", [])])
+@pytest.mark.parametrize(("mode", "calls"), [("price", ["off"]), ("blocked", ["off"]), ("scheduled", [])])
 async def test_a_charge_that_starts_by_itself_is_stopped_at_once_where_price_says_no(hass, charger: Charger, setup, mode, calls) -> None:
     charger.set("sensor.price", 9)
-    await setup(hard_limit=True)
-    await choose(hass, "number.car_hard_limit", 8)
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_always_hard_limit"}, blocking=True)
+    await setup()
+    await limit_schedule(hass, 8)
     await choose(hass, "number.car_limit", 5)
     await choose(hass, "select.car_target", "time")
     await choose(hass, "number.car_target_time", 0.25)
@@ -706,20 +713,20 @@ async def test_a_charge_that_starts_by_itself_is_stopped_at_once_where_price_say
     assert charger.calls == calls
 
 
-async def test_ready_by_obeys_the_hard_limit_without_coming_prices(hass, charger: Charger, setup) -> None:
+async def test_ready_by_obeys_its_limit_without_coming_prices(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 9)
-    await setup(hard_limit=True, safe_start="00:00:00", safe_end="00:00:00")
-    await choose(hass, "number.car_hard_limit", 8)
+    await setup(safe_start="00:00:00", safe_end="00:00:00")
+    await limit_schedule(hass, 8)
     await choose(hass, "time.car_ready_by", "13:00:00")
     await choose(hass, "number.car_target_time", 3)
     await choose(hass, "select.car_mode", "scheduled")
-    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "over_hard_limit")
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "price_too_high")
 
 
-async def test_the_hard_limit_alone_can_make_the_target_unreachable(hass, charger: Charger, setup) -> None:
+async def test_the_schedules_limit_alone_can_make_the_target_unreachable(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 9, **forecast(9, 9, 1, 9))
-    await setup(hard_limit=True)
-    await choose(hass, "number.car_hard_limit", 8)
+    await setup()
+    await limit_schedule(hass, 8)
     await choose(hass, "time.car_ready_by", "13:00:00")
     await choose(hass, "number.car_target_time", 1)
     await choose(hass, "select.car_mode", "scheduled")

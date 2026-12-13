@@ -19,23 +19,3 @@ export function decimals(step: number): number {
     const half = Math.abs(step / 10 ** power - 2.5) < 0.001 ? 1 : 0;
     return Math.min(Math.max(-power + half, 0), 6);
 }
-
-/** A scale of two to four round steps that reaches the value. */
-function scale(value: number): { step: number; steps: number } {
-    const step = niceUp(value / 3);
-    return { step, steps: step ? Math.max(Math.ceil(value / step - 1e-9), 2) : 2 };
-}
-
-/**
- * A scale of round steps from `bottom` under zero to `top` over it, about three in all, with at least one on each side
- * that has anything. `below` is the steps under zero, none without a bottom.
- */
-export function twoSided(top: number, bottom: number): { step: number; steps: number; below: number } {
-    if (!(bottom > 0)) {
-        return { ...scale(top), below: 0 };
-    }
-    const step = niceUp((top + bottom) / 3);
-    const above = top > 0 ? Math.ceil(top / step - 1e-9) : 0;
-    const below = Math.max(Math.ceil(bottom / step - 1e-9), 1);
-    return { step, steps: Math.max(above + below, 2), below };
-}

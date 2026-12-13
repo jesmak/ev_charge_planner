@@ -1,22 +1,25 @@
-import type { ScrollIndicatorConfig } from "./fade";
-import type { LovelaceCardConfig } from "./hass";
-import type { RowStepConfig } from "./rows";
+import type { ActionConfig, LovelaceCardConfig } from "./hass";
+import type { SizeConfig } from "./list-size";
 
-/** How the charging is shown: over the price curve or on a timeline. */
-export const LAYOUTS = ["chart", "timeline"] as const;
+/** The whole card, or one row that opens it. */
+export const LAYOUTS = ["full", "line"] as const;
 export type Layout = (typeof LAYOUTS)[number];
+
+/** How the charging is drawn: over the price curve or on a timeline. */
+export const CHARTS = ["prices", "timeline"] as const;
+export type ChartKind = (typeof CHARTS)[number];
 
 /** Where the history is: in a popup behind a button, or in the card. */
 export const HISTORIES = ["button", "card"] as const;
 export type HistoryPlace = (typeof HISTORIES)[number];
 
 export const DEFAULT_HISTORY_DAYS = 14;
+export const MAX_HISTORY_DAYS = 60;
 
-/** The card's parts, each shown unless set to false. */
+/** The card's parts in its order, each shown unless set to false. */
 export const PARTS = [
     "show_status",
     "show_battery",
-    "show_progress",
     "show_plan",
     "show_chart",
     "show_legend",
@@ -28,21 +31,39 @@ export const PARTS = [
 ] as const;
 export type Part = (typeof PARTS)[number];
 
-export interface EvChargeCardConfig extends LovelaceCardConfig, RowStepConfig, ScrollIndicatorConfig, Partial<Record<Part, boolean>> {
+/** What a tap, a hold and a double tap on one of the car's figures do, each for the figure's own entity. */
+export interface ActionsConfig {
+    tap_action?: ActionConfig;
+    hold_action?: ActionConfig;
+    double_tap_action?: ActionConfig;
+}
+
+export interface EvChargeCardConfig extends LovelaceCardConfig, SizeConfig, ActionsConfig, Partial<Record<Part, boolean>> {
     /** The charger's config entry. */
     charger?: string;
-    /** How the charging is shown. Named so, as Home Assistant sets a `layout` on the card itself. */
-    style?: Layout;
+    layout?: Layout;
+    chart?: ChartKind;
+    /** The price chart's height in a sections view's rows, its axis included. */
+    chart_rows?: number | null;
     history?: HistoryPlace;
     history_days?: number;
     /** Any entities, shown as the car's figures. */
     car_entities?: (string | CarEntity)[];
 }
 
+export function showsPart(config: EvChargeCardConfig | undefined, part: Part): boolean {
+    return config?.[part] ?? true;
+}
+
+/** Where the history is, if it is shown. */
+export function historyPlace(config: EvChargeCardConfig | undefined): HistoryPlace | undefined {
+    return showsPart(config, "show_history") ? (config?.history ?? "card") : undefined;
+}
+
 export interface CarEntity {
     entity: string;
     name?: string;
-    /** The hours of the line behind it. None without. */
+    /** The hours of the chart beside it. None without. */
     chart_hours?: number;
 }
 

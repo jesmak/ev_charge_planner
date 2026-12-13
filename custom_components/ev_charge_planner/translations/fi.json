@@ -88,14 +88,12 @@
           "price_kind": "Mistä sähkön hinta saadaan",
           "fixed_price": "Kiinteä hinta",
           "price_entity": "Sähkön hinnan anturi",
-          "price_unit": "Hinnan yksikkö",
-          "hard_limit": "Ehdoton hintakatto"
+          "price_unit": "Hinnan yksikkö"
         },
         "data_description": {
           "fixed_price": "Hinta yhdeltä kilowattitunnilta",
           "price_entity": "Anturi, joka näyttää sähkön hinnan juuri nyt. Jos anturi kertoo myös tulevat hinnat, lataus voidaan suunnitella halvimpiin aikoihin.",
-          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä",
-          "hard_limit": "Kun hinta saavuttaa katon, autoa ei ladata hintaohjatussa eikä ajastetussa tilassa, eikä aina päällä -tilassa, asetuksista riippuen. Katto asetetaan kortista tai sen omasta entiteetistä. Vaatii hinta-anturin."
+          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä"
         }
       },
       "price_forecast": {
@@ -229,14 +227,12 @@
           "price_kind": "Mistä sähkön hinta saadaan",
           "fixed_price": "Kiinteä hinta",
           "price_entity": "Sähkön hinnan anturi",
-          "price_unit": "Hinnan yksikkö",
-          "hard_limit": "Ehdoton hintakatto"
+          "price_unit": "Hinnan yksikkö"
         },
         "data_description": {
           "fixed_price": "Hinta yhdeltä kilowattitunnilta",
           "price_entity": "Anturi, joka näyttää sähkön hinnan juuri nyt. Jos anturi kertoo myös tulevat hinnat, lataus voidaan suunnitella halvimpiin aikoihin.",
-          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä",
-          "hard_limit": "Kun hinta saavuttaa katon, autoa ei ladata hintaohjatussa eikä ajastetussa tilassa, eikä aina päällä -tilassa, asetuksista riippuen. Katto asetetaan kortista tai sen omasta entiteetistä. Vaatii hinta-anturin."
+          "price_unit": "Onko hinta kilowattitunnilta esimerkiksi euroina vai sentteinä"
         }
       },
       "price_forecast": {
@@ -353,8 +349,8 @@
       "limit": {
         "name": "Hintaraja"
       },
-      "hard_limit": {
-        "name": "Ehdoton hintakatto"
+      "schedule_limit": {
+        "name": "Ajastuksen hintaraja"
       },
       "target_percent": {
         "name": "Tavoiteltu varaustaso"
@@ -370,8 +366,8 @@
       "enabled": {
         "name": "Latauksen ohjaus"
       },
-      "always_hard_limit": {
-        "name": "Aina päällä noudattaa hintakattoa"
+      "schedule_limit_on": {
+        "name": "Ajastuksen hintaraja käytössä"
       }
     },
     "time": {
@@ -403,22 +399,21 @@
       "status": {
         "name": "Latauksen tila",
         "state": {
-          "off": "Ohjaus pois päältä",
-          "not_plugged": "Auto ei ole kytketty",
-          "not_responding": "Laturi ei vastaa",
+          "off": "Ohjaus pois",
+          "not_plugged": "Ei kytketty",
+          "not_responding": "Ei vastaa",
           "full": "Akku täynnä",
           "charging": "Latautuu",
-          "waiting_for_car": "Odottaa, että auto alkaa latautua",
-          "blocked": "Lataus estetty",
-          "price_too_high": "Sähkö on liian kallista",
-          "over_hard_limit": "Sähkö on yli hintakaton",
-          "no_price": "Sähkön hintaa ei tiedetä",
-          "waiting_for_window": "Odottaa ajastettua aikaa",
-          "waiting_for_slot": "Odottaa suunniteltua aikaa",
-          "waiting_for_prices": "Odottaa tulevia hintoja",
-          "target_reached": "Tavoite saavutettu",
-          "target_unavailable": "Tavoitetta ei voi laskea",
-          "too_late": "Tavoitevalmistumisaika on jo ohitettu"
+          "waiting_for_car": "Odottaa",
+          "blocked": "Estetty",
+          "price_too_high": "Liian kallista",
+          "no_price": "Ei hintatietoa",
+          "waiting_for_window": "Odottaa",
+          "waiting_for_slot": "Odottaa",
+          "waiting_for_prices": "Odottaa hintoja",
+          "target_reached": "Valmis",
+          "target_unavailable": "Ei tavoitetta",
+          "too_late": "Myöhässä"
         }
       },
       "session_energy": {

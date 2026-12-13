@@ -1,4 +1,4 @@
-"""Control on or off, and whether always on obeys the hard limit."""
+"""Control on or off, and whether the schedule has a price limit."""
 
 from typing import Any
 
@@ -14,8 +14,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry, asyn
     """Add the switches."""
     controller = entry.runtime_data
     entities = [PlannerSwitch(controller, "enabled")]
-    if controller.has_hard_limit:
-        entities.append(PlannerSwitch(controller, "always_hard_limit"))
+    if controller.has_schedule_limit:
+        entities.append(PlannerSwitch(controller, "schedule_limit_on"))
     async_add_entities(entities)
 
 

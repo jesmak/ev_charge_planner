@@ -596,6 +596,61 @@ function r5(r6) {
   return n4({ ...r6, state: true, attribute: false });
 }
 
+// src/actions.ts
+var HOLD_MS = 500;
+var DOUBLE_TAP_MS = 250;
+function hasAction(action) {
+  return action !== void 0 && action.action !== "none";
+}
+function isTappable(config) {
+  return config.tap_action === void 0 || hasAction(config.tap_action) || hasAction(config.hold_action) || hasAction(config.double_tap_action);
+}
+var GestureDetector = class {
+  constructor(config, fire) {
+    this.config = config;
+    this.fire = fire;
+    this.held = false;
+  }
+  pointerDown(event) {
+    this.held = false;
+    clearTimeout(this.holdTimer);
+    if (event.button === 0 && hasAction(this.config()?.hold_action)) {
+      this.holdTimer = setTimeout(() => {
+        this.held = true;
+        this.fire("hold");
+      }, HOLD_MS);
+    }
+  }
+  pointerUp() {
+    clearTimeout(this.holdTimer);
+  }
+  click() {
+    if (this.held) {
+      this.held = false;
+      return;
+    }
+    if (!hasAction(this.config()?.double_tap_action)) {
+      this.fire("tap");
+      return;
+    }
+    if (this.tapTimer !== void 0) {
+      clearTimeout(this.tapTimer);
+      this.tapTimer = void 0;
+      this.fire("double_tap");
+      return;
+    }
+    this.tapTimer = setTimeout(() => {
+      this.tapTimer = void 0;
+      this.fire("tap");
+    }, DOUBLE_TAP_MS);
+  }
+  dispose() {
+    clearTimeout(this.holdTimer);
+    clearTimeout(this.tapTimer);
+    this.tapTimer = void 0;
+  }
+};
+
 // src/scale.ts
 function niceUp(value) {
   if (!(value > 0)) {
@@ -605,12 +660,12 @@ function niceUp(value) {
   const lead = value / power;
   return (lead <= 1.000001 ? 1 : lead <= 2.000001 ? 2 : lead <= 2.500001 ? 2.5 : lead <= 5.000001 ? 5 : 10) * power;
 }
-function decimals(step2) {
-  if (!(step2 > 0)) {
+function decimals(step) {
+  if (!(step > 0)) {
     return 0;
   }
-  const power = Math.floor(Math.log10(step2));
-  const half = Math.abs(step2 / 10 ** power - 2.5) < 1e-3 ? 1 : 0;
+  const power = Math.floor(Math.log10(step));
+  const half = Math.abs(step / 10 ** power - 2.5) < 1e-3 ? 1 : 0;
   return Math.min(Math.max(-power + half, 0), 6);
 }
 
@@ -675,60 +730,71 @@ function runs(charger, now) {
   const last = starts.findIndex((start, index) => starts[index + 1] !== start + SLOT_MS);
   return last === starts.length - 1 ? { finish } : { pause: starts[last] + SLOT_MS, next: starts[last + 1], finish };
 }
+var COLORS = {
+  success: "var(--success-color, #43a047)",
+  warning: "var(--warning-color, #ffa600)",
+  error: "var(--error-color, #db4437)",
+  info: "var(--info-color, #039be5)",
+  neutral: "var(--secondary-text-color)"
+};
 var LOOKS = {
-  off: ["mdi:power-standby", "secondary-text"],
+  off: ["mdi:power-standby", "neutral"],
+  unavailable: ["mdi:help-circle", "neutral"],
   charging: ["mdi:lightning-bolt", "success"],
   full: ["mdi:battery-check", "success"],
   target_reached: ["mdi:check", "success"],
   not_responding: ["mdi:alert-circle", "error"],
   blocked: ["mdi:cancel", "error"],
-  not_plugged: ["mdi:power-plug-off", "secondary-text"],
+  not_plugged: ["mdi:power-plug-off", "neutral"],
   price_too_high: ["mdi:cash-clock", "warning"],
-  over_hard_limit: ["mdi:cash-lock", "warning"],
   no_price: ["mdi:database-off", "warning"],
   waiting_for_prices: ["mdi:timer-sand", "warning"],
   target_unavailable: ["mdi:help-circle", "warning"],
   too_late: ["mdi:clock-alert", "warning"]
 };
-function sentence(said, charger, now, text, time, number) {
+function sentence(said, charger, now, text, time, number2) {
   const { pause, next, finish } = runs(charger, now);
-  const [icon, color] = LOOKS[said.status] ?? ["mdi:clock-outline", "primary"];
-  const starts = next === void 0 ? void 0 : text("sentence.starts", { time: time(next) });
-  let title = text(`status.${said.status}`);
+  const [icon, color] = LOOKS[said.status] ?? ["mdi:clock-outline", "info"];
+  const starts = (key = "starts") => next === void 0 ? void 0 : text(`sentence.${key}`, { time: time(next) });
+  const price = (value) => `${number2(value, 2)} ${charger.price_unit ?? ""}`.trim();
+  const power = charger.power ? number2(charger.power, 1) : void 0;
   let detail;
-  const price = (value) => `${number(value, 2)} ${charger.price_unit ?? ""}`.trim();
+  let brief;
   switch (said.status) {
     case "off":
       if (said.charger) {
-        detail = said.charger === "charging" && charger.power ? text("charger.charging_power", { power: number(charger.power, 1) }) : text(`charger.${said.charger}`);
+        detail = said.charger === "charging" && power ? text("charger.charging_power", { power }) : text(`charger.${said.charger}`);
       }
       break;
-    case "charging":
-      if (charger.power) {
-        title = text("sentence.charging", { power: number(charger.power, 1) });
+    case "charging": {
+      const powered = power ? "power_" : "";
+      if (finish === void 0) {
+        detail = power && text("sentence.power", { power });
+        break;
       }
-      if (finish !== void 0) {
-        detail = pause === void 0 ? text("sentence.finish", { time: time(finish) }) : text("sentence.pause", { pause: time(pause), finish: time(finish) });
-      }
+      const times = { power: power ?? "", time: time(finish) };
+      detail = pause === void 0 ? text(`sentence.${powered}finish`, times) : text(`sentence.${powered}pause`, { ...times, pause: time(pause) });
+      brief = { text: text("sentence.finish", times), short: times.time };
       break;
+    }
     case "price_too_high":
-      detail = starts ?? (said.limit === void 0 ? void 0 : text("sentence.limit", { limit: price(said.limit) }));
-      break;
-    case "over_hard_limit":
-      detail = starts ?? (said.hardLimit === void 0 ? void 0 : text("sentence.hard_limit", { limit: price(said.hardLimit) }));
-      break;
-    case "waiting_for_slot":
-      if (charger.forecast) {
-        title = text("sentence.cheaper");
-      }
-      detail = starts;
+      detail = starts() ?? (said.limit === void 0 ? void 0 : text("sentence.limit", { limit: price(said.limit) }));
       break;
     case "waiting_for_prices":
-      detail = next === void 0 ? void 0 : text("sentence.latest", { time: time(next) });
+      detail = starts("latest");
       break;
+    case "waiting_for_slot":
     case "waiting_for_window":
     case "no_price":
-      detail = starts;
+      detail = starts();
+      break;
+    case "waiting_for_car":
+    case "target_unavailable":
+    case "too_late":
+      detail = text(`sentence.${said.status}`);
+      break;
+    case "target_reached":
+      detail = said.target && text("sentence.target_reached", { target: said.target });
       break;
     case "blocked":
       detail = said.afterBlocked && said.afterBlocked !== "stay" ? text("sentence.until_leaves") : void 0;
@@ -743,14 +809,27 @@ function sentence(said, charger, now, text, time, number) {
   const readyBy = said.mode === "scheduled" && said.schedule === "ready_by";
   if (said.reachable === false && readyBy && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
     detail = text("sentence.unreachable");
+    brief = void 0;
+  } else if (!brief && detail && next !== void 0 && (detail === starts() || detail === starts("latest"))) {
+    brief = { text: detail, short: time(next) };
   }
-  return { icon, color, title, detail };
+  return {
+    icon,
+    color: COLORS[color],
+    title: text(`status.${said.status}`),
+    detail,
+    brief: brief ?? (detail ? { text: detail } : void 0)
+  };
 }
 function dayNumber(at, zone) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
   return Math.round(Date.parse(`${parts}T00:00:00Z`) / DAY_MS);
 }
 var sum = (values) => values.reduce((total, value) => total + value, 0);
+function totalCost(sessions) {
+  const costs = sessions.flatMap(({ cost }) => cost === null ? [] : [cost]);
+  return costs.length ? sum(costs) : void 0;
+}
 function meanPrice(sessions) {
   const priced = sessions.filter((session) => session.cost !== null && session.energy > 0);
   const energy = sum(priced.map((session) => session.energy));
@@ -765,173 +844,328 @@ function daily(sessions, days, now, zone) {
   return Array.from({ length: days }, (_2, index) => {
     const day = today - days + 1 + index;
     const own = sessions.filter((session) => dayNumber(Date.parse(session.start), zone) === day);
-    return { start: day * DAY_MS + 12 * HOUR_MS, energy: sum(own.map((session) => session.energy)), price: meanPrice(own) };
+    return {
+      start: day * DAY_MS + 12 * HOUR_MS,
+      energy: sum(own.map((session) => session.energy)),
+      price: meanPrice(own),
+      cost: totalCost(own),
+      sessions: own
+    };
   });
 }
 function between(price, low, high) {
-  return high > low ? (price - low) / (high - low) : 0;
+  return high > low ? Math.min(Math.max((price - low) / (high - low), 0), 1) : 0;
 }
 function priceScale(high, low) {
-  let step2 = niceUp((high + low) / 4);
-  const count = (value) => step2 && value > 0 ? Math.ceil(value / step2 - 1e-9) : 0;
+  let step = niceUp((high + low) / 4);
+  const count = (value) => step && value > 0 ? Math.ceil(value / step - 1e-9) : 0;
   while (count(high) + count(low) > 4) {
-    step2 = niceUp(step2 * 1.01);
+    step = niceUp(step * 1.01);
   }
-  return { step: step2, above: count(high), below: count(low) };
+  return { step, above: count(high), below: count(low) };
 }
 function priceColor(share) {
   return `color-mix(in oklab, var(--error-color, #db4437) ${Math.round(share * 100)}%, var(--success-color, #43a047))`;
 }
-function stepped(value, step2, direction, min, max) {
-  const places = Math.round(value / step2 * 1e6) / 1e6;
-  const next = (direction > 0 ? Math.floor(places) + 1 : Math.ceil(places) - 1) * step2;
+function stepped(value, step, direction, min, max) {
+  const places = Math.round(value / step * 1e6) / 1e6;
+  const next = (direction > 0 ? Math.floor(places) + 1 : Math.ceil(places) - 1) * step;
   return Math.round(Math.min(max, Math.max(min, next)) * 1e6) / 1e6;
 }
 
 // src/const.ts
 var CARD_VERSION = "1.0.0";
 var DOMAIN = "ev_charge_planner";
-var DEFAULT_SCROLL_INDICATOR = "both";
 
-// src/fade.ts
-var SCROLL_INDICATORS = ["both", "fade", "scrollbar"];
-function validScrollIndicator(config) {
-  return config.scroll_indicator === void 0 || config.scroll_indicator === null || SCROLL_INDICATORS.includes(config.scroll_indicator);
+// src/editor-parts.ts
+function helperOf(text, name) {
+  const key = `editor.${name}_helper`;
+  const helper = text(key);
+  return helper === key ? void 0 : helper;
 }
-function scrollIndicator(config, fallback) {
-  return config.scroll_indicator ?? fallback;
+function dropdown(name, values, text) {
+  return {
+    name,
+    required: true,
+    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
+  };
 }
-function scrollIndicatorSchema(text) {
-  return [
-    {
-      name: "scroll_indicator",
-      selector: {
-        select: {
-          mode: "dropdown",
-          options: SCROLL_INDICATORS.map((value) => ({ value, label: text(`editor.scroll_indicator_${value}`) }))
-        }
-      }
-    }
-  ];
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
 }
-function scrollIndicatorData(config, fallback) {
-  return { ...config, scroll_indicator: scrollIndicator(config, fallback) };
+function listRowsField(held) {
+  return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
 }
-function tidyScrollIndicator(config, fallback) {
-  const tidied = { ...config };
-  if (scrollIndicator(tidied, fallback) === fallback) {
-    delete tidied.scroll_indicator;
-  }
-  return tidied;
+function interactionsSection() {
+  return {
+    type: "expandable",
+    name: "interactions",
+    flatten: true,
+    schema: [
+      { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
+      { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
+      { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
+    ]
+  };
 }
-var fadeStyles = i`
-    .fades {
-        --fade-length: min(24px, 25%);
-        scroll-padding-block: calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)) var(--fade-length, 24px);
-    }
-
-    .fade-top {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
-        );
-    }
-
-    .fade-bottom {
-        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px));
-    }
-
-    .fade-top.fade-bottom {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
-            #000 calc(100% - var(--fade-length, 24px)),
-            transparent
-        );
-    }
-
-    /* Over the card's own scrollbar style, whatever its selector. */
-    .scroll-hidden {
-        scrollbar-width: none !important;
-    }
-
-    .scroll-hidden::-webkit-scrollbar {
-        display: none;
-    }
-`;
-function markFade(part) {
-  const hidden = part.scrollHeight - part.clientHeight;
-  part.classList.toggle("fade-top", hidden > 1 && part.scrollTop > 1);
-  part.classList.toggle("fade-bottom", hidden > 1 && hidden - part.scrollTop > 1);
+function shownField(offered, label) {
+  return {
+    name: "shown",
+    selector: { select: { multiple: true, mode: "list", options: offered.map((value) => ({ value, label: label(value) })) } }
+  };
 }
-var onScroll = (event) => markFade(event.currentTarget);
-var ScrollFade = class {
-  constructor(host, parts, indicator) {
-    this.host = host;
-    this.parts = parts;
-    this.indicator = indicator;
-    /** Each followed part with the children whose size it watches. */
-    this.followed = /* @__PURE__ */ new Map();
-    this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
-      for (const { target } of entries) {
-        const part = this.followed.has(target) ? target : target.parentElement;
-        if (part && this.followed.has(part)) {
-          markFade(part);
-        }
-      }
+var TYPING_MS = 350;
+function typedOnly(after, before, texts) {
+  const a3 = after ?? {};
+  const b3 = before ?? {};
+  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
+  return changed.length > 0 && changed.every((key) => texts.includes(key));
+}
+var Typing = class {
+  constructor(host, send) {
+    this.send = send;
+    host.addEventListener("focusout", () => {
+      if (this.pending !== void 0) this.now();
     });
-    host.addController(this);
   }
-  hostConnected() {
-    if (this.host.hasUpdated) {
-      this.follow();
-    }
+  /** A change made: a typed one waits, any other goes now. */
+  changed(typed) {
+    window.clearTimeout(this.pending);
+    if (typed) this.pending = window.setTimeout(() => this.now(), TYPING_MS);
+    else this.now();
   }
-  hostUpdated() {
-    if (this.host.isConnected) {
-      this.follow();
-    }
-  }
-  hostDisconnected() {
-    for (const part of [...this.followed.keys()]) {
-      this.forget(part);
-    }
-  }
-  follow() {
-    const indicator = this.indicator();
-    const now = new Set(indicator === "scrollbar" ? [] : this.parts());
-    for (const part of [...this.followed.keys()]) {
-      if (!now.has(part)) {
-        this.forget(part);
-      }
-    }
-    for (const part of now) {
-      if (!this.followed.has(part)) {
-        part.addEventListener("scroll", onScroll, { passive: true });
-        this.resized?.observe(part);
-      }
-      part.classList.add("fades");
-      part.classList.toggle("scroll-hidden", indicator === "fade");
-      const before = this.followed.get(part) ?? [];
-      const children = [...part.children];
-      before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
-      children.filter((child) => !before.includes(child)).forEach((child) => this.resized?.observe(child));
-      this.followed.set(part, children);
-      markFade(part);
-    }
-  }
-  forget(part) {
-    this.followed.get(part)?.forEach((child) => this.resized?.unobserve(child));
-    this.followed.delete(part);
-    part.removeEventListener("scroll", onScroll);
-    this.resized?.unobserve(part);
-    part.classList.remove("fades", "fade-top", "fade-bottom", "scroll-hidden");
+  now() {
+    window.clearTimeout(this.pending);
+    this.pending = void 0;
+    this.send();
   }
 };
+function editorTools(index, count, texts, move, remove) {
+  return b2`<button class="editor-act" title=${texts.up} ?disabled=${index === 0} @click=${() => move(-1)}>
+            <ha-icon icon="mdi:arrow-up"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.down} ?disabled=${index === count - 1} @click=${() => move(1)}>
+            <ha-icon icon="mdi:arrow-down"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.remove} @click=${remove}>
+            <ha-icon icon="mdi:delete-outline"></ha-icon>
+        </button>`;
+}
+function itemRow(item, nested) {
+  return b2`<div class="editor-item ${item.open ? "open" : ""}">
+            <button class="editor-pick" aria-expanded=${item.open ? "true" : "false"} @click=${item.toggle}>
+                <span class="editor-icon"><ha-icon icon=${item.icon}></ha-icon></span>
+                <span class="editor-text"><b>${item.title}</b>${item.sub ? b2`<small>${item.sub}</small>` : A}</span>
+                ${nested ? A : b2`<ha-icon class="editor-chevron" icon="mdi:chevron-right"></ha-icon>`}
+            </button>
+            ${item.tools}
+        </div>
+        ${item.open ? b2`<div class="editor-item-form">${item.form()}</div>` : A}`;
+}
+function editorList(items, texts, add, options = {}) {
+  const nested = options.nested ?? false;
+  return b2`<div class="editor-list ${nested ? "nested" : ""}">
+        <div class="editor-heading">${texts.heading}<span>${items.length}</span></div>
+        ${items.length ? items.map((item) => itemRow(item, nested)) : b2`<div class="editor-none">${texts.none}</div>`}
+        <button class="editor-add" aria-expanded=${options.adding === void 0 ? A : String(options.adding)} @click=${add}>
+            <ha-icon icon=${options.adding ? "mdi:close" : "mdi:plus"}></ha-icon>${texts.add}
+        </button>
+        ${options.after ?? A}
+    </div>`;
+}
+var editorListStyle = /* @__PURE__ */ (() => i`
+    .editor-list {
+        margin: 16px 0;
+        --editor-panel: var(--secondary-background-color);
+    }
+    .editor-list.nested {
+        margin: 12px 0 4px;
+        --editor-panel: var(--card-background-color);
+    }
+    .editor-heading {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 500;
+        margin-bottom: 6px;
+    }
+    .editor-heading span,
+    .editor-none {
+        color: var(--secondary-text-color);
+        font-weight: 400;
+    }
+    .editor-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 8px;
+    }
+    .editor-item.open {
+        background: var(--editor-panel);
+        border-radius: 8px 8px 0 0;
+    }
+    .editor-pick,
+    .editor-act,
+    .editor-add {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+    .editor-act:disabled {
+        cursor: default;
+        opacity: 0.35;
+    }
+    .editor-pick {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px;
+        text-align: left;
+        border-radius: 8px;
+    }
+    .editor-list.nested .editor-pick {
+        padding: 4px;
+    }
+    .editor-icon {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--editor-panel);
+        color: var(--state-icon-color);
+        --mdc-icon-size: 18px;
+        line-height: 0;
+    }
+    .editor-text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .editor-text b {
+        font-weight: 500;
+    }
+    .editor-text b,
+    .editor-text small {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .editor-text small {
+        color: var(--secondary-text-color);
+        font-size: 12px;
+    }
+    .editor-chevron {
+        flex: none;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+        transition: transform var(--ha-animation-duration-normal, 250ms) ease;
+    }
+    .editor-item.open .editor-chevron {
+        transform: rotate(90deg);
+    }
+    .editor-act {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+    .editor-item-form {
+        background: var(--editor-panel);
+        border-radius: 0 0 8px 8px;
+        padding: 4px 12px 12px;
+        margin-bottom: 6px;
+    }
+    .editor-list.nested .editor-item-form {
+        padding: 4px 8px;
+    }
+    .editor-add {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        color: var(--primary-color);
+        border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+        --mdc-icon-size: 18px;
+    }
+    @media (hover: hover) {
+        .editor-item:not(.open) .editor-pick:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        }
+        .editor-pick:hover .editor-chevron {
+            color: var(--primary-text-color);
+        }
+        .editor-act:not(:disabled):hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+            color: var(--primary-text-color);
+        }
+        .editor-add:hover {
+            border-color: var(--secondary-text-color);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .editor-chevron {
+            transition: none;
+        }
+    }
+`)();
+
+// src/list-size.ts
+var ROW_PX = 56;
+var ROW_GAP_PX = 8;
+var DEFAULT_LIST_ROWS = 4;
+function rowsHeight(rows) {
+  return rows * (ROW_PX + ROW_GAP_PX) - ROW_GAP_PX;
+}
+function rowsOf(height) {
+  return Math.max(1, Math.ceil((height + ROW_GAP_PX) / (ROW_PX + ROW_GAP_PX)));
+}
+function validRows(config, minRows) {
+  const rows = config.rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= minRows;
+}
+function validHeight(config, minRows) {
+  const height = config.height;
+  return height === void 0 || height === null || typeof height === "number" && height >= rowsHeight(minRows);
+}
+function validListRows(config) {
+  const rows = config.list_rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= 1;
+}
+function layoutRows(config) {
+  return config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+}
+function listHeight(config) {
+  return (config.list_rows ?? DEFAULT_LIST_ROWS) * (ROW_PX + ROW_GAP_PX);
+}
+function ownHeight(config) {
+  if (typeof config.rows === "number") {
+    return rowsHeight(config.rows);
+  }
+  return typeof config.height === "number" ? config.height : void 0;
+}
+function gridRows(config) {
+  const height = ownHeight(config);
+  return height === void 0 ? void 0 : rowsOf(height);
+}
+function heightStyle(config, layout) {
+  if (layout === "grid" && typeof layoutRows(config) === "number") {
+    return "height: 100%";
+  }
+  const height = ownHeight(config);
+  return height === void 0 ? "" : `height: ${height}px`;
+}
 
 // src/localize/languages/en.json
 var en_default = {
@@ -939,17 +1173,14 @@ var en_default = {
     name: "EV charging",
     description: "What the car's charging does and why, from the EV charge planner integration",
     invalid_configuration: "Invalid configuration.",
-    invalid_height: "Invalid height. The heights (height and max_height) must be positive numbers of pixels, and height_mode auto, fixed or max.",
-    invalid_row_step: "Invalid rounding. The rounding (row_step) must be full or half.",
-    invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar.",
-    invalid_style: "Invalid style. It must be chart or timeline.",
-    invalid_history: "Invalid history. It must be button or card.",
     invalid_history_days: "Invalid history_days. It must be a whole number from 1 to 60.",
     invalid_car_entities: "Invalid car_entities. It must be a list of entities.",
     invalid_chart_hours: "Invalid chart_hours. It must be a number from 1 to 100.",
     no_charger: "Choose the charger in the card's settings",
     not_found: "The charger was not found. It may have been removed, or the integration isn't loaded.",
-    unavailable: "The charger's data isn't available right now"
+    unavailable: "The charger's data isn't available right now",
+    invalid_option: "Unknown value in {options}",
+    invalid_size: "Invalid height. rows must be a whole number of at least {options}, height at least {pixels}, and list_rows a positive whole number."
   },
   mode: {
     price: "By price",
@@ -959,22 +1190,21 @@ var en_default = {
   },
   status: {
     not_plugged: "Not plugged in",
-    not_responding: "Charger not responding",
+    not_responding: "Not responding",
     full: "Battery full",
     charging: "Charging",
-    waiting_for_car: "Waiting for the car to start charging",
-    blocked: "Charging blocked",
-    price_too_high: "Electricity is too expensive",
-    no_price: "Electricity price not known",
-    waiting_for_window: "Waiting for the scheduled time",
-    waiting_for_slot: "Waiting for the planned time",
-    waiting_for_prices: "Waiting for coming prices",
-    target_reached: "Target reached",
-    target_unavailable: "Target can't be calculated",
-    too_late: "Ready-by time has passed",
+    waiting_for_car: "Waiting",
+    blocked: "Blocked",
+    price_too_high: "Too expensive",
+    no_price: "No price",
+    waiting_for_window: "Waiting",
+    waiting_for_slot: "Waiting",
+    waiting_for_prices: "Awaiting prices",
+    target_reached: "Ready",
+    target_unavailable: "No target",
+    too_late: "Too late",
     unavailable: "Not available",
-    off: "Control off",
-    over_hard_limit: "Electricity is over the hard price cap"
+    off: "Control off"
   },
   charger: {
     charging: "The charger is charging",
@@ -989,16 +1219,20 @@ var en_default = {
     not_stopping: "Charging doesn't stop"
   },
   sentence: {
-    charging: "Charging at {power} kW",
     finish: "Ready at about {time}",
-    pause: "Pauses at {pause}, ready at {finish}",
-    starts: "Starts at {time}",
-    latest: "Starts at {time} at the latest",
+    pause: "Pauses at {pause}, ready at {time}",
+    starts: "Charging starts at {time}",
+    latest: "Charging starts by {time}",
     limit: "The limit is {limit}",
-    hard_limit: "The hard cap is {limit}",
-    cheaper: "Waiting for cheaper electricity",
     until_leaves: "Until the car leaves the home location",
-    unreachable: "Can't reach the target in time"
+    unreachable: "Can't reach the target in time",
+    power: "{power} kW",
+    power_finish: "{power} kW, ready at about {time}",
+    power_pause: "{power} kW, pauses at {pause}, ready at {time}",
+    waiting_for_car: "The car hasn't asked for a charge",
+    target_reached: "Target of {target} reached",
+    target_unavailable: "The target can't be calculated",
+    too_late: "The ready-by time has passed"
   },
   card: {
     history: "History",
@@ -1006,7 +1240,6 @@ var en_default = {
     energy: "Energy",
     cost: "Cost",
     mean_price: "Average price",
-    color_note: "The colour shows the average price",
     no_sessions: "No charging history",
     close: "Close",
     plan: "Plan",
@@ -1017,10 +1250,7 @@ var en_default = {
     charges_now: "Charges",
     charged: "Charged",
     idle: "Doesn't charge",
-    limit: "Price limit",
     ready_by: "Ready by",
-    cheap: "Cheap",
-    dear: "Expensive",
     chart: "Charging plan",
     battery: "Battery level",
     power: "Power",
@@ -1046,13 +1276,14 @@ var en_default = {
     more: "More",
     modes: "Charging mode",
     settings: "Settings",
-    limits: "Price limits",
     take_into_use: "Use this mode",
-    hard_limit: "Hard price cap",
-    cap_obeyed: "Obeys it",
-    cap_ignored: "Ignores it",
     turn_on: "Turn control on",
-    turn_off: "Turn control off"
+    turn_off: "Turn control off",
+    loading: "Loading\u2026",
+    stays_scheduled: "Stays scheduled",
+    limit_off: "Off",
+    limit_on: "On",
+    only_under: "Charge only under"
   },
   info: {
     price: "The car charges when the price of electricity is under {limit}.",
@@ -1066,32 +1297,19 @@ var en_default = {
     amount: "The car is charged for {target} in all, so that charging is done by {time}",
     amount_cheapest: "The car is charged at the cheapest times for {target} in all, so that charging is done by {time}",
     then: "{what}, after which the mode changes to {mode}",
-    always_capped: "Charging is always on, except when the price of electricity is at or over the hard cap.",
-    always_capped_changes: "Charging is always on, except over the hard cap. The mode changes to {mode} when the car leaves the home location.",
-    window_capped: "The car charges between {start} and {end} while the price of electricity is under the hard cap",
-    never_over_cap: "Never over the hard cap.",
-    off: "The charger isn't controlled. The {mode} mode comes back when control is turned on."
+    off: "The charger isn't controlled. The {mode} mode comes back when control is turned on.",
+    only_under: "It charges only when the price of electricity is under {limit}."
   },
   editor: {
     charger: "Charger",
-    style: "Layout",
-    style_chart: "Plan over prices",
-    style_timeline: "Timeline",
     history: "How the history is shown",
     history_button: "Behind a button",
     history_card: "In the card",
     history_days: "Length of the charging history in days",
     car_entities: "Car's figures",
-    car_entity: "Entity",
-    car_name: "Name",
-    car_name_helper: "Leave it empty to use the entity's name",
-    car_chart_hours: "Length of the chart in hours",
-    car_chart_hours_helper: "Leave it empty to show no chart",
-    parts: "Parts shown",
     show_status: "Charging status",
     show_battery: "Battery level",
-    show_progress: "Progress while charging",
-    show_plan: "Plan's energy and cost",
+    show_plan: "Energy and cost of the plan and the charge",
     show_chart: "Chart",
     show_legend: "Legend",
     show_modes: "Charging modes",
@@ -1099,13 +1317,41 @@ var en_default = {
     show_car: "Car's figures",
     show_session: "Charges' figures",
     show_history: "Charging history",
-    row_step: "Height's rounding",
-    row_step_full: "Whole rows",
-    row_step_half: "Half rows",
-    scroll_indicator: "Scrolling shown by",
-    scroll_indicator_both: "Fade and scrollbar",
-    scroll_indicator_fade: "Fade",
-    scroll_indicator_scrollbar: "Scrollbar"
+    layout: "Layout",
+    layout_full: "Full",
+    layout_line: "Line",
+    shown: "Details shown",
+    chart: "Chart",
+    chart_prices: "Plan over prices",
+    chart_timeline: "Timeline",
+    chart_rows: "Height of the chart, in rows",
+    chart_rows_helper: "Rows mean the rows of a sections view",
+    list_rows: "Greatest height of the list of days, in rows",
+    list_rows_helper: "Rows mean the rows of a sections view. A list longer than this scrolls.",
+    car_none: "No figures",
+    car_add: "Add a figure",
+    car_new: "New figure",
+    entity: "Entity",
+    name: "Name",
+    name_helper: "Left empty, the entity's name is used",
+    chart_hours: "Length of the chart in hours",
+    chart_hours_helper: "Left empty, no chart is shown",
+    move_up: "Move up",
+    move_down: "Move down",
+    remove: "Remove",
+    interactions: "Interactions",
+    tap_action: "Tap",
+    hold_action: "Hold",
+    double_tap_action: "Double tap"
+  },
+  short: {
+    under: "under {limit}",
+    any_price: "whatever the price",
+    until_leaves: "until the car leaves",
+    for_now: "until further notice",
+    ready_by: "{target} by {time}",
+    window: "from {start} to {end}",
+    off: "The charger isn't controlled"
   }
 };
 
@@ -1115,17 +1361,14 @@ var fi_default = {
     name: "Auton lataus",
     description: "Mit\xE4 auton lataus tekee ja miksi, EV charge planner -integraatiosta",
     invalid_configuration: "Virheellinen m\xE4\xE4ritys.",
-    invalid_height: "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikselein\xE4, ja korkeustilan (height_mode) auto, fixed tai max.",
-    invalid_row_step: "Virheellinen py\xF6ristys. Py\xF6ristyksen (row_step) on oltava full tai half.",
-    invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
-    invalid_style: "Virheellinen style. Sen on oltava chart tai timeline.",
-    invalid_history: "Virheellinen history. Sen on oltava button tai card.",
     invalid_history_days: "Virheellinen history_days. Sen on oltava kokonaisluku v\xE4lilt\xE4 1\u201360.",
     invalid_car_entities: "Virheellinen car_entities. Sen on oltava lista entiteeteist\xE4.",
     invalid_chart_hours: "Virheellinen chart_hours. Sen on oltava luku v\xE4lilt\xE4 1\u2013100.",
     no_charger: "Valitse laturi kortin asetuksista",
     not_found: "Laturia ei l\xF6ytynyt. Se on ehk\xE4 poistettu, tai integraatiota ei ole ladattu.",
-    unavailable: "Laturin tiedot eiv\xE4t ole juuri nyt saatavilla"
+    unavailable: "Laturin tiedot eiv\xE4t ole juuri nyt saatavilla",
+    invalid_option: "Tuntematon arvo asetuksessa {options}",
+    invalid_size: "Virheellinen korkeus. Arvon rows on oltava kokonaisluku ja v\xE4hint\xE4\xE4n {options}, arvon height v\xE4hint\xE4\xE4n {pixels} ja arvon list_rows positiivinen kokonaisluku."
   },
   mode: {
     price: "Hintaohjattu",
@@ -1134,23 +1377,22 @@ var fi_default = {
     scheduled: "Ajastettu"
   },
   status: {
-    not_plugged: "Auto ei ole kytketty",
-    not_responding: "Laturi ei vastaa",
+    not_plugged: "Ei kytketty",
+    not_responding: "Ei vastaa",
     full: "Akku t\xE4ynn\xE4",
     charging: "Latautuu",
-    waiting_for_car: "Odottaa, ett\xE4 auto alkaa latautua",
-    blocked: "Lataus estetty",
-    price_too_high: "S\xE4hk\xF6 on liian kallista",
-    no_price: "S\xE4hk\xF6n hintaa ei tiedet\xE4",
-    waiting_for_window: "Odottaa ajastettua aikaa",
-    waiting_for_slot: "Odottaa suunniteltua aikaa",
-    waiting_for_prices: "Odottaa tulevia hintoja",
-    target_reached: "Tavoite saavutettu",
-    target_unavailable: "Tavoitetta ei voi laskea",
-    too_late: "Tavoitevalmistumisaika on jo ohitettu",
+    waiting_for_car: "Odottaa",
+    blocked: "Estetty",
+    price_too_high: "Liian kallista",
+    no_price: "Ei hintatietoa",
+    waiting_for_window: "Odottaa",
+    waiting_for_slot: "Odottaa",
+    waiting_for_prices: "Odottaa hintoja",
+    target_reached: "Valmis",
+    target_unavailable: "Ei tavoitetta",
+    too_late: "My\xF6h\xE4ss\xE4",
     unavailable: "Ei saatavilla",
-    off: "Ohjaus pois p\xE4\xE4lt\xE4",
-    over_hard_limit: "S\xE4hk\xF6 on yli hintakaton"
+    off: "Ohjaus pois"
   },
   charger: {
     charging: "Laturi lataa",
@@ -1165,16 +1407,20 @@ var fi_default = {
     not_stopping: "Lataus ei pys\xE4hdy"
   },
   sentence: {
-    charging: "Latautuu {power} kW:n teholla",
     finish: "Valmis noin klo {time}",
-    pause: "Tauko klo {pause}, valmis klo {finish}",
-    starts: "Alkaa klo {time}",
-    latest: "Alkaa viimeist\xE4\xE4n klo {time}",
+    pause: "Tauko klo {pause}, valmis klo {time}",
+    starts: "Lataus alkaa klo {time}",
+    latest: "Lataus alkaa viimeist\xE4\xE4n klo {time}",
     limit: "Raja on {limit}",
-    hard_limit: "Hintakatto on {limit}",
-    cheaper: "Odottaa halvempaa s\xE4hk\xF6\xE4",
     until_leaves: "Kunnes auto l\xE4htee kotisijainnista",
-    unreachable: "Tavoitetta ei saavuteta ajoissa"
+    unreachable: "Tavoitetta ei saavuteta ajoissa",
+    power: "{power} kW",
+    power_finish: "{power} kW, valmis noin klo {time}",
+    power_pause: "{power} kW, tauko klo {pause}, valmis klo {time}",
+    waiting_for_car: "Auto ei ole pyyt\xE4nyt latausta",
+    target_reached: "Tavoite {target} saavutettu",
+    target_unavailable: "Tavoitetta ei voi laskea",
+    too_late: "Tavoiteaika on jo ohitettu"
   },
   card: {
     history: "Historia",
@@ -1182,7 +1428,6 @@ var fi_default = {
     energy: "Energia",
     cost: "Hinta",
     mean_price: "Keskihinta",
-    color_note: "V\xE4ri kertoo keskihinnan",
     no_sessions: "Ei lataushistoriaa",
     close: "Sulje",
     plan: "Suunnitelma",
@@ -1193,10 +1438,7 @@ var fi_default = {
     charges_now: "Lataa",
     charged: "Ladattu",
     idle: "Ei lataa",
-    limit: "Hintaraja",
     ready_by: "Valmis",
-    cheap: "Halpa",
-    dear: "Kallis",
     chart: "Lataussuunnitelma",
     battery: "Akun varaustaso",
     power: "Teho",
@@ -1222,13 +1464,14 @@ var fi_default = {
     more: "Enemm\xE4n",
     modes: "Lataustapa",
     settings: "Asetukset",
-    limits: "Hintarajat",
     take_into_use: "Ota k\xE4ytt\xF6\xF6n",
-    hard_limit: "Ehdoton hintakatto",
-    cap_obeyed: "Noudattaa",
-    cap_ignored: "Ei koske",
     turn_on: "Ota ohjaus k\xE4ytt\xF6\xF6n",
-    turn_off: "Ohjaus pois p\xE4\xE4lt\xE4"
+    turn_off: "Ohjaus pois p\xE4\xE4lt\xE4",
+    loading: "Ladataan\u2026",
+    stays_scheduled: "Pysyy ajastettuna",
+    limit_off: "Ei k\xE4yt\xF6ss\xE4",
+    limit_on: "K\xE4yt\xF6ss\xE4",
+    only_under: "Lataa vain alle"
   },
   info: {
     price: "Autoa ladataan, kun s\xE4hk\xF6n hinta on alle {limit}.",
@@ -1242,32 +1485,19 @@ var fi_default = {
     amount: "Autoa ladataan yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
     amount_cheapest: "Autoa ladataan halvimpina ajankohtina yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
     then: "{what}, jonka j\xE4lkeen lataustavaksi vaihdetaan {mode}",
-    always_capped: "Lataus on aina p\xE4\xE4ll\xE4, paitsi kun s\xE4hk\xF6n hinta on hintakatossa tai sen yli.",
-    always_capped_changes: "Lataus on aina p\xE4\xE4ll\xE4, paitsi hintakaton yli. Lataustavaksi vaihdetaan {mode}, kun auto l\xE4htee kotisijainnista.",
-    window_capped: "Autoa ladataan klo {start}\u2013{end}, kun s\xE4hk\xF6n hinta on alle hintakaton",
-    never_over_cap: "Ei koskaan hintakaton yli.",
-    off: "Laturia ei ohjata. Lataustapa {mode} palaa voimaan, kun ohjaus otetaan k\xE4ytt\xF6\xF6n."
+    off: "Laturia ei ohjata. Lataustapa {mode} palaa voimaan, kun ohjaus otetaan k\xE4ytt\xF6\xF6n.",
+    only_under: "Autoa ladataan vain, kun s\xE4hk\xF6n hinta on alle {limit}."
   },
   editor: {
     charger: "Laturi",
-    style: "Ulkoasu",
-    style_chart: "Suunnitelma ja hinnat",
-    style_timeline: "Aikajana",
     history: "Lataushistorian n\xE4ytt\xF6tapa",
     history_button: "Painikkeen takana",
     history_card: "Kortissa",
     history_days: "Lataushistorian pituus p\xE4iviss\xE4",
     car_entities: "Auton tiedot",
-    car_entity: "Entiteetti",
-    car_name: "Nimi",
-    car_name_helper: "J\xE4tt\xE4m\xE4ll\xE4 nimen sy\xF6tt\xE4m\xE4tt\xE4, k\xE4ytet\xE4\xE4n entiteetin nime\xE4",
-    car_chart_hours: "Kuvaajan pituus tunteina",
-    car_chart_hours_helper: "J\xE4tt\xE4m\xE4ll\xE4 pituuden sy\xF6tt\xE4m\xE4tt\xE4, kuvaajaa ei n\xE4ytet\xE4",
-    parts: "N\xE4ytett\xE4v\xE4t osat",
     show_status: "Latauksen tila",
     show_battery: "Akun varaustaso",
-    show_progress: "Latauksen eteneminen",
-    show_plan: "Suunnitelman energia ja hinta",
+    show_plan: "Suunnitelman ja latauksen energia ja hinta",
     show_chart: "Kaavio",
     show_legend: "Selitteet",
     show_modes: "Lataustavat",
@@ -1275,13 +1505,41 @@ var fi_default = {
     show_car: "Auton tiedot",
     show_session: "Latausten tiedot",
     show_history: "Lataushistoria",
-    row_step: "Korkeuden py\xF6ristys",
-    row_step_full: "Kokonaiset rivit",
-    row_step_half: "Puolikkaat rivit",
-    scroll_indicator: "Vierityksen osoitin",
-    scroll_indicator_both: "H\xE4ivytys ja vierityspalkki",
-    scroll_indicator_fade: "H\xE4ivytys",
-    scroll_indicator_scrollbar: "Vierityspalkki"
+    layout: "Asettelu",
+    layout_full: "T\xE4ysi",
+    layout_line: "Rivi",
+    shown: "N\xE4ytett\xE4v\xE4t tiedot",
+    chart: "Kaavio",
+    chart_prices: "Suunnitelma ja hinnat",
+    chart_timeline: "Aikajana",
+    chart_rows: "Kaavion korkeus rivein\xE4",
+    chart_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4",
+    list_rows: "P\xE4ivien luettelon suurin korkeus rivein\xE4",
+    list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4. T\xE4t\xE4 pidempi luettelo vierii.",
+    car_none: "Ei auton tietoja",
+    car_add: "Lis\xE4\xE4 tieto",
+    car_new: "Uusi tieto",
+    entity: "Entiteetti",
+    name: "Nimi",
+    name_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 k\xE4ytet\xE4\xE4n entiteetin nime\xE4",
+    chart_hours: "Kuvaajan pituus tunteina",
+    chart_hours_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 kuvaajaa ei n\xE4ytet\xE4",
+    move_up: "Siirr\xE4 yl\xF6s",
+    move_down: "Siirr\xE4 alas",
+    remove: "Poista",
+    interactions: "Toiminnot",
+    tap_action: "Napautus",
+    hold_action: "Pitk\xE4 painallus",
+    double_tap_action: "Kaksoisnapautus"
+  },
+  short: {
+    under: "alle {limit}",
+    any_price: "s\xE4hk\xF6n hinnasta riippumatta",
+    until_leaves: "kunnes auto l\xE4htee",
+    for_now: "toistaiseksi",
+    ready_by: "{target} klo {time} menness\xE4",
+    window: "klo {start}\u2013{end}",
+    off: "Laturia ei ohjata"
   }
 };
 
@@ -1319,103 +1577,103 @@ function browserLanguage() {
   return document.documentElement.lang || navigator.language || "en";
 }
 
-// src/height.ts
-var HEIGHT_MODES = ["auto", "fixed", "max"];
-var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
-function validHeight(config) {
-  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
+// src/types.ts
+var LAYOUTS = ["full", "line"];
+var CHARTS = ["prices", "timeline"];
+var HISTORIES = ["button", "card"];
+var DEFAULT_HISTORY_DAYS = 14;
+var MAX_HISTORY_DAYS = 60;
+var PARTS = [
+  "show_status",
+  "show_battery",
+  "show_plan",
+  "show_chart",
+  "show_legend",
+  "show_modes",
+  "show_settings",
+  "show_car",
+  "show_session",
+  "show_history"
+];
+function showsPart(config, part) {
+  return config?.[part] ?? true;
 }
-function heightMode(config) {
-  return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
+function historyPlace(config) {
+  return showsPart(config, "show_history") ? config?.history ?? "card" : void 0;
 }
-var ROW_HEIGHT = 56;
-var ROW_GAP = 8;
-function heightStyle(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") {
-    return "height: 100%";
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return `height: ${Math.max(config.height, minimum)}px`;
-  }
-  return mode === "max" && config.max_height ? `max-height: ${Math.max(config.max_height, minimum)}px` : "";
-}
-function gridMinRows(minimum) {
-  return Math.max(1, Math.ceil((minimum + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
-}
-function heightCardSize(config, content, minimum = 0) {
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return Math.max(1, Math.round(Math.max(config.height, minimum) / 50));
-  }
-  return mode === "max" && config.max_height ? Math.max(1, Math.min(content, Math.round(Math.max(config.max_height, minimum) / 50))) : content;
+function carEntities(config) {
+  return (config?.car_entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((entry) => Boolean(entry?.entity));
 }
 
-// src/rows.ts
-var ROW_STEPS = ["full", "half"];
-var ROW_PX = 64;
-var ROW_GAP_PX = 8;
-function validRowStep(config) {
-  return config.row_step === void 0 || config.row_step === null || ROW_STEPS.includes(config.row_step);
+// src/size.ts
+var ROW_STEP_PX = 64;
+var ROW_GAP_PX2 = 8;
+var PART_GAP = 12;
+var EDGES = 2 * 16 + 2 * 1;
+var HEADER = 32;
+var SUB = 14;
+var BATTERY = 36;
+var PLAN = 18;
+var PROGRESS = 10;
+var STRIP = 58;
+var STRIP_LEGEND = 18;
+var MODES = 42;
+var SETTINGS = 28;
+var TILE = 48;
+var TILE_GAP = 8;
+var HISTORY_TITLE = 37;
+var TOTALS = 60;
+var HISTORY_CHART = 138;
+var MESSAGE = 18;
+var DAY = 41;
+var CHARGE = 24;
+var CHARGES_END = 8;
+var LIST_LEAST = 2 * DAY;
+var GAP_GROWS = 12;
+var CHART_ROWS = [1, 2, 3, 4];
+var DEFAULT_CHART_ROWS = 2;
+var LEAST_TRAITS = { battery: false, forecast: true, counted: false, priced: false };
+function chartHeight(rows) {
+  return rows * ROW_STEP_PX - PART_GAP;
 }
-var step = (config) => config.row_step === "half" ? ROW_PX / 2 : ROW_PX;
-var SLACK_PX = 0.01;
-function drawnScale(card) {
-  const layout = Number.parseFloat(getComputedStyle(card).width) || 0;
-  const drawn = card.getBoundingClientRect().width;
-  return layout > 0 && drawn > 0 ? drawn / layout : 1;
+function overPrices(config, traits) {
+  return config.chart !== "timeline" && traits.forecast;
 }
-function filledHeight(content, config, limit = Infinity) {
-  return Math.min(Math.max(1, Math.ceil((content - SLACK_PX + ROW_GAP_PX) / step(config))) * step(config) - ROW_GAP_PX, limit);
-}
-function spareRoom(filled, content) {
-  return Math.max(0, Math.floor(filled - content + SLACK_PX));
-}
-function fillLimit(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout !== "grid" || typeof rows === "number") {
-    return 0;
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return 0;
-  }
-  if (mode !== "max" || !config.max_height) {
-    return Infinity;
-  }
-  const down = Math.floor((config.max_height + ROW_GAP_PX) / step(config)) * step(config) - ROW_GAP_PX;
-  return Math.max(down, filledHeight(minimum, config));
-}
-function filledStyle(config, layout, minimum, filled) {
-  const limit = fillLimit(config, layout, minimum);
-  if (!limit) {
-    return heightStyle(config, layout, minimum);
-  }
-  return [limit < Infinity && `max-height: ${limit}px`, filled && `min-height: ${filled}px`].filter(Boolean).join("; ");
-}
-function rowStepSchema(config, text) {
-  if (heightMode(config) === "fixed" && config.height) {
-    return [];
-  }
+var tiles = (count) => {
+  const lines = Math.ceil(count / 2);
+  return lines ? [lines * TILE + (lines - 1) * TILE_GAP] : [];
+};
+function partHeights(config, traits, empty, fill = "preferred") {
+  const shows = (part) => showsPart(config, part);
+  const battery = shows("show_battery") && traits.battery;
+  const curve = overPrices(config, traits);
   return [
-    {
-      name: "row_step",
-      selector: {
-        select: { mode: "dropdown", options: ROW_STEPS.map((value) => ({ value, label: text(`editor.row_step_${value}`) })) }
-      }
-    }
+    HEADER + (shows("show_status") ? SUB : 0),
+    ...battery ? [BATTERY] : [],
+    ...shows("show_plan") ? [PLAN + (battery ? 0 : PROGRESS)] : [],
+    ...shows("show_chart") ? curve ? [chartHeight(fill === "least" ? CHART_ROWS[0] : config.chart_rows ?? DEFAULT_CHART_ROWS)] : [STRIP, ...shows("show_legend") ? [STRIP_LEGEND] : []] : [],
+    ...shows("show_modes") ? [MODES] : [],
+    ...shows("show_settings") ? [SETTINGS] : [],
+    ...shows("show_car") ? tiles(carEntities(config).length) : [],
+    ...shows("show_session") && traits.counted ? tiles(traits.priced ? 4 : 2) : [],
+    ...historyPlace(config) === "card" ? [HISTORY_TITLE, ...empty ? [MESSAGE] : traits.counted ? [TOTALS, HISTORY_CHART] : []] : []
   ];
 }
-function rowStepData(config) {
-  return { ...config, row_step: config.row_step ?? "full" };
+function contentHeight(parts, list) {
+  return EDGES + parts.reduce((total, part) => total + part, 0) + PART_GAP * (parts.length - 1 + (list ? 1 : 0));
 }
-function tidyRowStep(config) {
-  const tidied = { ...config };
-  if (tidied.row_step !== "half" || heightMode(tidied) === "fixed" && tidied.height) {
-    delete tidied.row_step;
-  }
-  return tidied;
+function daysHeight(days, open) {
+  const opened = days.filter((day) => open.has(day.start)).reduce((sum2, day) => sum2 + day.sessions.length * CHARGE + CHARGES_END, 0);
+  return days.length ? days.length * DAY - 1 + opened : 0;
+}
+function gapGrowth(spare, gaps) {
+  return gaps > 0 ? Math.min(Math.max(spare, 0) / gaps, GAP_GROWS) : 0;
+}
+function rowsFor(pixels) {
+  return Math.max(1, Math.ceil((pixels + ROW_GAP_PX2) / ROW_STEP_PX - 1e-9));
+}
+function wholeRowsFor(pixels) {
+  return rowsHeight(rowsFor(pixels));
 }
 
 // src/trend.ts
@@ -1522,81 +1780,24 @@ function midnights(from, to, zone) {
   return list;
 }
 
-// src/types.ts
-var LAYOUTS = ["chart", "timeline"];
-var HISTORIES = ["button", "card"];
-var DEFAULT_HISTORY_DAYS = 14;
-var PARTS = [
-  "show_status",
-  "show_battery",
-  "show_progress",
-  "show_plan",
-  "show_chart",
-  "show_legend",
-  "show_modes",
-  "show_settings",
-  "show_car",
-  "show_session",
-  "show_history"
-];
-function carEntities(config) {
-  return (config?.car_entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((entry) => Boolean(entry?.entity));
-}
-
 // src/editor.ts
 var DEFAULTS = {
-  style: "chart",
+  layout: "full",
+  chart: "prices",
+  chart_rows: DEFAULT_CHART_ROWS,
   history: "card",
-  history_days: DEFAULT_HISTORY_DAYS,
-  ...Object.fromEntries(PARTS.map((part) => [part, true]))
+  history_days: DEFAULT_HISTORY_DAYS
 };
-function carField(text) {
-  return {
-    name: "car_entities",
-    selector: {
-      object: {
-        multiple: true,
-        label_field: "entity",
-        description_field: "name",
-        fields: {
-          entity: { label: text("editor.car_entity"), required: true, selector: { entity: {} } },
-          // ha-form's computeHelper doesn't reach a field in here.
-          name: { label: text("editor.car_name"), description: text("editor.car_name_helper"), selector: { text: {} } },
-          chart_hours: {
-            label: text("editor.car_chart_hours"),
-            description: text("editor.car_chart_hours_helper"),
-            selector: { number: { min: 1, max: MAX_TREND_HOURS, mode: "box" } }
-          }
-        }
-      }
-    }
-  };
-}
-function schema(config, text) {
-  const select = (name, values) => ({
-    name,
-    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
-  });
-  return [
-    { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
-    select("style", LAYOUTS),
-    {
-      name: "parts",
-      type: "expandable",
-      flatten: true,
-      title: text("editor.parts"),
-      schema: PARTS.map((name) => ({ name, selector: { boolean: {} } }))
-    },
-    ...config.show_car ?? true ? [carField(text)] : [],
-    ...config.show_history ?? true ? [select("history", HISTORIES), { name: "history_days", selector: { number: { min: 1, max: 60, mode: "box" } } }] : [],
-    ...rowStepSchema(config, text),
-    ...scrollIndicatorSchema(text)
-  ];
-}
+var TYPED = ["chart_rows", "history_days", "list_rows"];
+var number = (name, min, max, unit) => ({
+  name,
+  selector: { number: { min, max, step: 1, mode: "box", ...unit ? { unit_of_measurement: unit } : {} } }
+});
 var EvChargeCardEditor = class extends i4 {
   constructor() {
     super(...arguments);
     this.config = { type: "custom:ev-charge-card" };
+    this.typing = new Typing(this, () => this.send());
   }
   setConfig(config) {
     this.config = { ...config };
@@ -1605,90 +1806,576 @@ var EvChargeCardEditor = class extends i4 {
     if (!this.hass) {
       return A;
     }
-    return b2`
-            <ha-form
-                .hass=${this.hass}
-                .data=${{
-      ...DEFAULTS,
-      ...scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR),
-      car_entities: carEntities(this.config)
-    }}
-                .schema=${schema(this.config, (key) => this.text(key))}
-                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => this.helper(entry.name)}
-                @value-changed=${this.valueChanged}
-            ></ha-form>
-        `;
+    const { config } = this;
+    const text = (key) => this.text(key);
+    const shows = (part) => showsPart(config, part);
+    const first = [
+      layoutField(LAYOUTS, text),
+      { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
+      shownField(
+        PARTS.filter((part) => part !== "show_legend" || shows("show_chart")),
+        (part) => text(`editor.${part}`)
+      ),
+      ...shows("show_chart") ? [
+        dropdown("chart", CHARTS, text),
+        ...config.chart === "timeline" ? [] : [number("chart_rows", CHART_ROWS[0], CHART_ROWS[CHART_ROWS.length - 1])]
+      ] : []
+    ];
+    const last = [
+      ...shows("show_history") ? [dropdown("history", HISTORIES, text), number("history_days", 1, MAX_HISTORY_DAYS)] : [],
+      ...historyPlace(config) === "card" ? listRowsField(heightStyle(config, "grid") !== "") : [],
+      ...shows("show_car") && this.figures().length ? [interactionsSection()] : []
+    ];
+    return b2`${this.form(first, this.data(), (value) => this.changed(value))} ${shows("show_car") ? this.car() : A}
+        ${last.length ? this.form(last, this.data(), (value) => this.changed(value)) : A}`;
   }
-  valueChanged(event) {
-    const config = tidyScrollIndicator(tidyRowStep(event.detail.value), DEFAULT_SCROLL_INDICATOR);
-    if (!config.charger) {
-      delete config.charger;
+  form(schema, data, changed) {
+    return b2`<ha-form
+            .hass=${this.hass}
+            .data=${data}
+            .schema=${schema}
+            .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+            .computeHelper=${(entry) => helperOf((key) => this.text(key), entry.name)}
+            @value-changed=${(event) => {
+      event.stopPropagation();
+      changed({ ...event.detail.value });
+    }}
+        ></ha-form>`;
+  }
+  /** The defaults are shown in the form but left out of the configuration. */
+  data() {
+    return { ...DEFAULTS, ...this.config, shown: PARTS.filter((part) => showsPart(this.config, part)) };
+  }
+  changed({ shown, ...value }) {
+    const ticked = shown;
+    const offered = PARTS.filter((part) => part !== "show_legend" || showsPart(this.config, "show_chart"));
+    for (const part of ticked ? offered : []) {
+      value[part] = ticked.includes(part) ? void 0 : false;
     }
-    const entities = carEntities(config).map(
-      ({ entity, name, chart_hours }) => name || chart_hours ? { entity, ...name ? { name } : {}, ...chart_hours ? { chart_hours } : {} } : entity
+    for (const [key, set] of Object.entries(value)) {
+      if (set === void 0 || set === null || set === "" || DEFAULTS[key] === set) {
+        delete value[key];
+      }
+    }
+    this.set(value, TYPED);
+  }
+  set(config, typed) {
+    const waits = typedOnly(config, this.config, typed);
+    this.config = config;
+    this.typing.changed(waits);
+  }
+  // ---- The car's figures ----
+  /** The figures in one form. One just added has no entity yet. */
+  figures() {
+    return (this.config.car_entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry);
+  }
+  car() {
+    const figures = this.figures();
+    const texts = { up: this.text("editor.move_up"), down: this.text("editor.move_down"), remove: this.text("editor.remove") };
+    return editorList(
+      figures.map((figure, index) => {
+        const entity = this.hass?.states[figure.entity];
+        const name = figure.name || entity && (this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || entity.attributes.friendly_name) || figure.entity;
+        return {
+          icon: figure.chart_hours ? "mdi:chart-line" : "mdi:car-info",
+          title: name || this.text("editor.car_new"),
+          sub: name === figure.entity ? "" : figure.entity,
+          open: this.open === index,
+          toggle: () => this.open = this.open === index ? void 0 : index,
+          tools: editorTools(
+            index,
+            figures.length,
+            texts,
+            (by) => this.move(index, by),
+            () => {
+              this.open = void 0;
+              this.setFigures(figures.filter((_2, other) => other !== index));
+            }
+          ),
+          form: () => this.form(
+            [
+              { name: "entity", required: true, selector: { entity: {} } },
+              { name: "name", selector: { text: {} } },
+              number("chart_hours", 1, MAX_TREND_HOURS, "h")
+            ],
+            { ...figure },
+            (value) => {
+              const after = value;
+              const waits = typedOnly(after, figure, ["name", "chart_hours"]);
+              this.setFigures(
+                figures.map((other, at) => at === index ? after : other),
+                waits
+              );
+            }
+          )
+        };
+      }),
+      { heading: this.text("editor.car_entities"), none: this.text("editor.car_none"), add: this.text("editor.car_add") },
+      () => {
+        this.open = figures.length;
+        this.setFigures([...figures, { entity: "" }]);
+      }
     );
-    if (entities.length) {
-      config.car_entities = entities;
+  }
+  move(index, by) {
+    const figures = this.figures();
+    figures.splice(index + by, 0, ...figures.splice(index, 1));
+    this.open = this.open === index ? index + by : this.open === index + by ? index : this.open;
+    this.setFigures(figures);
+  }
+  /** A bare entity id where nothing else is set. */
+  setFigures(figures, typed = false) {
+    const list = figures.map(
+      ({ entity, name, chart_hours: hours }) => name || hours ? { entity, ...name ? { name } : {}, ...hours ? { chart_hours: hours } : {} } : entity
+    );
+    const config = { ...this.config };
+    if (list.length) {
+      config.car_entities = list;
     } else {
       delete config.car_entities;
     }
-    for (const [key, value] of Object.entries(DEFAULTS)) {
-      if (config[key] === value || config[key] === void 0 || config[key] === null) {
-        delete config[key];
-      }
-    }
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+    this.config = config;
+    this.typing.changed(typed);
+  }
+  send() {
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
   }
   text(key) {
-    return translate(this.language(), key);
-  }
-  helper(name) {
-    const key = `editor.${name}_helper`;
-    const helper = translate(this.language(), key);
-    return helper === key ? void 0 : helper;
-  }
-  language() {
-    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+    return translate(this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage(), key);
   }
 };
+EvChargeCardEditor.styles = editorListStyle;
 __decorateClass([
   n4({ attribute: false })
 ], EvChargeCardEditor.prototype, "hass", 2);
 __decorateClass([
   r5()
 ], EvChargeCardEditor.prototype, "config", 2);
+__decorateClass([
+  r5()
+], EvChargeCardEditor.prototype, "open", 2);
 if (!customElements.get("ev-charge-card-editor")) {
   customElements.define("ev-charge-card-editor", EvChargeCardEditor);
+}
+
+// src/look.ts
+var lookHeader = /* @__PURE__ */ (() => i`
+    .look-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        min-width: 0;
+    }
+
+    .look-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 20px;
+        line-height: 24px;
+        font-weight: 400;
+        color: var(--primary-text-color);
+    }
+
+    /* Flex boxes without a line height: an inline icon's line box sits it below the disc's centre. */
+    .look-disc {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--look-state, var(--secondary-text-color)) 16%, transparent);
+        color: var(--look-state, var(--state-icon-color, var(--secondary-text-color)));
+        --mdc-icon-size: 20px;
+    }
+
+    .look-disc ha-icon {
+        display: flex;
+    }
+
+    /* The title's 24 px line ends 4 px above the row's end, so this line starts 2 px under it. */
+    .look-sub {
+        flex: none;
+        min-width: 0;
+        margin-top: -2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    /* Indented to the title: the disc and the gap. */
+    .look-header:has(.look-disc) + .look-sub {
+        padding-inline-start: 40px;
+    }
+`)();
+var lookScroll = /* @__PURE__ */ (() => i`
+    .look-scroll {
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        scrollbar-color: auto;
+        --look-before-bar: max(6px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        margin-inline-end: calc(-1 * (var(--look-before-bar) + var(--look-bar, 0px)));
+        padding-inline-end: var(--look-before-bar);
+    }
+
+    .look-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb:hover {
+        background: var(--secondary-text-color);
+    }
+
+    /* While a fold slides, set by the card on an ancestor, the thumb would change size on every frame. */
+    .look-sliding .look-scroll::-webkit-scrollbar-thumb {
+        background: transparent;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        .look-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
+        }
+    }
+`)();
+function markBar(host, scroller) {
+  host.style.setProperty("--look-bar", `${scroller ? scroller.offsetWidth - scroller.clientWidth : 0}px`);
+}
+function revealIn(scroller, first, last) {
+  const box = scroller.getBoundingClientRect();
+  const down = Math.min(last.getBoundingClientRect().bottom - box.bottom, first.getBoundingClientRect().top - box.top);
+  if (down > 0) {
+    scroller.scrollBy({ top: down, behavior: "smooth" });
+  }
+}
+var lookLine = /* @__PURE__ */ (() => i`
+    .look-line {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 12px;
+    }
+
+    /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
+       card's inside and its content sits below the middle. */
+    .look-line.look-line-inset {
+        height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+    }
+
+    .look-line-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Its basis is 0, so the main text has the first claim on the room. The words and the icons lie in one cell, the
+       hidden one keeping its width, so each can be measured whichever is shown. */
+    .look-line-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .look-rest-long,
+    .look-rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .look-rest-short {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-long,
+    .look-fit-none .look-rest-long {
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-short {
+        visibility: visible;
+    }
+
+    .look-rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-item ha-icon {
+        display: flex;
+    }
+
+    /* A part that is only an icon, in the words before the rest. */
+    .look-rest-icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-short .look-rest-icon {
+        margin-inline-end: 0;
+    }
+
+    /* Hidden but still laid out, out of the flow at the row's end, so measureLine() can read the room it needs. */
+    .look-line-iconic .look-line-label {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+`)();
+function lineRest(parts, fit) {
+  const icon = (part) => {
+    const title = part.title ?? part.long ?? "";
+    return b2`<ha-icon
+            class="look-rest-icon ${part.tone ?? ""}"
+            icon=${part.icon ?? ""}
+            title=${title}
+            aria-label=${title}
+        ></ha-icon>`;
+  };
+  const worded = parts.filter((part) => part.long);
+  return b2`<span class="look-line-rest">
+        <span class="look-rest-long" aria-hidden=${fit.rest === "words" ? "false" : "true"}
+            >${parts.filter((part) => !part.long && part.icon).map(icon)}${worded.map(
+    (part, index) => b2`${index ? " \xB7 " : ""}<span class=${part.tone ?? ""} title=${part.title ?? A}>${part.long}</span>`
+  )}</span
+        >
+        <span class="look-rest-short" aria-hidden=${fit.rest === "icons" ? "false" : "true"}>
+            ${parts.filter((part) => part.icon && !part.minor).map(
+    (part) => part.long || part.short !== void 0 ? b2`<span
+                              class="look-rest-item ${part.tone ?? ""}"
+                              title=${part.title ?? part.long ?? ""}
+                              aria-label=${part.title ?? part.long ?? ""}
+                              ><ha-icon icon=${part.icon}></ha-icon>${part.short ?? A}</span
+                          >` : icon(part)
+  )}
+        </span>
+    </span>`;
+}
+var SLACK_PX = 0.01;
+var LABEL_ROOM_PX = 24;
+function measureLine(root, drawn) {
+  const cut = (part) => !!part && part.scrollWidth > part.clientWidth + SLACK_PX;
+  const empty = (part) => !part || !part.textContent?.trim() && !part.childElementCount;
+  const main = root.querySelector(".look-line-main");
+  const text = root.querySelector(".look-line-label");
+  let label = true;
+  if (text && main) {
+    if (drawn.label) {
+      label = !cut(main);
+    } else {
+      const free = root.querySelector(".look-line-rest")?.clientWidth ?? 0;
+      label = !cut(main) && free >= text.offsetWidth + LABEL_ROOM_PX;
+    }
+  }
+  const long = root.querySelector(".look-rest-long");
+  const short = root.querySelector(".look-rest-short");
+  const rest = empty(long) || !cut(long) ? "words" : !empty(short) && !cut(short) ? "icons" : "none";
+  return { rest, label };
+}
+var lookPlot = /* @__PURE__ */ (() => i`
+    .look-plot {
+        position: relative;
+        box-sizing: border-box;
+        overflow: hidden;
+        border: 1px solid var(--plot-border, color-mix(in srgb, var(--secondary-text-color) 22%, transparent));
+        border-radius: var(--plot-radius, 7px);
+        background: var(--plot-ground, color-mix(in srgb, var(--secondary-text-color) 6%, transparent));
+    }
+
+    .look-plate {
+        position: absolute;
+        padding: 0 3px;
+        border-radius: 3px;
+        font-size: 10.5px;
+        line-height: 15px;
+        white-space: nowrap;
+        color: var(--secondary-text-color);
+        background: color-mix(in srgb, var(--card-background-color, #fff) 85%, transparent);
+        pointer-events: none;
+    }
+
+    .look-plate.look-legend {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 5px;
+        font-size: 11px;
+        line-height: 18px;
+    }
+
+    .look-axis-in {
+        position: absolute;
+        inset: auto 3px 3px;
+        height: 15px;
+        pointer-events: none;
+    }
+
+    .look-axis-in > .look-plate {
+        bottom: 0;
+        transform: translateX(-50%);
+    }
+
+    .look-axis-in > .look-plate:first-child {
+        transform: none;
+    }
+
+    .look-axis-in > .look-plate:last-child {
+        transform: translateX(-100%);
+    }
+`)();
+var lookTip = /* @__PURE__ */ (() => i`
+    .look-tip {
+        position: absolute;
+        z-index: 2;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+
+    .look-tip[hidden] {
+        display: none;
+    }
+`)();
+var DIALOG_MIN_PX = 320;
+var DIALOG_EDGE_PX = 8;
+var lookDialog = /* @__PURE__ */ (() => i`
+    .look-dialog {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        flex-direction: column;
+        max-height: min(70vh, 480px);
+        border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+        border-radius: var(--ha-card-border-radius, 12px);
+        background:
+            linear-gradient(
+                var(--ha-card-background, var(--card-background-color, #fff)),
+                var(--ha-card-background, var(--card-background-color, #fff))
+            ),
+            var(--primary-background-color, #fff);
+        color: var(--primary-text-color);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
+    }
+
+    .look-dialog[open] {
+        display: flex;
+    }
+
+    .look-dialog::backdrop {
+        background: rgba(0, 0, 0, 0.2);
+    }
+
+    @keyframes look-dialog-in {
+        from {
+            opacity: 0;
+            transform: scale(0.97);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .look-dialog {
+            animation: none;
+        }
+    }
+`)();
+function placeDialog(dialog, line) {
+  const box = line.getBoundingClientRect();
+  const width = Math.min(Math.max(box.width, DIALOG_MIN_PX), window.innerWidth - 2 * DIALOG_EDGE_PX);
+  dialog.style.width = `${width}px`;
+  dialog.style.left = `${Math.min(Math.max(box.left, DIALOG_EDGE_PX), window.innerWidth - width - DIALOG_EDGE_PX)}px`;
+  const height = dialog.offsetHeight;
+  const top = box.top + height <= window.innerHeight - DIALOG_EDGE_PX ? box.top : box.bottom - height;
+  dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
 }
 
 // src/plot.ts
 var NUMBER_HEIGHT = 15;
 var NUMBER_GAP = 3;
-var LEGEND_PADDING = 6;
+var LEGEND_PADDING = 5;
 var LEGEND_SHARE = 0.3;
+var PLOT_SIDE = 4;
+var INSET = PLOT_SIDE + 1;
+function alongBars(event) {
+  const plot = event.currentTarget.getBoundingClientRect();
+  return Math.min(Math.max((event.clientX - plot.left - INSET) / (plot.width - 2 * INSET), 0), 1 - 1e-6);
+}
 var LABEL_SHARE = 0.013;
 var labelFits = (share, label) => Math.min(share, 1 - share) >= label.length * LABEL_SHARE;
-var numbersRoom = (numbers, unit) => numbers.map((number) => `${number} ${unit}`).join("\n");
-function fitLegend(legend, plot, scale) {
+var numbersRoom = (numbers, unit) => numbers.map((number2) => `${number2} ${unit}`).join("\n");
+function fitLegend(legend, plot, scale, beside = false) {
   if (!legend || !plot?.clientHeight) {
-    return 0;
+    return { share: 0, reaches: false };
   }
   const room = (plot.querySelector("[data-room]")?.offsetWidth ?? 0) + 2 * NUMBER_GAP;
   legend.style.width = "";
-  legend.style.maxWidth = `${plot.clientWidth - room - NUMBER_GAP}px`;
+  legend.style.maxWidth = beside ? `${plot.clientWidth - room - NUMBER_GAP}px` : "";
   const entries = [...legend.children].map((entry) => entry.getBoundingClientRect());
   const width = Math.max(...entries.map((entry) => entry.right)) - Math.min(...entries.map((entry) => entry.left));
   legend.style.width = `${Math.ceil(width / scale + 2 * LEGEND_PADDING)}px`;
   const share = (legend.offsetHeight + 2 * NUMBER_GAP) / plot.clientHeight;
-  return Math.min(Math.round(share * 100) / 100, 1);
+  return { share: Math.min(Math.round(share * 100) / 100, 1), reaches: legend.offsetLeft < room };
 }
 var plotStyles = i`
-    :host {
-        --plot-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-        --plot-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
-        --plot-grid: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-        --plot-radius: 7px;
+    .chart {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    /* The popup is beside the plot, which clips what it holds. */
+    .frame {
+        position: relative;
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+    }
+    .frame > .look-plot {
+        flex: 1 1 0;
+        min-width: 0;
     }
     /* Each number is under its line, over the bars. */
     .numbers {
@@ -1705,19 +2392,14 @@ var plotStyles = i`
         visibility: hidden;
         font-style: normal;
     }
-    .numbers span,
-    .numbers [data-room] {
-        position: absolute;
+    .numbers .look-plate {
         left: ${NUMBER_GAP}px;
         margin-top: ${NUMBER_GAP}px;
-        padding: 0 4px;
-        border-radius: 3px;
-        font-size: 10.5px;
-        line-height: ${NUMBER_HEIGHT}px;
         font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-        color: var(--secondary-text-color);
-        background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 70%, transparent);
+    }
+    .numbers.rate .look-plate {
+        left: auto;
+        right: ${NUMBER_GAP}px;
     }
     /* A low chart has room for the first number only. */
     @container (max-height: 72px) {
@@ -1725,94 +2407,140 @@ var plotStyles = i`
             display: none;
         }
     }
-    /* Over the chart, whose bars end under it. */
-    .legend.inside {
-        position: absolute;
-        /* The gap and the plot's border of 1 px, as the legend is beside the plot rather than in it. */
-        top: ${NUMBER_GAP + 1}px;
-        right: ${NUMBER_GAP + 1}px;
+    .look-plate.look-legend {
+        top: ${NUMBER_GAP}px;
+        right: ${NUMBER_GAP}px;
+        box-sizing: border-box;
+        max-width: calc(100% - ${2 * NUMBER_GAP}px);
         max-height: calc(100% - ${2 * NUMBER_GAP}px);
         overflow: hidden;
-        box-sizing: border-box;
-        min-height: 0;
-        display: flex;
         flex-wrap: wrap;
         gap: 0 10px;
-        padding: 0 ${LEGEND_PADDING}px;
-        border-radius: 3px;
-        font-size: 11px;
-        line-height: 18px;
-        color: var(--secondary-text-color);
-        background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 80%, transparent);
-        pointer-events: none;
     }
-    .legend.inside span {
+    .look-legend > span {
         display: flex;
         align-items: center;
+        min-width: 0;
+        max-width: 100%;
+        white-space: nowrap;
     }
-    .legend.inside i {
+    .dot {
+        display: inline-block;
         flex: none;
-        margin: 0 6px 0 0;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        margin-inline-end: 5px;
+    }
+    /* As wide as the bars, so its labels are under them. */
+    .axis {
+        flex: none;
+        position: relative;
+        margin: 0 ${INSET}px;
+        height: 18px;
+        box-sizing: border-box;
+        padding-top: 4px;
+        font-size: 10.5px;
+        line-height: 14px;
+        font-variant-numeric: tabular-nums;
+        color: var(--secondary-text-color);
+    }
+    .axis span {
+        position: absolute;
+        transform: translateX(-50%);
+        white-space: nowrap;
+    }
+    .tip {
+        display: flex;
+        flex-direction: column;
+        min-width: 120px;
+        max-width: 70%;
+    }
+    .tip > span {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--secondary-text-color);
+    }
+    /* A name too long for the popup wraps under itself, and its amount stays on the right. */
+    .tip > span > :first-child {
+        display: flex;
+        min-width: 0;
+        white-space: normal;
+    }
+    .tip > span > :last-child {
+        flex: none;
+    }
+    .tip .dot {
+        margin-top: 3.5px;
+    }
+    .tip .rule {
+        margin-top: 2px;
+        padding-top: 3px;
+        border-top: 1px solid var(--divider-color);
+    }
+    .tip em {
+        font-style: normal;
+        color: var(--primary-color);
     }
 `;
 
 // src/styles.ts
-var PADDING = 16;
-var GAP = 12;
-var CHART_HEIGHT = 124;
-var AXIS_HEIGHT = 18;
-var MINIMUM_HEIGHT = 136;
 var cardStyles = [
-  fadeStyles,
+  lookHeader,
+  lookScroll,
+  lookLine,
+  lookPlot,
+  lookTip,
+  lookDialog,
   plotStyles,
   i`
         :host {
+            display: block;
             --charge-color: var(--ev-charge-color, var(--success-color, #43a047));
             --charged-color: color-mix(in srgb, var(--charge-color) 50%, var(--card-background-color, #fff));
             --idle-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+            --over-color: color-mix(in srgb, var(--error-color, #db4437) 42%, transparent);
             --past-color: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
+            --charge-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+            --charge-lit: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+            --charge-track: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
+            --charge-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
+            --charge-slide: 0.6s ease-out;
+            --charge-fold: var(--ha-animation-duration-normal, 250ms) ease;
+        }
+        /* In a sections view the card fills a cell whose rows are set in the layout tab. */
+        :host(:not([in-dialog])) {
+            height: 100%;
         }
         ha-card {
+            display: flex;
+            flex-direction: column;
+            gap: calc(${PART_GAP}px + var(--gap-grows, 0px));
+            justify-content: safe center;
+            box-sizing: border-box;
+            position: relative;
+            padding: 16px;
+            scrollbar-width: thin;
             /* A popup may reach over the card's edge, so nothing is cut. */
             transition: none;
-            container-type: inline-size;
-            display: flex;
-            flex-direction: column;
-            box-sizing: border-box;
         }
-        .content {
-            flex: 1 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
-            padding: ${PADDING}px;
-            box-sizing: border-box;
+        ha-card.narrow {
+            padding: 12px;
         }
-        .body {
-            flex: 1 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
+        ha-card.narrow > .history {
+            --look-pad: 12px;
         }
-        .held .content {
-            flex: 1 1 auto;
-            min-height: 0;
+        ha-card.line {
+            padding: 0;
+            gap: 0;
         }
-        .held .body {
-            flex: 1 1 0;
-            min-height: 0;
-            overflow-y: auto;
-            scrollbar-width: thin;
-            /* The scrollbar is in the card's padding, so the parts keep their width's right edge. */
-            margin-right: -10px;
-            padding-right: 10px;
+        /* The card grows with the day that opens. */
+        ha-card.sliding {
+            transition: height var(--charge-fold);
         }
-        .part {
+        ha-card > * {
             flex: none;
-        }
-        /* The chart takes the spare room. Without one it is spread between the parts. */
-        ha-card:not(.topped) .body:not(:has(.chart)) {
-            justify-content: space-between;
         }
         b {
             font-weight: 500;
@@ -1821,109 +2549,84 @@ var cardStyles = [
         button {
             font: inherit;
             color: inherit;
+            background: none;
+            border: 0;
+            padding: 0;
             cursor: pointer;
+        }
+        button:disabled {
+            cursor: default;
         }
         button:focus-visible,
         select:focus-visible,
         input:focus-visible {
             outline: 2px solid var(--primary-color);
-            outline-offset: -2px;
+            outline-offset: 1px;
         }
         .message {
-            color: var(--secondary-text-color);
-        }
-        .header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-height: 44px;
-        }
-        .header.bare {
-            min-height: 36px;
-        }
-        .name {
-            flex: 1;
-            min-width: 0;
-            font-size: 16px;
-            font-weight: 500;
-        }
-        .disc {
-            flex: none;
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            color: var(--tone);
-            background: color-mix(in srgb, var(--tone) 18%, transparent);
-            --mdc-icon-size: 26px;
-        }
-        .said {
-            flex: 1;
-            min-width: 0;
-            line-height: 20px;
-        }
-        .said b {
-            display: block;
-            font-size: 16px;
-        }
-        .said span {
-            display: block;
             font-size: 13px;
-            line-height: 18px;
+            line-height: ${MESSAGE}px;
             color: var(--secondary-text-color);
         }
-        .held .said b,
-        .held .said span {
+        ha-card.line > .message {
+            padding: 18px 12px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
+        .look-line {
+            cursor: pointer;
+        }
+        .look-line:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+            border-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+        }
+        /* The line keeps its place when there is nothing to say. */
+        .look-sub {
+            height: 16px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* The last button's icon ends where the parts under it do. */
+        .buttons {
+            flex: none;
+            display: flex;
+            margin-inline-end: -6px;
+        }
         .icon-button {
             flex: none;
-            width: 36px;
-            height: 36px;
-            padding: 0;
-            border: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
-            background: none;
             color: var(--secondary-text-color);
-            --mdc-icon-size: 22px;
+            --mdc-icon-size: 20px;
         }
-        .icon-button.power.on {
+        .icon-button.on {
             color: var(--primary-color);
         }
-        /* A tap would leave it on. */
-        @media (hover: hover) {
-            .icon-button:hover,
-            .modes button:hover,
-            .choice button:hover {
-                color: var(--primary-text-color);
-            }
-            button.fact:hover,
-            .stepper button:not(:disabled):hover,
-            select:hover,
-            input[type="time"]:hover {
-                border-color: var(--secondary-text-color);
-            }
+        .icon-button.close {
+            width: 40px;
+            height: 40px;
+            margin-inline-end: -10px;
         }
-        .line {
+        ha-icon {
             display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            column-gap: 12px;
-            font-size: 13px;
-            line-height: 18px;
-            color: var(--secondary-text-color);
         }
+
+        /* The battery and the plan */
         .battery {
             position: relative;
             height: 36px;
             border-radius: 8px;
             overflow: hidden;
             box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            background: var(--plot-ground);
+            border: 1px solid var(--charge-border);
+            background: var(--charge-ground);
         }
         .battery > * {
             position: absolute;
@@ -1933,87 +2636,103 @@ var cardStyles = [
         .battery .level {
             left: 0;
             background: color-mix(in srgb, var(--charge-color) 55%, transparent);
+            transition: width var(--charge-slide);
         }
         .battery .added {
             background: repeating-linear-gradient(45deg, var(--charge-color) 0 5px, transparent 5px 10px);
             opacity: 0.4;
+            transition:
+                left var(--charge-slide),
+                width var(--charge-slide);
         }
         .battery .mark {
             width: 2px;
             margin-left: -2px;
             background: var(--primary-text-color);
+            transition: left var(--charge-slide);
         }
         .battery .figures {
             inset: 0;
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 10px;
             padding: 0 12px;
             font-size: 12px;
+            white-space: nowrap;
         }
         .battery .figures span {
             text-shadow: 0 0 3px var(--card-background-color, #fff);
         }
-        .battery .figures .away {
-            margin-left: auto;
-        }
         .battery .figures b {
             font-size: 15px;
         }
-        .progress .bar {
-            height: 8px;
-            margin-bottom: 6px;
-            border-radius: 4px;
-            overflow: hidden;
-            background: var(--plot-grid);
-        }
-        .progress .bar div {
-            height: 100%;
-            background: var(--charge-color);
-        }
-        .chart {
+        .plan-line {
             display: flex;
-            flex-direction: column;
-            flex: 1 0 ${CHART_HEIGHT + AXIS_HEIGHT}px;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            line-height: 18px;
+            white-space: nowrap;
+            color: var(--secondary-text-color);
         }
-        .chart .frame {
-            position: relative;
-            flex: 1 1 0;
-            min-height: 0;
-            display: flex;
+        .plan-line span {
+            flex: none;
         }
-        .strip .frame {
-            display: flex;
-            height: 40px;
-        }
-        .plot {
-            position: relative;
-            flex: 1 1 0;
+        .plan-line b {
             min-width: 0;
-            box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            border-radius: var(--plot-radius);
-            background: var(--plot-ground);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .progress {
+            height: 4px;
+            margin-top: 6px;
+            border-radius: 2px;
+            overflow: hidden;
+            background: var(--charge-track);
+        }
+        .progress div {
+            height: 100%;
+            border-radius: 2px;
+            background: var(--charge-color);
+            transition: width var(--charge-slide);
+        }
+
+        /* The charts. The plan's takes the room the rows leave over, unless a list does. */
+        .curve {
+            flex: 1 1 var(--chart);
+            min-height: 52px;
+        }
+        .strip {
+            flex: 1 0 ${STRIP}px;
+        }
+        ha-card.listed > .chart {
+            flex-grow: 0;
+        }
+        .quarters,
+        .days-plot,
+        .mini {
             cursor: crosshair;
             touch-action: pan-y;
         }
-        .plot svg {
+        .quarters svg {
             position: absolute;
-            inset: 0;
-            width: 100%;
+            inset: 0 ${PLOT_SIDE}px;
+            width: calc(100% - ${2 * PLOT_SIDE}px);
             height: 100%;
             display: block;
-            border-radius: calc(var(--plot-radius) - 1px);
+            overflow: visible;
         }
         /* Side by side without seams. */
         .strip rect {
             shape-rendering: crispEdges;
         }
-        .plot line {
+        .look-plot line,
+        .look-plot path {
             vector-effect: non-scaling-stroke;
         }
         .grid {
-            stroke: var(--plot-grid);
+            stroke: var(--charge-track);
         }
         .slot.planned {
             fill: var(--charge-color);
@@ -2023,6 +2742,10 @@ var cardStyles = [
         }
         .slot.idle {
             fill: var(--idle-color);
+        }
+        /* The price keeps the mode from charging. */
+        .slot.over {
+            fill: var(--over-color);
         }
         .slot.past {
             fill: var(--past-color);
@@ -2034,9 +2757,6 @@ var cardStyles = [
             stroke: var(--warning-color, #ffa600);
             stroke-width: 1.5;
             stroke-dasharray: 4 4;
-        }
-        .limit.cap {
-            stroke: var(--error-color, #db4437);
         }
         .deadline {
             stroke: var(--primary-text-color);
@@ -2051,92 +2771,60 @@ var cardStyles = [
             fill: var(--primary-text-color);
             opacity: 0.16;
         }
-        .axis {
-            position: relative;
-            box-sizing: border-box;
-            height: ${AXIS_HEIGHT}px;
-            padding-top: 4px;
-            font-size: 10.5px;
-            line-height: 14px;
-            color: var(--secondary-text-color);
-            font-variant-numeric: tabular-nums;
-        }
-        .axis span {
-            position: absolute;
-            transform: translateX(-50%);
-            white-space: nowrap;
-        }
-        .tip {
-            position: absolute;
-            top: 4px;
-            z-index: 1;
+        .strip-legend {
             display: flex;
-            flex-direction: column;
-            padding: 6px 8px;
-            border-radius: 8px;
-            background: var(--card-background-color, var(--ha-card-background));
-            border: 1px solid var(--divider-color);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            gap: 10px;
+            height: 18px;
+            overflow: hidden;
+            white-space: nowrap;
             font-size: 11px;
-            line-height: 15px;
-            color: var(--secondary-text-color);
-            pointer-events: none;
-            white-space: nowrap;
-        }
-        .legend {
-            display: flex;
-            flex-wrap: wrap;
-            column-gap: 14px;
-            /* Keeps its line when a mode has nothing to tell, so choosing one doesn't move the modes. */
-            min-height: 20px;
-            font-size: 12px;
-            line-height: 20px;
+            line-height: 18px;
             color: var(--secondary-text-color);
         }
-        .legend span {
+        .strip-legend > span {
             display: flex;
             align-items: center;
         }
-        .legend i {
+        .look-legend i,
+        .strip-legend i {
             flex: none;
-            margin-right: 6px;
+            margin-inline-end: 5px;
         }
-        .dot {
+        .mark-box {
             width: 10px;
             height: 10px;
             border-radius: 3px;
         }
-        .dot.planned {
+        .mark-box.planned {
             background: var(--charge-color);
         }
-        .dot.charged {
+        .mark-box.charged {
             background: var(--charged-color);
         }
         .dash {
             width: 14px;
             border-top: 1.5px dashed var(--warning-color, #ffa600);
         }
-        .dash.cap {
-            border-top-color: var(--error-color, #db4437);
-        }
         .stem {
             height: 10px;
             border-left: 2px solid var(--primary-text-color);
         }
-        .legend .ramp i {
+        .ramp i {
             width: 40px;
             height: 8px;
-            margin: 0 6px;
+            margin: 0 5px;
             border-radius: 3px;
             background: linear-gradient(to right in oklab, var(--success-color, #43a047), var(--error-color, #db4437));
         }
+
+        /* The modes */
         .modes {
             position: relative;
             display: flex;
             gap: 3px;
             padding: 3px;
             border-radius: 10px;
-            background: var(--plot-ground);
+            background: var(--charge-ground);
         }
         .modes button,
         .ghost > div {
@@ -2148,9 +2836,7 @@ var cardStyles = [
             min-width: 0;
             height: 36px;
             padding: 0 6px;
-            border: 0;
             border-radius: 8px;
-            background: none;
             font-size: 12px;
             /* The icon's height, so both are centred on the same pixels in any font. */
             line-height: 18px;
@@ -2159,8 +2845,8 @@ var cardStyles = [
             --mdc-icon-size: 18px;
         }
         .modes button.on {
-            color: var(--primary-text-color);
-            background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+            color: var(--primary-color);
+            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
         }
         .modes.off button {
             opacity: 0.38;
@@ -2180,33 +2866,355 @@ var cardStyles = [
         }
         .modes ha-icon {
             flex: none;
-            display: flex;
             width: 18px;
             height: 18px;
         }
-        .settings {
+        .setting {
             display: flex;
             align-items: center;
-            gap: 4px;
-            min-height: 44px;
-            padding: 6px 4px 6px 12px;
-            box-sizing: border-box;
-            border-radius: 10px;
-            background: var(--plot-ground);
+            height: 32px;
+            margin-top: -4px;
             font-size: 13px;
             line-height: 18px;
+            color: var(--secondary-text-color);
         }
-        .explanations {
+        .setting > span {
             flex: 1;
             min-width: 0;
+            /* From the modes' tray, whose corners would cut into a text at its edge. */
+            padding-inline-start: 10px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .gear {
+            margin-inline-end: -6px;
+        }
+
+        /* The figures */
+        .tiles {
+            position: relative;
             display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: ${TILE_GAP}px;
+        }
+        .tile {
+            display: flex;
             align-items: center;
+            gap: 8px;
+            min-width: 0;
+            height: ${TILE}px;
+            box-sizing: border-box;
+            padding: 6px 10px;
+            border-radius: 12px;
+            background: var(--charge-ground);
+            text-align: start;
         }
-        .explanations > span {
-            grid-area: 1 / 1;
+        /* The last of an odd number, with a popup after it or without. */
+        .tile:nth-child(odd):not(:has(+ .tile)) {
+            grid-column: 1 / -1;
         }
-        .unseen {
-            visibility: hidden;
+        ha-card.narrow .tile {
+            gap: 6px;
+            padding: 6px 8px;
+        }
+        .tile-text {
+            flex: 0 1 auto;
+            min-width: 0;
+        }
+        .tile-text > * {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .tile-text span {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .tile-text b {
+            font-size: 14px;
+            line-height: 20px;
+            font-weight: 400;
+        }
+        /* As wide in every tile, whatever its text. */
+        .mini {
+            flex: 0 0 clamp(36px, 100% - 84px, 120px);
+            height: 34px;
+            margin-inline-start: auto;
+        }
+        .mini svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .mini .area {
+            fill: var(--primary-color);
+            fill-opacity: 0.12;
+        }
+        .mini .trend {
+            fill: none;
+            stroke: var(--primary-color);
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+        }
+        .mini .at {
+            stroke: var(--secondary-text-color);
+            stroke-dasharray: 2 2;
+        }
+
+        /* The history */
+        .history-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--divider-color);
+        }
+        .days-label {
+            flex: none;
+            font-size: 12px;
+            color: var(--secondary-text-color);
+        }
+        .history {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: ${PART_GAP}px;
+            container-type: inline-size;
+        }
+        .history > * {
+            flex: none;
+        }
+        .totals {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+            gap: ${TILE_GAP}px;
+        }
+        .total {
+            min-width: 0;
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: var(--charge-ground);
+            white-space: nowrap;
+        }
+        .total > * {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .total span {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .total b {
+            font-size: 18px;
+            line-height: 28px;
+            font-weight: 400;
+        }
+        @container (max-width: 380px) {
+            .totals {
+                grid-auto-columns: auto;
+            }
+            .total {
+                padding-inline: 8px;
+            }
+            .total b {
+                font-size: 14px;
+            }
+        }
+        /* A charge's times on a 12-hour clock need more than the bars' column has here. */
+        @container (max-width: 316px) {
+            .charge .date {
+                width: 10px;
+            }
+        }
+        .day-chart {
+            height: ${HISTORY_CHART}px;
+        }
+        .field {
+            position: absolute;
+            inset: 0;
+        }
+        /* The bars end under the legend. */
+        .field.under-legend {
+            top: 24px;
+        }
+        .rule-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--charge-track);
+        }
+        .bars {
+            position: absolute;
+            inset: 0 ${PLOT_SIDE}px;
+            display: flex;
+        }
+        .bar {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 0 1px;
+            display: flex;
+            align-items: flex-end;
+        }
+        .bar.on {
+            background: var(--charge-lit);
+        }
+        .bar div {
+            width: 100%;
+            border-radius: 3px 3px 0 0;
+            transition:
+                height var(--charge-slide),
+                background-color var(--charge-slide);
+        }
+        .days {
+            flex: 1 1 auto;
+            min-height: ${LIST_LEAST}px;
+            /* Room for the lit line and its focus ring at the start. The end has the scrollbar's. */
+            margin-inline-start: -6px;
+            padding-inline-start: 6px;
+        }
+        .day + .day {
+            border-top: 1px solid var(--divider-color);
+        }
+        .day > button,
+        .charge {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: start;
+            font-variant-numeric: tabular-nums;
+        }
+        .day > button {
+            position: relative;
+            height: 40px;
+            font-size: 13px;
+            color: var(--primary-text-color);
+        }
+        .day > button::after {
+            content: "";
+            position: absolute;
+            inset: 2px -4px;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+        .day > button:focus-visible {
+            outline: none;
+        }
+        .day > button:focus-visible::after {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+        }
+        .date {
+            flex: none;
+            width: 42px;
+        }
+        .day-bar {
+            flex: 1 1 0;
+            min-width: 0;
+            white-space: nowrap;
+        }
+        .day-bar i {
+            display: block;
+            height: 4px;
+            border-radius: 2px;
+        }
+        .amount {
+            flex: none;
+            width: 60px;
+            text-align: end;
+            white-space: nowrap;
+        }
+        .chevron {
+            flex: none;
+            display: flex;
+            justify-content: center;
+            width: 15px;
+            height: 20px;
+            overflow: hidden;
+            color: var(--secondary-text-color);
+            --mdc-icon-size: 20px;
+        }
+        .chevron ha-icon {
+            flex: none;
+            transition: transform var(--charge-fold);
+        }
+        .day.open .chevron ha-icon {
+            transform: rotate(90deg);
+        }
+        .fold {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows var(--charge-fold);
+        }
+        .day.open .fold {
+            grid-template-rows: 1fr;
+        }
+        .fold > div {
+            min-height: 0;
+            overflow: hidden;
+        }
+        .charge {
+            font-size: 12px;
+            line-height: 24px;
+            color: var(--secondary-text-color);
+        }
+        .charge:last-child {
+            padding-bottom: 8px;
+        }
+
+        /* The popups */
+        .popup {
+            position: fixed;
+            /* Placed over the card by the shared placeDialog(). */
+            inset: auto;
+            margin: 0;
+            box-sizing: border-box;
+            max-height: calc(100dvh - 16px);
+            padding: 0;
+            overflow: hidden;
+            border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+            border-radius: var(--ha-card-border-radius, 12px);
+            background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
+            color: var(--primary-text-color);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
+        }
+        .popup[open] {
+            display: flex;
+        }
+        .popup::backdrop {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .popup-content {
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: ${PART_GAP}px;
+            padding: 16px;
+            box-sizing: border-box;
+        }
+        .popup-content > :not(.history) {
+            flex: none;
+        }
+        .popup-content > .history {
+            flex: 0 1 auto;
+        }
+        .explanation {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
         }
         .row {
             display: flex;
@@ -2218,36 +3226,52 @@ var cardStyles = [
             box-sizing: border-box;
             font-size: 13px;
         }
-        .row > span:first-child:not(.choice) {
+        .row > span:first-child {
             flex: 1;
             color: var(--secondary-text-color);
         }
         .row + .row {
-            border-top: 1px solid var(--plot-grid);
+            border-top: 1px solid var(--charge-track);
         }
         .note {
             padding-bottom: 10px;
             font-size: 12px;
             color: var(--secondary-text-color);
         }
-        .choice {
+        .segments {
             display: flex;
-            flex: 1;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .choice button {
-            flex: 1 1 auto;
-            padding: 6px 8px;
+            height: 28px;
+            box-sizing: border-box;
             border: 1px solid var(--divider-color);
-            border-radius: 8px;
-            background: none;
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .row .segments {
+            flex: 0 1 190px;
+        }
+        .segment {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 0 6px;
             font-size: 12px;
+            line-height: 16px;
             color: var(--secondary-text-color);
         }
-        .choice button.on {
-            color: var(--primary-text-color);
-            background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+        .segment span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .segment.on {
+            color: var(--primary-color);
+            font-weight: 500;
+            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+        }
+        /* Inside the control, which clips. An outer ring would lose its sides. */
+        .segment:focus-visible {
+            outline-offset: -2px;
+            border-radius: 14px;
         }
         select,
         input[type="time"] {
@@ -2278,7 +3302,7 @@ var cardStyles = [
             right: 8px;
             top: 0;
             bottom: 0;
-            display: flex;
+            height: auto;
             align-items: center;
             color: var(--secondary-text-color);
             pointer-events: none;
@@ -2306,287 +3330,188 @@ var cardStyles = [
             color: var(--secondary-text-color);
         }
         .stepper button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
             width: 32px;
             height: 32px;
-            padding: 0;
             border: 1px solid var(--divider-color);
             border-radius: 8px;
-            background: none;
             --mdc-icon-size: 18px;
         }
         .stepper button:disabled {
             opacity: 0.4;
-            cursor: default;
-        }
-        .facts {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        .fact {
-            position: relative;
-            flex: 1 1 64px;
-            min-width: 0;
-            padding: 6px 8px;
-            box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            border-radius: var(--plot-radius);
-            background: var(--plot-ground);
-            text-align: left;
-            font-size: 11px;
-            line-height: 15px;
-            color: var(--primary-text-color);
-        }
-        /*
-         * As wide as the widest value, at least a long word of an entity's name, and at most half the line, where a longer
-         * value is cut. Four are in a line only where they all fit, otherwise two and two.
-         */
-        .facts.named,
-        .facts.four {
-            --basis: min(var(--tile, 98px), 50% - 4px);
-        }
-        .facts.named .fact {
-            flex-basis: var(--basis);
-        }
-        .facts.four .fact {
-            flex-basis: clamp(var(--basis), (4 * var(--basis) + 24px - 100%) * 999, 40%);
-        }
-        .fact b,
-        .fact span {
-            position: relative;
-            display: block;
-            overflow: hidden;
-        }
-        .fact b {
-            white-space: nowrap;
-            text-overflow: ellipsis;
-        }
-        .fact span {
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
-            overflow-wrap: anywhere;
-        }
-        .fact b {
-            font-size: 14px;
-            line-height: 19px;
-            font-variant-numeric: tabular-nums;
-        }
-        /* The name keeps its room, so the tile stays as it is while a moment is in its place. */
-        .fact .covered {
-            color: transparent;
-        }
-        .fact .covered::after {
-            content: attr(data-when);
-            position: absolute;
-            top: 0;
-            left: 0;
-            white-space: nowrap;
-            color: var(--primary-text-color);
-        }
-        .trend {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            border-radius: calc(var(--plot-radius) - 1px);
-        }
-        .trend * {
-            vector-effect: non-scaling-stroke;
-        }
-        .trend .area {
-            fill: var(--primary-color);
-            fill-opacity: 0.1;
-        }
-        .trend .line {
-            fill: none;
-            stroke: var(--primary-color);
-            stroke-opacity: 0.45;
-            stroke-width: 1.5;
-            stroke-linejoin: round;
-        }
-        .trend .at {
-            stroke: var(--secondary-text-color);
-            stroke-dasharray: 2 2;
-        }
-        .history-title {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            font-size: 16px;
-            font-weight: 500;
-        }
-        .history-title > span:not(.title) {
-            font-size: 12px;
-            font-weight: 400;
-            color: var(--secondary-text-color);
-        }
-        .history-title .title {
-            flex: 1;
-        }
-        /* Nothing is above it when the other parts are switched off. */
-        .ruled:not(:first-child) {
-            padding-top: 12px;
-            border-top: 1px solid var(--divider-color);
-        }
-        .day-bars {
-            position: relative;
-            cursor: crosshair;
-            touch-action: pan-y;
-            display: flex;
-            align-items: flex-end;
-            gap: 2px;
-            height: 92px;
-            padding: 4px 4px 0;
-            box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            border-radius: var(--plot-radius);
-            background: linear-gradient(var(--plot-grid), var(--plot-grid)) 0 50% / 100% 1px no-repeat var(--plot-ground);
-        }
-        .day {
-            flex: 1 1 0;
-            height: 100%;
-            display: flex;
-            align-items: flex-end;
-        }
-        .day.on {
-            background: var(--plot-grid);
-        }
-        .day div {
-            width: 100%;
-            border-radius: 3px 3px 0 0;
-        }
-        .day-axis {
-            display: flex;
-            justify-content: space-between;
-            gap: 8px;
-            padding-top: 4px;
-            font-size: 10.5px;
-            line-height: 14px;
-            color: var(--secondary-text-color);
-        }
-        .sessions {
-            display: grid;
-            grid-template-columns: auto 1fr auto auto;
-            column-gap: 12px;
-            font-size: 12px;
-            color: var(--secondary-text-color);
-            font-variant-numeric: tabular-nums;
-        }
-        .charge {
-            display: grid;
-            grid-column: 1 / -1;
-            grid-template-columns: subgrid;
-            row-gap: 3px;
-            padding: 5px 0;
-        }
-        .amount {
-            text-align: right;
-            color: var(--primary-text-color);
-        }
-        .charge i {
-            grid-column: 1 / -1;
-            height: 4px;
-            border-radius: 2px;
-        }
-        dialog {
-            box-sizing: border-box;
-            width: min(460px, calc(100vw - 32px));
-            max-height: calc(100vh - 32px);
-            padding: 0;
-            border: 0;
-            border-radius: var(--ha-dialog-border-radius, 24px);
-            background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
-            color: var(--primary-text-color);
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-        }
-        dialog::backdrop {
-            background: rgba(0, 0, 0, 0.6);
         }
         .take {
-            width: 100%;
-            margin-top: 12px;
-            padding: 8px;
-            border: 0;
-            border-radius: 8px;
+            align-self: flex-end;
+            height: 32px;
+            padding: 0 16px;
+            border-radius: 999px;
             background: var(--primary-color);
             color: var(--text-primary-color, #fff);
-            font: inherit;
             font-size: 13px;
         }
-        .dialog-content {
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
-            padding: 20px;
+
+        /* A tap would leave it on. */
+        @media (hover: hover) {
+            .icon-button:hover {
+                color: var(--primary-text-color);
+                background: var(--charge-lit);
+            }
+            .modes button:not(.on):not(:disabled):hover,
+            .segment:not(.on):hover {
+                color: var(--primary-text-color);
+            }
+            button.tile:hover,
+            .day > button:hover::after {
+                background: var(--charge-lit);
+            }
+            .day > button:hover .chevron {
+                color: var(--primary-text-color);
+            }
+            .stepper button:not(:disabled):hover,
+            select:hover,
+            input[type="time"]:hover {
+                border-color: var(--secondary-text-color);
+            }
+            .take:hover {
+                filter: brightness(1.1);
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            ha-card.sliding {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+
+        /* As high as the window lets it be, as a whole card is mostly charts, which are no use cut. */
+        .look-dialog {
+            padding: 0;
+            max-height: calc(100dvh - 16px);
+            overflow: auto;
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 40%, transparent) transparent;
+        }
+        .look-dialog > * {
+            flex: none;
+            width: 100%;
+        }
+        /* The whole card in the dialog draws no frame of its own, as the dialog is its card. Set on the card, not on the
+           dialog, whose own background reads the same variable. */
+        :host([in-dialog]) ha-card {
+            --ha-card-border-width: 0;
+            --ha-card-box-shadow: none;
+            --ha-card-background: transparent;
         }
     `
 ];
 
 // src/ev-charge-card.ts
 var READ_MS = 6e4;
+var RETRY_MS = 1e4;
 var PENDING_MS = 3e3;
 var TRENDS_MS = 6e5;
-var LISTED = 30;
+var NARROW_PX = 400;
+var SLIDE_MS = 1e3;
+var BEYOND = 100;
+var DASH = "\u2013";
+var OWN_OPTIONS = ["layout", "rows", "height", "grid_options", "layout_options"];
 var MODE_ICONS = {
   price: "mdi:cash-clock",
   always: "mdi:lightning-bolt",
   blocked: "mdi:cancel",
   scheduled: "mdi:calendar-clock"
 };
-var TILE_WIDTH = 98;
-var TILE_EDGES = 18;
 var EvChargeCard = class extends i4 {
   constructor() {
-    super();
+    super(...arguments);
     this.sessionsFailed = false;
     this.now = Date.now();
+    this.openDays = /* @__PURE__ */ new Set();
+    this.sliding = false;
     this.trends = /* @__PURE__ */ new Map();
     this.modeForm = "both";
     this.pending = {};
-    this.filled = 0;
     this.headroom = 0;
-    this.topped = false;
+    this.narrow = false;
+    this.lineFit = { rest: "words", label: true };
     /** Counts the reads started, so an answer that a later read has overtaken is dropped. */
     this.reads = 0;
-    /** The entities and hours the lines were last read for, and when. */
+    this.askedAt = 0;
+    /** The entities and hours the charts were last read for, and when. */
     this.trendsOf = "";
     this.trendsAt = 0;
-    this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
+    /** Whether the charger has a battery level, kept through a moment its status can't be read. */
+    this.hasBattery = true;
+    this.gestures = /* @__PURE__ */ new Map();
+    /** Set while a touch on a figure's chart shows its popup, so the touch isn't also a tap on the figure. */
+    this.chartTouched = false;
+    // Measured at once, not in the next frame, so a resized card is never painted half settled.
+    this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measure());
     this.outside = (event) => {
-      const inside = (name) => event.composedPath().some((target) => target.classList?.contains(name));
-      if (this.pointed !== void 0 && !inside("plot")) {
+      const inside = (name) => event.composedPath().some((target) => target instanceof Element && target.matches(name) && this.renderRoot.contains(target));
+      if (this.pointed !== void 0 && !inside(".quarters")) {
         this.pointed = void 0;
       }
-      if (this.pointedDay !== void 0 && !inside("day-bars")) {
+      if (this.pointedDay !== void 0 && !inside(".days-plot")) {
         this.pointedDay = void 0;
       }
+      if (this.pointedFigure !== void 0 && !inside(".mini")) {
+        this.pointedFigure = void 0;
+      }
     };
-    this.openLimits = async () => {
-      this.dialog = "limits";
-      await this.updateComplete;
-      this.renderRoot.querySelector("dialog")?.showModal();
+    this.openWhole = () => {
+      const dialog = this.renderRoot.querySelector(".look-dialog");
+      if (!dialog || dialog.open || !this.config) {
+        return;
+      }
+      const inner = document.createElement("ev-charge-card");
+      inner.setConfig(
+        Object.fromEntries(Object.entries(this.config).filter(([key]) => !OWN_OPTIONS.includes(key)))
+      );
+      inner.charger = this.charger;
+      inner.trends = this.trends;
+      inner.hasBattery = this.hasBattery;
+      inner.hass = this.hass;
+      inner.toggleAttribute("in-dialog", true);
+      this.inner = inner;
+      dialog.replaceChildren(inner);
+      this.openOver(dialog);
+      void inner.updateComplete.then(this.place);
     };
-    this.openSettings = async () => {
-      this.dialog = "settings";
-      await this.updateComplete;
-      this.renderRoot.querySelector("dialog")?.showModal();
+    this.place = () => {
+      const dialog = this.renderRoot.querySelector("dialog[open]");
+      const card = this.renderRoot.querySelector("ha-card");
+      if (dialog && card) {
+        placeDialog(dialog, card);
+      }
     };
-    this.openHistory = async () => {
-      this.dialog = "history";
-      void this.readSessions();
-      await this.updateComplete;
-      this.renderRoot.querySelector("dialog")?.showModal();
+    this.dialogResizes = new ResizeObserver(this.place);
+    this.wholeClosed = () => {
+      this.stopFollowing();
+      this.renderRoot.querySelector(".look-dialog")?.replaceChildren();
+      this.inner = void 0;
+      this.renderRoot.querySelector(".look-line")?.focus();
+    };
+    /** A tap on the backdrop, outside the dialog's box, closes it. */
+    this.wholeClicked = (event) => {
+      const dialog = event.currentTarget;
+      const box = dialog.getBoundingClientRect();
+      const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+      if (event.target === dialog && outside) {
+        dialog.close();
+      }
+    };
+    this.slid = (event) => {
+      if (event.propertyName === "grid-template-rows" && event.target === event.currentTarget) {
+        this.slideEnded(event.currentTarget.closest(".day"));
+      }
     };
     this.closeDialog = () => {
-      this.renderRoot.querySelector("dialog")?.close();
+      this.renderRoot.querySelector(".popup")?.close();
     };
-    new ScrollFade(
-      this,
-      () => this.held() ? [...this.renderRoot.querySelectorAll(".body")] : [],
-      () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR)
-    );
   }
   static getConfigElement() {
     return document.createElement("ev-charge-card-editor");
@@ -2601,26 +3526,22 @@ var EvChargeCard = class extends i4 {
     }
   }
   setConfig(config) {
-    const fail = (key) => new Error(translate(browserLanguage(), `common.${key}`));
+    const fail = (key, options = "") => new Error(translate(browserLanguage(), `common.${key}`).replace("{options}", options));
     if (!config) {
       throw fail("invalid_configuration");
     }
-    if (!validHeight(config)) {
-      throw fail("invalid_height");
+    const known = (value, values) => value === void 0 || value === null || values.includes(value);
+    const strange = [
+      ...known(config.layout, LAYOUTS) ? [] : ["layout"],
+      ...known(config.chart, CHARTS) ? [] : ["chart"],
+      ...known(config.chart_rows, CHART_ROWS) ? [] : ["chart_rows"],
+      ...known(config.history, HISTORIES) ? [] : ["history"]
+    ];
+    if (strange.length) {
+      throw fail("invalid_option", strange.join(", "));
     }
-    if (!validRowStep(config)) {
-      throw fail("invalid_row_step");
-    }
-    if (!validScrollIndicator(config)) {
-      throw fail("invalid_scroll_indicator");
-    }
-    if (config.style != null && !LAYOUTS.includes(config.style)) {
-      throw fail("invalid_style");
-    }
-    if (config.history != null && !HISTORIES.includes(config.history)) {
-      throw fail("invalid_history");
-    }
-    if (config.history_days != null && !(Number.isInteger(config.history_days) && config.history_days >= 1 && config.history_days <= 60)) {
+    const days = config.history_days;
+    if (days != null && !(Number.isInteger(days) && days >= 1 && days <= MAX_HISTORY_DAYS)) {
       throw fail("invalid_history_days");
     }
     if (config.car_entities != null && !Array.isArray(config.car_entities)) {
@@ -2631,6 +3552,10 @@ var EvChargeCard = class extends i4 {
     )) {
       throw fail("invalid_chart_hours");
     }
+    const least = rowsFor(this.leastHeight(config, LEAST_TRAITS));
+    if (!validRows(config, least) || !validHeight(config, least) || !validListRows(config)) {
+      throw new Error(fail("invalid_size", String(least)).message.replace("{pixels}", String(rowsHeight(least))));
+    }
     if (config.charger !== this.config?.charger) {
       this.reads++;
       this.charger = void 0;
@@ -2640,42 +3565,105 @@ var EvChargeCard = class extends i4 {
       this.failed = void 0;
       this.pointed = void 0;
       this.pointedDay = void 0;
+      this.openDays = /* @__PURE__ */ new Set();
+      this.hasBattery = true;
     }
     this.config = config;
   }
+  // ---- The height ----
   /** In units of 50 px, for a masonry view. */
   getCardSize() {
-    return heightCardSize(this.config ?? {}, 8, MINIMUM_HEIGHT);
+    const rows = gridRows(this.config ?? {});
+    return Math.ceil((this.isLine() ? 56 : rows ? rows * 64 - 8 : this.ownHeight()) / 50);
   }
-  /** The chart and the modes need about a phone's section, so the card takes a whole section. */
+  /**
+   * The chart and the modes need about a phone's section, so the card takes a whole section. Left to itself it has rows
+   * by its settings, so it asks for none, which fits the cell to it.
+   */
   getGridOptions() {
-    return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(MINIMUM_HEIGHT) };
+    const columns = { columns: 12, min_columns: 12 };
+    if (this.isLine()) {
+      return { ...columns, rows: 1, min_rows: 1, max_rows: 1 };
+    }
+    const rows = gridRows(this.config ?? {});
+    return { ...columns, ...rows ? { rows } : {}, min_rows: rowsFor(this.leastHeight(this.config ?? { type: "" }, this.traits())) };
   }
+  isLine() {
+    return this.config?.layout === "line";
+  }
+  /** Until the charger is read it is taken to have everything, which most do. */
+  traits() {
+    const { charger } = this;
+    return {
+      battery: this.hasBattery,
+      forecast: charger?.forecast ?? true,
+      counted: charger?.counts_energy ?? true,
+      priced: charger ? charger.price_kind !== "none" : true
+    };
+  }
+  leastHeight(config, traits) {
+    const list = historyPlace(config) === "card";
+    return contentHeight(partHeights(config, traits, false, "least"), list) + (list ? LIST_LEAST : 0);
+  }
+  /** Whether the history in the card has days to list, or may have until it is read. */
+  hasList() {
+    return historyPlace(this.config) === "card" && (this.sessions === void 0 ? !this.sessionsFailed : this.shownSessions().length > 0);
+  }
+  /** What the days take in the card, up to `list_rows`. */
+  listed() {
+    const most = listHeight(this.config ?? {});
+    return this.sessions ? Math.min(daysHeight(this.chargeDays(), this.openDays), most) : most;
+  }
+  /** What the card's parts take, its list included. */
+  content() {
+    const list = this.hasList();
+    const empty = historyPlace(this.config) === "card" && !list;
+    return contentHeight(partHeights(this.config ?? { type: "" }, this.traits(), empty), list) + (list ? this.listed() : 0);
+  }
+  ownHeight() {
+    return wholeRowsFor(this.content());
+  }
+  /** Whether the card's height is set from outside: rows of the layout tab, or its own `rows` or `height`. */
+  held() {
+    return !this.isLine() && heightStyle(this.config ?? {}, this.layout) !== "";
+  }
+  // ---- The card's life ----
   connectedCallback() {
     super.connectedCallback();
     this.timer = window.setInterval(() => {
-      this.now = Date.now();
+      const now = Date.now();
+      if (now - this.askedAt < (this.failed ? RETRY_MS : READ_MS) - 1e3) {
+        return;
+      }
+      this.now = now;
       void this.read();
       if (this.now - this.trendsAt >= TRENDS_MS) {
         void this.readTrends();
       }
-    }, READ_MS);
+    }, RETRY_MS);
     window.addEventListener("pointerdown", this.outside);
     if (this.hasUpdated) {
       this.now = Date.now();
       void this.read();
       void this.readTrends();
+      this.requestUpdate();
     }
   }
   disconnectedCallback() {
     super.disconnectedCallback();
     window.clearInterval(this.timer);
+    window.clearTimeout(this.slideTimer);
     window.removeEventListener("pointerdown", this.outside);
+    this.stopFollowing();
+    this.renderRoot.querySelector("dialog[open]")?.close();
     this.resizes?.disconnect();
-    cancelAnimationFrame(this.frame ?? 0);
+    this.observed = void 0;
+    this.gestures.forEach((gestures) => gestures.dispose());
+    this.gestures.clear();
     this.pointed = void 0;
     this.pointedDay = void 0;
     this.pointedFigure = void 0;
+    this.sliding = false;
     this.dialog = void 0;
   }
   /** Home Assistant hands over a new `hass` on every state change, most of which the card doesn't show. */
@@ -2698,6 +3686,10 @@ var EvChargeCard = class extends i4 {
       this.now = Date.now();
       void this.read();
     }
+    const targets = this.attribute("targets");
+    if (targets) {
+      this.hasBattery = this.soc() !== void 0 || targets.percent !== void 0;
+    }
     const hours = this.trendHours();
     if (this.hass && JSON.stringify([...hours]) !== this.trendsOf) {
       this.pointedFigure = void 0;
@@ -2718,54 +3710,91 @@ var EvChargeCard = class extends i4 {
       );
     }
   }
+  updated(changed) {
+    if (this.inner && changed.has("hass")) {
+      this.inner.hass = this.hass;
+    }
+    const card = this.renderRoot.querySelector("ha-card");
+    if (card && this.isConnected && card !== this.observed) {
+      this.resizes?.disconnect();
+      this.resizes?.observe(card, { box: "border-box" });
+      this.observed = card;
+    }
+    markBar(this, this.renderRoot.querySelector(".look-scroll"));
+    this.measure();
+    if (changed.has("config") && this.charger && historyPlace(this.config) === "card" && !this.sessions) {
+      void this.readSessions();
+    }
+  }
+  /** What follows the card's width: its padding, what the modes show on their one line, and how the line and the legend fit. */
+  measure() {
+    const card = this.renderRoot.querySelector("ha-card");
+    if (!card?.offsetWidth) {
+      return;
+    }
+    this.narrow = card.offsetWidth < NARROW_PX;
+    const modes = card.querySelector(".modes");
+    if (modes) {
+      const room = modes.clientWidth - 6;
+      const fits = [...modes.querySelectorAll(".ghost")].find((ghost) => ghost.offsetWidth <= room);
+      this.modeForm = fits?.dataset.form ?? "icon";
+    }
+    if (this.isLine()) {
+      const fit = measureLine(card, this.lineFit);
+      if (fit.rest !== this.lineFit.rest) {
+        this.lineFit = fit;
+      }
+      return;
+    }
+    const scale = card.getBoundingClientRect().width / card.offsetWidth;
+    const plot = card.querySelector(".curve .look-plot");
+    this.headroom = fitLegend(plot?.querySelector(".look-legend") ?? null, plot, scale, true).share;
+    for (const days of card.querySelectorAll(".days-plot")) {
+      fitLegend(days.querySelector(".look-legend"), days, scale);
+    }
+    const grows = card.querySelector(":scope > .chart, :scope > .history .days") !== null;
+    const gaps = partHeights(this.config ?? { type: "" }, this.traits(), !this.hasList()).length - 1;
+    card.style.setProperty("--gap-grows", `${grows ? 0 : gapGrowth(card.offsetHeight - this.content(), gaps)}px`);
+    card.style.overflowY = card.offsetHeight < this.leastHeight(this.config ?? { type: "" }, this.traits()) ? "auto" : "";
+  }
+  // ---- Drawing ----
   render() {
-    if (!this.hass || !this.config) {
+    const { config, charger } = this;
+    if (!this.hass || !config) {
       return A;
     }
-    const message = !this.config.charger ? "no_charger" : !this.charger ? this.failed ?? "" : void 0;
-    if (message !== void 0) {
-      return b2`<ha-card class=${this.cardClass()} style=${this.cardStyle()}
-                ><div class="content">
-                    <div class="body"><div class="part message">${message ? this.text(`common.${message}`) : A}</div></div>
-                </div></ha-card
-            >`;
-    }
-    return this.card(this.charger);
+    const message = !config.charger ? "no_charger" : charger ? void 0 : this.failed ?? "";
+    const line = this.isLine();
+    const height = line ? "height: 56px" : heightStyle(config, this.layout) || `height: ${this.ownHeight()}px`;
+    const classes = [
+      ...this.narrow ? ["narrow"] : [],
+      ...line ? ["line"] : [],
+      ...this.held() ? ["held"] : [],
+      ...this.hasList() ? ["listed"] : [],
+      ...this.sliding ? ["sliding", "look-sliding"] : []
+    ];
+    return b2`<ha-card class=${classes.join(" ")} style=${height}>
+            ${charger && message === void 0 ? line ? this.line(charger) : this.whole(charger) : b2`<div class="message">${message ? this.text(`common.${message}`) : A}</div>`}
+        </ha-card>`;
   }
-  card(charger) {
-    const battery = this.shows("show_battery") && this.soc() !== void 0;
-    const strip = this.config.style === "timeline" || !charger.forecast;
+  whole(charger) {
     const list = slots(charger, this.now, this.zone());
     const charging = this.entity("status")?.state === "charging";
+    const battery = this.shows("show_battery") && this.hasBattery;
     return b2`
-            <ha-card class=${this.cardClass()} style=${this.cardStyle()}>
-                <div class="content">
-                    ${this.header(charger)}
-                    <div class="body">
-                        ${battery ? this.battery(charger) : A}
-                        ${charging && this.shows("show_progress") ? this.progress(charger, battery) : A}
-                        ${!charging && this.shows("show_plan") ? this.plan(charger) : A}
-                        ${this.shows("show_chart") ? strip ? this.strip(charger, list) : this.curve(charger, list) : A}
-                        ${strip && this.shows("show_chart") && this.shows("show_legend") ? b2`<div class="part legend">${this.legend(charger, list, strip)}</div>` : A}
-                        ${this.shows("show_modes") ? this.modes() : A}
-                        ${this.shows("show_settings") ? this.settings(charger) : A} ${this.shows("show_car") ? this.car() : A}
-                        ${this.shows("show_session") ? this.session(charger, charging) : A}
-                        ${this.place() === "card" ? b2`<div class="part history-title ruled">${this.text("card.charges")}${this.daysLabel()}</div>
-                                      ${this.history(charger)}` : A}
-                    </div>
-                </div>
-                ${this.dialog === "history" ? this.historyDialog(charger) : A}
-                ${this.dialog === "settings" ? this.settingsDialog() : A}
-                ${this.dialog === "limits" ? this.limitsDialog(charger) : A}
-            </ha-card>
+            ${this.header(charger)} ${battery ? this.battery(charger) : A}
+            ${this.shows("show_plan") ? this.plan(charger, charging, battery) : A}
+            ${this.shows("show_chart") ? overPrices(this.config, this.traits()) ? this.curve(charger, list) : this.strip(charger, list) : A}
+            ${this.shows("show_modes") ? this.modes() : A} ${this.shows("show_settings") ? this.settings(charger) : A}
+            ${this.shows("show_car") ? this.car() : A} ${this.shows("show_session") ? this.session(charger, charging) : A}
+            ${historyPlace(this.config) === "card" ? b2`<div class="history-title"><span class="look-title">${this.text("card.charges")}</span>${this.daysLabel()}</div>
+                          ${this.history(charger)}` : A}
+            ${this.dialog === "history" ? this.popup(this.text("card.charges"), this.history(charger), this.daysLabel()) : A}
+            ${this.dialog === "settings" ? this.settingsDialog(charger) : A}
         `;
   }
-  /** Where the history is, if it is shown. */
-  place() {
-    return this.shows("show_history") ? this.config?.history ?? "card" : void 0;
-  }
   shows(part) {
-    return this.config?.[part] ?? true;
+    return showsPart(this.config, part);
   }
   entity(key) {
     const id = this.charger?.entities[key];
@@ -2786,43 +3815,10 @@ var EvChargeCard = class extends i4 {
     const value = this.pending[entity.entity_id] ?? Number.parseFloat(entity.state);
     return Number.isFinite(value) ? value : void 0;
   }
-  // The header
-  header(charger) {
-    const enabled = this.entity("enabled");
-    const power = enabled ? b2`<button
-                  type="button"
-                  class="icon-button power ${this.off() ? "" : "on"}"
-                  title=${this.text(this.off() ? "card.turn_on" : "card.turn_off")}
-                  aria-label=${this.text(this.off() ? "card.turn_on" : "card.turn_off")}
-                  aria-pressed=${!this.off()}
-                  @click=${() => void this.call("enabled", "switch", this.off() ? "turn_on" : "turn_off", {})}
-              >
-                  <ha-icon icon="mdi:power-standby"></ha-icon>
-              </button>` : A;
-    const history = this.place() === "button" ? b2`<button
-                      type="button"
-                      class="icon-button"
-                      title=${this.text("card.history")}
-                      aria-label=${this.text("card.history")}
-                      @click=${this.openHistory}
-                  >
-                      <ha-icon icon="mdi:history"></ha-icon>
-                  </button>` : A;
-    const limits = this.entity("limit") || this.entity("hard_limit") ? b2`<button
-                      type="button"
-                      class="icon-button"
-                      title=${this.text("card.limits")}
-                      aria-label=${this.text("card.limits")}
-                      @click=${this.openLimits}
-                  >
-                      <ha-icon icon="mdi:cog-outline"></ha-icon>
-                  </button>` : A;
-    const buttons = b2`${power}${limits}${history}`;
-    if (!this.shows("show_status")) {
-      return power === A && limits === A && history === A ? A : b2`<div class="part header bare"><span class="name">${charger.name}</span>${buttons}</div>`;
-    }
+  // ---- The header ----
+  said(charger) {
     const status = this.entity("status")?.state ?? "unavailable";
-    const said = sentence(
+    return sentence(
       {
         status: status === "unknown" ? "unavailable" : status,
         mode: this.entity("mode")?.state ?? "always",
@@ -2830,8 +3826,8 @@ var EvChargeCard = class extends i4 {
         afterBlocked: this.entity("after_blocked")?.state,
         reason: this.entity("problem")?.attributes.reason,
         reachable: this.attribute("reachable"),
-        limit: this.value("limit"),
-        hardLimit: this.value("hard_limit"),
+        limit: this.limit(),
+        target: this.targetText(),
         charger: this.attribute("charger")
       },
       charger,
@@ -2840,10 +3836,41 @@ var EvChargeCard = class extends i4 {
       (at) => this.time(at),
       (value, digits) => this.number(value, 0, digits)
     );
-    return b2`<div class="part header" style="--tone: var(--${said.color}-color)">
-            <div class="disc"><ha-icon .icon=${said.icon}></ha-icon></div>
-            <div class="said" role="status"><b>${said.title}</b>${said.detail ? b2`<span>${said.detail}</span>` : A}</div>
-            ${buttons}
+  }
+  iconButton(icon, label, act, kind = "", pressed) {
+    return b2`<button
+            type="button"
+            class="icon-button ${kind}"
+            title=${label}
+            aria-label=${label}
+            aria-pressed=${pressed ?? A}
+            @click=${act}
+        >
+            <ha-icon .icon=${icon}></ha-icon>
+        </button>`;
+  }
+  header(charger) {
+    const off = this.off();
+    const buttons = b2`<span class="buttons">
+            ${this.entity("enabled") ? this.iconButton(
+      "mdi:power-standby",
+      this.text(off ? "card.turn_on" : "card.turn_off"),
+      () => void this.call("enabled", "switch", off ? "turn_on" : "turn_off", {}),
+      off ? "" : "on",
+      !off
+    ) : A}
+            ${historyPlace(this.config) === "button" ? this.iconButton("mdi:history", this.text("card.history"), () => void this.openDialog("history")) : A}
+        </span>`;
+    if (!this.shows("show_status")) {
+      return b2`<div class="look-header"><span class="look-title" title=${charger.name}>${charger.name}</span>${buttons}</div>`;
+    }
+    const said = this.said(charger);
+    return b2`<div class="head" style="--look-state: ${said.color}">
+            <div class="look-header">
+                <div class="look-disc"><ha-icon .icon=${said.icon}></ha-icon></div>
+                <span class="look-title" role="status" title=${said.title}>${said.title}</span>${buttons}
+            </div>
+            <div class="look-sub" title=${said.detail ?? A}>${said.detail ?? A}</div>
         </div>`;
   }
   /** Whether the integration is turned off, when it leaves the charger alone. */
@@ -2852,121 +3879,155 @@ var EvChargeCard = class extends i4 {
   }
   battery(charger) {
     const soc = this.soc();
-    if (soc === void 0) {
-      return A;
-    }
     const planned = this.attribute("planned_energy");
-    const added = typeof planned === "number" && charger.capacity ? Math.min(100 - soc, planned / charger.capacity * 100) : 0;
+    const added = soc !== void 0 && typeof planned === "number" && charger.capacity ? Math.min(100 - soc, planned / charger.capacity * 100) : 0;
     const targeted = !this.off() && this.entity("mode")?.state === "scheduled" && this.entity("schedule")?.state === "ready_by" && this.entity("target")?.state === "percent";
     const target = targeted ? this.value("target_percent") : void 0;
     return b2`<div
-            class="part battery"
+            class="battery"
             role="meter"
             aria-label=${this.text("card.battery")}
             aria-valuemin="0"
             aria-valuemax="100"
-            aria-valuenow=${Math.round(soc)}
+            aria-valuenow=${soc === void 0 ? A : Math.round(soc)}
         >
-            <div class="level" style="width: ${soc}%"></div>
-            ${added > 0 ? b2`<div class="added" style="left: ${soc}%; width: ${added}%"></div>` : A}
+            <div class="level" style="width: ${soc ?? 0}%"></div>
+            <div class="added" style="left: ${soc ?? 0}%; width: ${added}%"></div>
             ${target === void 0 ? A : b2`<div class="mark" style="left: ${target}%"></div>`}
             <div class="figures">
-                <b>${this.number(soc, 0)} %</b>
-                ${target === void 0 ? A : b2`<span class=${target < 60 ? "away" : ""}>${this.text("card.target", { value: `${this.number(target, 0)} %` })}</span>`}
+                <b>${soc === void 0 ? DASH : `${this.number(soc, 0)} %`}</b>
+                ${target === void 0 ? A : b2`<span>${this.text("card.target", { value: `${this.number(target, 0)} %` })}</span>`}
             </div>
         </div>`;
   }
-  progress(charger, battery) {
-    const session = charger.session;
-    if (!session || !charger.counts_energy) {
-      return A;
+  /** The line of what is planned, or while charging, of how far it has come. It is there whatever the mode plans. */
+  plan(charger, charging, battery) {
+    const priced = charger.price_kind !== "none";
+    const session = charging && charger.counts_energy ? charger.session : null;
+    const ahead = this.attribute("planned_energy");
+    const aheadCost = this.attribute("planned_cost");
+    const total = session && typeof ahead === "number" ? session.energy + ahead : void 0;
+    const name = !session ? this.text("card.plan") : total === void 0 ? `${this.number(session.energy, 1)} kWh` : this.text("card.of", { done: this.number(session.energy, 1), total: this.number(total, 1) });
+    const said = [];
+    if (session) {
+      if (priced && session.cost !== null) {
+        said.push(this.text("card.so_far", { cost: this.money(session.cost) }));
+        if (typeof aheadCost === "number") {
+          said.push(this.text("card.estimate", { cost: this.money(session.cost + aheadCost) }));
+        }
+      }
+    } else if (typeof ahead === "number") {
+      said.push(`${this.number(ahead, 1)} kWh`);
+      if (priced && typeof aheadCost === "number") {
+        said.push(this.text("card.estimate", { cost: this.money(aheadCost) }));
+      }
     }
-    const left = this.attribute("planned_energy");
-    const total = typeof left === "number" ? session.energy + left : void 0;
-    const ahead = this.attribute("planned_cost");
-    const cost = session.cost === null || charger.price_kind === "none" ? void 0 : [
-      this.text("card.so_far", { cost: this.money(session.cost) }),
-      ...typeof ahead === "number" ? [this.text("card.estimate", { cost: this.money(session.cost + ahead) })] : []
-    ].join(", ");
-    return b2`<div class="part progress">
-            ${total && !battery ? b2`<div class="bar"><div style="width: ${session.energy / total * 100}%"></div></div>` : A}
-            <div class="line">
-                <span
-                    >${total ? this.text("card.of", { done: this.number(session.energy, 1), total: this.number(total, 1) }) : `${this.number(session.energy, 1)} kWh`}</span
-                >${cost ? b2`<b>${cost}</b>` : A}
-            </div>
+    const value = said.join(", ") || DASH;
+    return b2`<div class="plan">
+            <div class="plan-line"><span>${name}</span><b title=${value}>${value}</b></div>
+            ${battery ? A : b2`<div class="progress"><div style="width: ${session && total ? session.energy / total * 100 : 0}%"></div></div>`}
         </div>`;
   }
-  plan(charger) {
-    const energy = this.attribute("planned_energy");
-    if (typeof energy !== "number") {
-      const status = this.entity("status")?.state ?? "";
-      const none = ["off", "not_plugged", "full", "unavailable", "unknown", ""].includes(status);
-      return none || typeof this.attribute("charging_power") !== "number" ? A : b2`<div class="part line"><span>${this.text("card.plan")}</span><b>–</b></div>`;
-    }
-    const cost = this.attribute("planned_cost");
-    const parts = [`${this.number(energy, 1)} kWh`];
-    if (typeof cost === "number" && charger.price_kind !== "none") {
-      parts.push(this.text("card.estimate", { cost: this.money(cost) }));
-    }
-    return b2`<div class="part line"><span>${this.text("card.plan")}</span><b>${parts.join(", ")}</b></div>`;
+  // ---- The line and its dialog ----
+  /** The card in one row, which opens the whole card in a dialog. */
+  line(charger) {
+    const said = this.said(charger);
+    const soc = this.shows("show_battery") ? this.soc() : void 0;
+    const level = soc === void 0 ? void 0 : `${this.number(soc, 0)} %`;
+    const rest = [
+      ...level ? [{ long: level, short: level, icon: "mdi:battery", title: `${this.text("card.battery")} ${level}` }] : [],
+      ...said.brief ? [{ long: said.brief.text, ...said.brief.short ? { short: said.brief.short, icon: "mdi:clock-outline" } : {} }] : []
+    ];
+    const label = [said.title, said.detail].filter(Boolean).join(", ");
+    return b2`<div
+                class="look-line look-line-inset look-fit-${this.lineFit.rest}"
+                style="--look-state: ${said.color}"
+                role="button"
+                tabindex="0"
+                aria-haspopup="dialog"
+                title=${label}
+                @click=${this.openWhole}
+                @keydown=${(event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        this.openWhole();
+      }
+    }}
+            >
+                <div class="look-disc"><ha-icon .icon=${said.icon}></ha-icon></div>
+                <span class="look-line-main">${said.title}</span>
+                ${lineRest(rest, this.lineFit)}
+            </div>
+            <dialog class="look-dialog" aria-label=${charger.name} @close=${this.wholeClosed} @click=${this.wholeClicked}></dialog>`;
   }
-  // The charts
+  /** Opens a dialog over the card, where it stays through scrolls, resizes and its content's changes. */
+  openOver(dialog) {
+    dialog.showModal();
+    this.place();
+    this.dialogResizes.observe(dialog);
+    window.addEventListener("resize", this.place);
+    window.addEventListener("scroll", this.place, true);
+  }
+  stopFollowing() {
+    this.dialogResizes.disconnect();
+    window.removeEventListener("resize", this.place);
+    window.removeEventListener("scroll", this.place, true);
+  }
+  // ---- The charts ----
   curve(charger, list) {
     const prices = list.map((slot) => slot.price).filter((price) => price !== void 0);
-    const limit = this.entity("mode")?.state === "price" && !this.off() ? this.value("limit") : void 0;
-    const cap = this.capShown() ? this.value("hard_limit") : void 0;
-    const drawn = [...prices, ...[limit, cap].filter((value) => value !== void 0)];
+    const limit = this.limit();
+    const drawn = limit === void 0 ? prices : [...prices, limit];
     const high = Math.max(0, ...drawn);
     const low = Math.max(0, ...drawn.map((price) => -price));
-    const { step: step2, above, below } = priceScale(high, low);
+    const { step, above, below } = priceScale(high, low);
     const legend = this.shows("show_legend") ? this.legend(charger, list, false) : [];
-    const bottom = below * step2;
+    const bottom = below * step;
     const clear = legend.length ? (high + bottom) / (1 - Math.min(this.headroom, LEGEND_SHARE)) - bottom : 0;
-    const end = Math.max(above * step2, clear);
+    const end = Math.max(above * step, clear);
     const span = end + bottom || 1;
     const place = (value) => (end - value) / span * 100;
-    const top = step2 ? Math.floor(end / step2 + 1e-9) : 0;
-    const ticks = Array.from({ length: top + below + 1 }, (_2, index) => (top - index) * step2);
-    const numbers = step2 ? ticks.filter((tick) => tick !== 0) : [];
-    const number = (tick) => this.number(tick, decimals(step2));
-    const unit = charger.price_unit ?? "";
+    const top = step ? Math.floor(end / step + 1e-9) : 0;
+    const ticks = Array.from({ length: top + below + 1 }, (_2, index) => (top - index) * step);
     const width = 1e3 / list.length;
-    return b2`<div class="part chart">
-            <div class="frame">
-                ${this.plot(
+    const across = (name, value) => w`<line class=${name} x1=${-BEYOND} x2=${1e3 + BEYOND} y1=${place(value)} y2=${place(value)} />`;
+    return b2`<div class="chart curve" style="--chart: ${chartHeight(this.config?.chart_rows ?? DEFAULT_CHART_ROWS)}px">
+            ${this.plot(
       charger,
       list,
-      w`${ticks.filter((tick) => place(tick) > 0.01 && place(tick) < 99.99).map((tick) => w`<line class="grid" x1="0" x2="1000" y1=${place(tick)} y2=${place(tick)} />`)}
-                    ${list.map(
+      w`${ticks.filter((tick) => place(tick) > 0.01 && place(tick) < 99.99).map((tick) => across("grid", tick))}
+                ${list.map(
         (slot, index) => slot.price === void 0 ? (
           // Planned without a known price, such as a charge kept for the safe window.
           slot.planned ? w`<rect class="slot planned unpriced" x=${index * width} width=${width} y="0" height="100" />` : A
-        ) : w`<rect class="slot ${this.slotClass(slot)}" x=${(index + 0.08) * width} width=${width * 0.84}
-                                  y=${place(Math.max(slot.price, 0))} height=${Math.max(0.8, place(Math.min(slot.price, 0)) - place(Math.max(slot.price, 0)))} />`
+        ) : w`<rect class="slot ${this.slotClass(slot, limit)}" x=${(index + 0.08) * width} width=${width * 0.84}
+                              y=${place(Math.max(slot.price, 0))} height=${Math.max(0.8, place(Math.min(slot.price, 0)) - place(Math.max(slot.price, 0)))} />`
       )}
-                    ${limit === void 0 ? A : w`<line class="limit" x1="0" x2="1000" y1=${place(limit)} y2=${place(limit)} />`}
-                    ${cap === void 0 ? A : w`<line class="limit cap" x1="0" x2="1000" y1=${place(cap)} y2=${place(cap)} />`}`,
-      b2`<div class="numbers" aria-hidden="true">
-                        <i data-room=${numbersRoom(numbers.map(number), unit)}></i>
-                        ${numbers.map(
-        (tick, index) => b2`<span style="top: ${`min(${place(tick)}%, 100% - ${NUMBER_HEIGHT + 2 * NUMBER_GAP}px)`}"
-                                    >${number(tick)}${index ? A : ` ${unit}`}</span
-                                >`
-      )}
-                    </div>`
+                ${limit !== void 0 ? across("limit", limit) : A}`,
+      // Zero goes without saying.
+      b2`${this.numbers(step ? ticks.filter((tick) => tick !== 0) : [], step, charger.price_unit ?? "", place)}
+                ${legend.length ? b2`<div class="look-plate look-legend">${legend}</div>` : A}`
     )}
-                ${legend.length ? b2`<div class="legend inside">${legend}</div>` : A}
-            </div>
             ${this.axis(list)}
+        </div>`;
+  }
+  /** A scale's numbers, each under its line, the first with the unit. */
+  numbers(ticks, step, unit, place) {
+    const number2 = (tick) => this.number(tick, decimals(step));
+    return b2`<div class="numbers" aria-hidden="true">
+            <i class="look-plate" data-room=${numbersRoom(ticks.map(number2), unit)}></i>
+            ${ticks.map(
+      (tick, index) => b2`<span class="look-plate" style="top: ${`min(${place(tick)}%, 100% - ${NUMBER_HEIGHT + 2 * NUMBER_GAP}px)`}"
+                        >${number2(tick)}${index ? A : ` ${unit}`}</span
+                    >`
+    )}
         </div>`;
   }
   strip(charger, list) {
     const { low, high } = this.priceRange(list);
     const width = 1e3 / list.length;
     const priced = charger.forecast;
-    return b2`<div class="part strip">
-            <div class="frame">
+    return b2`<div class="chart strip">
                 ${this.plot(
       charger,
       list,
@@ -2976,49 +4037,59 @@ var EvChargeCard = class extends i4 {
                                           y=${priced ? 56 : 14} height=${priced ? 44 : 72} />` : A}`
       )
     )}
+                ${this.axis(list)}
             </div>
-            ${this.axis(list)}
-        </div>`;
+            ${this.shows("show_legend") ? b2`<div class="strip-legend">${this.legend(charger, list, true)}</div>` : A}`;
   }
   priceRange(list) {
     const prices = list.map((slot) => slot.price).filter((price) => price !== void 0);
     return { low: Math.min(...prices), high: Math.max(...prices) };
   }
-  slotClass(slot) {
-    return slot.charged ? "charged" : slot.planned ? "planned" : slot.start + SLOT_MS <= this.now ? "past" : "idle";
+  slotClass(slot, limit = Infinity) {
+    const state = slot.charged ? "charged" : slot.planned ? "planned" : slot.start + SLOT_MS <= this.now ? "past" : "idle";
+    return state === "idle" && (slot.price ?? 0) >= limit ? "over" : state;
   }
-  plot(charger, list, drawn, numbers = A) {
+  /** The quarters' plot, with what is `drawn` behind the lines of the moments and what is `over` them. */
+  plot(charger, list, drawn, over = A) {
     const from = list[0].start;
     const to = list[list.length - 1].start + SLOT_MS;
     const across = (at) => (at - from) / (to - from) * 1e3;
+    const upright = (name, at) => w`<line class=${name} x1=${across(at)} x2=${across(at)} y1="0" y2="100" />`;
     const deadline = this.deadline(from, to);
     const index = list.findIndex((slot) => slot.start === this.pointed);
-    return b2`<div
-            class="plot"
-            role="img"
-            aria-label=${this.text("card.chart")}
-            @pointerdown=${(event) => this.point(event, list)}
-            @pointermove=${(event) => this.point(event, list)}
-            @pointerleave=${(event) => {
+    const point = (event) => this.pointed = list[Math.floor(alongBars(event) * list.length)]?.start;
+    return b2`<div class="frame">
+            <div
+                class="look-plot quarters"
+                role="img"
+                aria-label=${this.text("card.chart")}
+                @pointerdown=${point}
+                @pointermove=${point}
+                @pointerleave=${(event) => {
       if (event.pointerType !== "touch") {
         this.pointed = void 0;
       }
     }}
-        >
-            <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-                ${drawn}
-                ${index < 0 ? A : w`<rect class="pointed" x=${index / list.length * 1e3} width=${1e3 / list.length} y="0" height="100" />`}
-                ${deadline === void 0 ? A : w`<line class="deadline" x1=${across(deadline)} x2=${across(deadline)} y1="0" y2="100" />`}
-                ${this.now - from > 2 * SLOT_MS && this.now < to ? w`<line class="now-line" x1=${across(this.now)} x2=${across(this.now)} y1="0" y2="100" />` : A}
-            </svg>
-            ${numbers} ${index < 0 ? A : this.tip(charger, list[index], (index + 0.5) / list.length)}
+            >
+                <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                    ${drawn}
+                    ${index < 0 ? A : w`<rect class="pointed" x=${index / list.length * 1e3} width=${1e3 / list.length} y="0" height="100" />`}
+                    ${deadline === void 0 ? A : upright("deadline", deadline)}
+                    ${this.now - from > 2 * SLOT_MS && this.now < to ? upright("now-line", this.now) : A}
+                </svg>
+                ${over}
+            </div>
+            ${index < 0 ? A : this.tip(charger, list[index], (index + 0.5) / list.length)}
         </div>`;
   }
-  /** The hard limit is drawn where it decides: the price-steered and scheduled modes, and always on that obeys it. */
-  capShown() {
-    const mode = this.entity("mode")?.state;
-    const always = mode === "always" && this.entity("always_hard_limit")?.state === "on";
-    return !this.off() && this.entity("hard_limit") !== void 0 && (mode === "price" || mode === "scheduled" || always);
+  /** Whether the scheduled mode has a price limit. */
+  limited() {
+    return this.entity("schedule_limit_on")?.state === "on";
+  }
+  /** The price limit of the mode in use, if it has one. The mode charges only under it. */
+  limit() {
+    const mode = this.off() ? void 0 : this.entity("mode")?.state;
+    return mode === "price" ? this.value("limit") : mode === "scheduled" && this.limited() ? this.value("schedule_limit") : void 0;
   }
   /** The ready-by time, when it is drawn: the next time the clock shows it. */
   deadline(from, to) {
@@ -3028,12 +4099,15 @@ var EvChargeCard = class extends i4 {
     const at = nextTime(this.entity("ready_by")?.state ?? "", this.now, this.zone());
     return at !== void 0 && at >= from && at <= to ? at : void 0;
   }
+  /** A popup's place beside what is pointed at, on the far side from the nearer edge, so it is never cut by the card. */
+  beside(across) {
+    return across < 0.5 ? `left: ${across * 100 + 2}%` : `right: ${(1 - across) * 100 + 2}%`;
+  }
   tip(charger, slot, across) {
-    const side = across < 0.5 ? `left: ${across * 100 + 2}%` : `right: ${(1 - across) * 100 + 2}%`;
     const power = this.attribute("charging_power");
     const energy = slot.planned && typeof power === "number" ? power / 4 : void 0;
     const doing = slot.charged ? "charged" : slot.planned ? "charges_now" : "idle";
-    return b2`<div class="tip" style=${side} aria-hidden="true">
+    return b2`<div class="look-tip tip" style=${this.beside(across)} aria-hidden="true">
             <b>${this.time(slot.start)}–${this.clockText(slot.start + SLOT_MS)}</b>
             ${slot.price === void 0 ? A : b2`<span>${this.number(slot.price, 2)} ${charger.price_unit ?? ""}</span>`}
             <span
@@ -3045,12 +4119,12 @@ var EvChargeCard = class extends i4 {
     const from = list[0].start;
     const to = list[list.length - 1].start + SLOT_MS;
     const hours = (to - from) / HOUR_MS2;
-    const step2 = [1, 2, 3, 4, 6].find((every) => hours / every <= 7) ?? 12;
+    const step = [1, 2, 3, 4, 6].find((every) => hours / every <= 7) ?? 12;
     const ticks = [];
     for (let at = hourStart(from + HOUR_MS2 - 1, this.zone()); at < to; at += HOUR_MS2) {
       const hour = Number(clock(at, this.zone()).slice(0, 2));
       const share = (at - from) / (to - from);
-      if (hour % step2 === 0) {
+      if (hour % step === 0) {
         const label = hour === 0 ? this.format(at, { weekday: "short" }) : this.format(at, { hour: "numeric" });
         if (labelFits(share, label)) {
           ticks.push({ at: share * 100, label });
@@ -3061,31 +4135,27 @@ var EvChargeCard = class extends i4 {
             ${ticks.map((tick) => b2`<span style="left: ${tick.at}%">${tick.label}</span>`)}
         </div>`;
   }
+  /** What the colours and lines are, the limit and the prices as numbers with the unit. */
   legend(charger, list, strip) {
+    const unit = charger.price_unit ?? "";
+    const limit = strip ? void 0 : this.limit();
+    const { low, high } = this.priceRange(list);
     const entries = [
-      [list.some((slot) => slot.planned), b2`<span><i class="dot planned"></i>${this.text("card.charges_now")}</span>`],
-      [list.some((slot) => slot.charged), b2`<span><i class="dot charged"></i>${this.text("card.charged")}</span>`],
-      [
-        !strip && this.entity("mode")?.state === "price" && charger.forecast && !this.off(),
-        b2`<span><i class="dash"></i>${this.text("card.limit")}</span>`
-      ],
-      [!strip && charger.forecast && this.capShown(), b2`<span><i class="dash cap"></i>${this.text("card.hard_limit")}</span>`],
+      [list.some((slot) => slot.planned), () => b2`<span><i class="mark-box planned"></i>${this.text("card.charges_now")}</span>`],
+      [list.some((slot) => slot.charged), () => b2`<span><i class="mark-box charged"></i>${this.text("card.charged")}</span>`],
+      [limit !== void 0, () => b2`<span><i class="dash"></i>${this.number(limit, 0, 2)} ${unit}</span>`],
       [
         this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS) !== void 0,
-        b2`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`
+        () => b2`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`
       ],
-      [
-        strip && list.some((slot) => slot.price !== void 0),
-        b2`<span class="ramp">${this.text("card.cheap")}<i></i>${this.text("card.dear")}</span>`
-      ]
+      [strip && high > low, () => this.ramp(this.number(low, 0), `${this.number(high, 0)} ${unit}`)]
     ];
-    return entries.filter(([shown]) => shown).map(([, entry]) => entry);
+    return entries.filter(([shown]) => shown).map(([, entry]) => entry());
   }
-  point(event, list) {
-    const plot = event.currentTarget.getBoundingClientRect();
-    this.pointed = list[Math.floor((event.clientX - plot.left) / plot.width * list.length)]?.start;
+  ramp(low, high) {
+    return b2`<span class="ramp">${low}<i></i>${high}</span>`;
   }
-  // The modes and their settings
+  // ---- The modes and their settings ----
   modes() {
     const entity = this.entity("mode");
     const options = entity?.attributes.options;
@@ -3098,7 +4168,7 @@ var EvChargeCard = class extends i4 {
         `;
     const name = (mode) => this.text(`mode.${mode}`);
     const off = this.off();
-    return b2`<div class="part modes ${off ? "off" : ""}" role="group" aria-label=${this.text("card.modes")}>
+    return b2`<div class="modes ${off ? "off" : ""}" role="group" aria-label=${this.text("card.modes")}>
             ${options.map(
       (mode) => b2`<button
                         type="button"
@@ -3120,123 +4190,143 @@ var EvChargeCard = class extends i4 {
     )}
         </div>`;
   }
-  /** What the mode does. As high as the longest mode's text, so choosing a mode doesn't move the modes. */
+  /** What the mode does in a few words, with the whole text as the tooltip and in the mode's dialog. */
   settings(charger) {
-    const entity = this.entity("mode");
-    const options = entity?.attributes.options;
-    if (!entity || !Array.isArray(options) || !options.includes(entity.state)) {
-      return A;
+    const mode = this.entity("mode")?.state ?? "";
+    if (MODE_ICONS[mode] === void 0) {
+      return b2`<div class="setting"><span>${DASH}</span></div>`;
     }
     if (this.off()) {
-      return b2`<div class="part settings">
-                <div class="explanations">
-                    <span class="explanation">${this.text("info.off", { mode: this.text(`mode.${entity.state}`) })}</span>
-                </div>
+      return b2`<div class="setting">
+                <span title=${this.text("info.off", { mode: this.text(`mode.${mode}`) })}>${this.text("short.off")}</span>
             </div>`;
     }
-    const label = this.text("card.settings");
-    return b2`<div class="part settings">
-            <div class="explanations">
-                ${options.map(
-      (mode) => mode === entity.state ? b2`<span class="explanation">${this.explanation(mode, charger)}</span>` : b2`<span class="unseen" aria-hidden="true">${this.explanation(mode, charger)}</span>`
-    )}
-            </div>
-            ${this.hasSettings(entity.state) ? b2`<button type="button" class="icon-button gear" title=${label} aria-label=${label} @click=${this.openSettings}>
-                          <ha-icon icon="mdi:cog-outline"></ha-icon>
-                      </button>` : A}
+    return b2`<div class="setting">
+            <span title=${this.explanation(mode, charger)}>${this.summary(mode, charger)}</span>
+            ${this.hasSettings(mode) ? this.iconButton("mdi:cog-outline", this.text("card.settings"), () => void this.openDialog("settings"), "gear") : A}
         </div>`;
   }
   hasSettings(mode) {
-    return mode === "scheduled" || this.entity(`after_${mode}`) !== void 0 || mode === "always" && this.entity("always_hard_limit") !== void 0;
+    return mode === "scheduled" || this.entity(`after_${mode}`) !== void 0 || mode === "price" && this.entity("limit") !== void 0;
+  }
+  priceText(charger, value) {
+    return value === void 0 ? DASH : `${this.number(value, 0, 3)} ${charger.price_unit ?? ""}`.trim();
+  }
+  entityTime(key) {
+    return this.entityClock(this.entity(key)?.state);
+  }
+  /** What a mode does, in as few words as tell its settings. */
+  summary(mode, charger) {
+    const under = (limit) => this.text("short.under", { limit: this.priceText(charger, limit) });
+    const limited = this.limited() ? under(this.value("schedule_limit")) : "";
+    const leaves = MODE_ICONS[this.entity(`after_${mode}`)?.state ?? ""] === void 0 ? "" : this.text("short.until_leaves");
+    const join = (...parts) => {
+      const said = parts.filter(Boolean).join(", ");
+      return said.charAt(0).toUpperCase() + said.slice(1);
+    };
+    switch (mode) {
+      case "price":
+        return join(under(this.value("limit")));
+      case "always":
+        return join(this.text("short.any_price"), leaves);
+      case "blocked":
+        return join(leaves || this.text("short.for_now"));
+      default:
+        return this.entity("schedule")?.state === "ready_by" ? join(this.text("short.ready_by", { target: this.targetText() ?? DASH, time: this.entityTime("ready_by") }), limited) : join(
+          this.text("short.window", { start: this.entityTime("window_start"), end: this.entityTime("window_end") }),
+          limited
+        );
+    }
   }
   /** What a mode does, with the settings as they are now. */
   explanation(mode, charger) {
     const set = this.entity(`after_${mode}`)?.state ?? "";
     const after = MODE_ICONS[set] === void 0 ? void 0 : this.text(`mode.${set}`);
-    const ready = mode === "scheduled" && this.entity("schedule")?.state === "ready_by";
-    const never = this.entity("hard_limit") && (mode === "price" || ready) ? ` ${this.text("info.never_over_cap")}` : "";
     if (mode === "scheduled") {
       const what = this.schedule(charger);
-      return `${after ? this.text("info.then", { what, mode: after }) : what}.${never}`;
+      const limit2 = this.priceText(charger, this.value("schedule_limit"));
+      return `${after ? this.text("info.then", { what, mode: after }) : what}.${this.limited() ? ` ${this.text("info.only_under", { limit: limit2 })}` : ""}`;
     }
-    const limit = this.value("limit");
-    const price = limit === void 0 ? "\u2013" : `${this.number(limit, 0, 3)} ${charger.price_unit ?? ""}`.trim();
-    const capped = mode === "always" && this.entity("always_hard_limit")?.state === "on" ? "_capped" : "";
-    return `${this.text(`info.${mode}${capped}${after ? "_changes" : ""}`, { limit: price, mode: after ?? "" })}${never}`;
+    const limit = this.priceText(charger, this.value("limit"));
+    return this.text(`info.${mode}${after ? "_changes" : ""}`, { limit, mode: after ?? "" });
   }
   schedule(charger) {
-    const clock2 = (key) => this.entityClock(this.entity(key)?.state);
     if (this.entity("schedule")?.state !== "ready_by") {
-      const window2 = this.entity("hard_limit") ? "info.window_capped" : "info.window";
-      return this.text(window2, { start: clock2("window_start"), end: clock2("window_end") });
+      return this.text("info.window", { start: this.entityTime("window_start"), end: this.entityTime("window_end") });
     }
     const kind = this.entity("target")?.state === "percent" ? "percent" : "amount";
     return this.text(charger.forecast ? `info.${kind}_cheapest` : `info.${kind}`, {
-      target: this.targetText(),
-      time: clock2("ready_by")
+      target: this.targetText() ?? DASH,
+      time: this.entityTime("ready_by")
     });
   }
-  fields(mode) {
+  /** The segmented control of a setting that has two choices. */
+  choice(options) {
+    return b2`<span class="segments" role="group">
+            ${options.map(
+      ([label, on, act]) => b2`<button type="button" class="segment ${on ? "on" : ""}" aria-pressed=${on} title=${label} @click=${act}>
+                        <span>${label}</span>
+                    </button>`
+    )}
+        </span>`;
+  }
+  fields(mode, charger) {
     if (mode !== "scheduled") {
       const leaves = this.entity(`after_${mode}`) ? b2`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>` : A;
-      return b2`${leaves}${mode === "always" ? this.capObeyed() : A}`;
+      return b2`<div>${mode === "price" ? this.priceRow("limit", "card.price_limit", charger) : A}${leaves}</div>`;
     }
     const ready = this.entity("schedule")?.state === "ready_by";
-    return b2`<div class="row">
-                <span class="choice" role="group">
-                    ${["ready_by", "window"].map(
-      (kind) => b2`<button
-                                type="button"
-                                class=${kind === "ready_by" === ready ? "on" : ""}
-                                aria-pressed=${kind === "ready_by" === ready}
-                                @click=${() => this.select("schedule", kind)}
-                            >
-                                ${this.text(`card.schedule_${kind}`)}
-                            </button>`
+    return b2`${this.choice(
+      ["ready_by", "window"].map((kind) => [
+        this.text(`card.schedule_${kind}`),
+        kind === "ready_by" === ready,
+        () => this.select("schedule", kind)
+      ])
     )}
-                </span>
-            </div>
-            ${ready ? b2`<div class="row"><span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}</div>
-                          ${this.target()}` : b2`<div class="row"><span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}</div>
-                          <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`}
-            <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>`;
+            <div>
+                ${ready ? b2`<div class="row"><span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}</div>
+                              ${this.target()}` : b2`<div class="row">
+                                  <span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}
+                              </div>
+                              <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`}
+                ${this.scheduleLimit(charger)}
+                <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
+            </div>`;
   }
-  /** Whether always on obeys the hard limit. */
-  capObeyed() {
-    const obeys = this.entity("always_hard_limit")?.state;
-    if (obeys === void 0) {
+  /** The schedule's price limit, off or on with its price. */
+  scheduleLimit(charger) {
+    if (!this.entity("schedule_limit_on")) {
       return A;
     }
+    const limited = this.limited();
     return b2`<div class="row">
-            <span>${this.text("card.hard_limit")}</span>
-            <span class="choice" role="group">
-                ${[false, true].map(
-      (on) => b2`<button
-                            type="button"
-                            class=${obeys === "on" === on ? "on" : ""}
-                            aria-pressed=${obeys === "on" === on}
-                            @click=${() => void this.call("always_hard_limit", "switch", on ? "turn_on" : "turn_off", {})}
-                        >
-                            ${this.text(on ? "card.cap_obeyed" : "card.cap_ignored")}
-                        </button>`
+                <span>${this.text("card.price_limit")}</span>
+                ${this.choice(
+      [false, true].map((on) => [
+        this.text(on ? "card.limit_on" : "card.limit_off"),
+        limited === on,
+        () => void this.call("schedule_limit_on", "switch", on ? "turn_on" : "turn_off", {})
+      ])
     )}
-            </span>
-        </div>`;
+            </div>
+            ${limited ? this.priceRow("schedule_limit", "card.only_under", charger) : A}`;
   }
-  settingsDialog() {
+  settingsDialog(charger) {
     const mode = this.trying ?? this.entity("mode")?.state ?? "";
-    const take = this.trying ? b2`<button type="button" class="take" @click=${() => this.takeMode(mode)}>${this.text("card.take_into_use")}</button>` : A;
     return this.hasSettings(mode) ? this.popup(
       this.text(`mode.${mode}`),
-      b2`<div>${this.fields(mode)}</div>
-                      ${take}`
+      b2`<div class="explanation">${this.explanation(mode, charger)}</div>
+                      ${this.fields(mode, charger)}
+                      ${this.trying ? b2`<button type="button" class="take" @click=${() => this.takeMode(mode)}>
+                                    ${this.text("card.take_into_use")}
+                                </button>` : A}`
     ) : A;
   }
   /** A schedule left from last time would start at once, so its settings are shown before it is taken into use. */
   chooseMode(mode) {
     if (mode === "scheduled" && mode !== this.entity("mode")?.state) {
       this.trying = mode;
-      void this.openSettings();
+      void this.openDialog("settings");
       return;
     }
     this.select("mode", mode);
@@ -3245,19 +4335,15 @@ var EvChargeCard = class extends i4 {
     this.select("mode", mode);
     this.closeDialog();
   }
-  limitsDialog(charger) {
-    const step2 = charger.price_scale < 1 ? 0.5 : 0.01;
-    const row = (key, label) => this.entity(key) ? b2`<div class="row"><span>${this.text(label)}</span>${this.stepper(key, step2, charger.price_unit ?? "")}</div>` : A;
-    return this.popup(
-      this.text("card.limits"),
-      b2`<div>${row("limit", "card.price_limit")}${row("hard_limit", "card.hard_limit")}</div>`
-    );
+  priceRow(key, label, charger) {
+    const step = charger.price_scale < 1 ? 0.5 : 0.01;
+    return b2`<div class="row"><span>${this.text(label)}</span>${this.stepper(key, step, charger.price_unit ?? "")}</div>`;
   }
   targetText() {
     const kind = this.entity("target")?.state ?? "";
     const value = this.value(`target_${kind}`);
     const unit = { percent: "%", energy: "kWh", time: "h" }[kind];
-    return value === void 0 || !unit ? "\u2013" : `${this.number(value, 0, 2)} ${unit}`;
+    return value === void 0 || !unit ? void 0 : `${this.number(value, 0, 2)} ${unit}`;
   }
   target() {
     const targets = this.attribute("targets") ?? {};
@@ -3297,7 +4383,7 @@ var EvChargeCard = class extends i4 {
             >
                 ${options.map(
       (option) => b2`<option value=${option} ?selected=${option === entity.state}>
-                            ${this.text(`mode.${option === "stay" ? mode : option}`)}
+                            ${this.text(option !== "stay" ? `mode.${option}` : mode === "scheduled" ? "card.stays_scheduled" : `mode.${mode}`)}
                         </option>`
     )}</select
             ><ha-icon icon="mdi:chevron-down"></ha-icon
@@ -3316,7 +4402,7 @@ var EvChargeCard = class extends i4 {
     }}
         />`;
   }
-  stepper(key, step2, unit) {
+  stepper(key, step, unit) {
     const value = this.value(key);
     const attributes = this.entity(key)?.attributes ?? {};
     const min = Number(attributes.min ?? 0);
@@ -3328,7 +4414,7 @@ var EvChargeCard = class extends i4 {
                 title=${label}
                 aria-label=${label}
                 ?disabled=${value === void 0 || (direction > 0 ? value >= max : value <= min)}
-                @click=${() => this.setNumber(key, stepped(value, step2, direction, min, max))}
+                @click=${() => this.setNumber(key, stepped(value, step, direction, min, max))}
             >
                 <ha-icon icon=${direction > 0 ? "mdi:plus" : "mdi:minus"}></ha-icon>
             </button>`;
@@ -3365,229 +4451,355 @@ var EvChargeCard = class extends i4 {
       this.requestUpdate();
     }
   }
-  // The figures
+  // ---- The figures ----
+  tile(name, value) {
+    return b2`<div class="tile" title="${name} ${value}">
+            <div class="tile-text"><span>${name}</span><b>${value}</b></div>
+        </div>`;
+  }
   car() {
-    const figures = carEntities(this.config).flatMap(({ entity: id, name, chart_hours }) => {
-      const entity = this.hass?.states[id];
-      return entity ? [{ entity, given: name, hours: chart_hours }] : [];
-    });
+    const figures = carEntities(this.config);
     if (!figures.length) {
       return A;
     }
-    return b2`<div class="part facts named ${figures.length === 4 ? "four" : ""}">
-            ${figures.map(({ entity, given, hours }, index) => {
-      const name = given || this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || String(entity.attributes.friendly_name ?? entity.entity_id);
-      const value = this.hass?.formatEntityState?.(entity) ?? entity.state;
-      const line = hours ? this.trend(entity, hours, index) : void 0;
-      if (!line) {
-        return b2`<button type="button" class="fact" title="${name} ${value}" @click=${() => this.moreInfo(entity.entity_id)}>
-                        <b>${value}</b><span>${name}</span>
-                    </button>`;
-      }
-      const pointed = this.pointedFigure?.index === index ? this.pointedFigure.time : void 0;
-      const then = pointed === void 0 ? void 0 : valueAt(line.readings, pointed);
-      const shown = pointed === void 0 ? value : then === void 0 ? "\u2013" : this.hass?.formatEntityState?.(entity, String(then)) ?? String(then);
-      return b2`<button
-                    type="button"
-                    class="fact"
-                    @click=${() => this.moreInfo(entity.entity_id)}
-                    @pointermove=${(event) => this.pointFigure(event, index, line.from, line.to)}
-                    @pointerleave=${() => this.pointedFigure = void 0}
-                >
-                    ${line.drawing}<b>${shown}</b
-                    ><span
-                        class=${pointed === void 0 ? "" : "covered"}
-                        data-when=${pointed === void 0 ? A : this.format(pointed, { weekday: "short", hour: "numeric", minute: "2-digit" })}
-                        >${name}</span
-                    >
-                </button>`;
-    })}
-        </div>`;
+    return b2`<div class="tiles">${figures.map((figure, index) => this.figure(figure, index))} ${this.figureTip(figures)}</div>`;
   }
-  /** The line behind a figure, when its entity has had a number. */
-  trend(entity, hours, index) {
-    const readings = this.trends.get(entity.entity_id) ?? [];
+  figure({ entity: id, name: given, chart_hours: hours }, index) {
+    const entity = this.hass?.states[id];
+    const name = given || entity && (this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || entity.attributes.friendly_name) || id;
+    const value = entity ? this.stateText(entity) : DASH;
+    const content = b2`<div class="tile-text"><span>${name}</span><b>${value}</b></div>
+            ${hours ? this.trend(id, hours, index) : A}`;
+    if (!entity || !isTappable(this.config ?? {})) {
+      return b2`<div class="tile" title="${name} ${value}">${content}</div>`;
+    }
+    const gestures = this.gesturesFor(id);
+    return b2`<button
+            type="button"
+            class="tile"
+            aria-label="${name} ${value}"
+            @pointerdown=${(event) => {
+      this.chartTouched = event.pointerType === "touch" && event.target.closest(".mini") !== null;
+      if (!this.chartTouched) {
+        gestures.pointerDown(event);
+      }
+    }}
+            @pointerup=${() => gestures.pointerUp()}
+            @pointercancel=${() => {
+      this.chartTouched = false;
+      gestures.pointerUp();
+    }}
+            @pointerleave=${() => gestures.pointerUp()}
+            @click=${() => {
+      if (this.chartTouched) {
+        this.chartTouched = false;
+      } else {
+        gestures.click();
+      }
+    }}
+        >
+            ${content}
+        </button>`;
+  }
+  stateText(entity, value) {
+    return this.hass?.formatEntityState?.(entity, value) ?? value ?? entity.state;
+  }
+  gesturesFor(entity) {
+    let detector = this.gestures.get(entity);
+    if (!detector) {
+      detector = new GestureDetector(
+        () => this.config,
+        (gesture) => this.act(entity, gesture)
+      );
+      this.gestures.set(entity, detector);
+    }
+    return detector;
+  }
+  act(entity, gesture) {
+    const { tap_action, hold_action, double_tap_action } = this.config ?? {};
+    this.dispatchEvent(
+      new CustomEvent("hass-action", {
+        detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
+        bubbles: true,
+        composed: true
+      })
+    );
+  }
+  /** The chart beside a figure, over its latest hours. Empty until its entity has had a number. */
+  trend(id, hours, index) {
     const to = this.now;
     const from = to - hours * HOUR_MS2;
-    const paths = trendPaths(readings, from, to, entity.attributes.unit_of_measurement === "%" ? [0, 100] : []);
-    if (!paths) {
-      return void 0;
-    }
+    const percent = this.hass?.states[id]?.attributes.unit_of_measurement === "%";
+    const paths = trendPaths(this.trends.get(id) ?? [], from, to, percent ? [0, 100] : []);
     const x2 = (time) => (time - from) / (to - from) * 1e3;
     const upright = (time, name) => w`<line class=${name} x1=${x2(time)} x2=${x2(time)} y1="0" y2="100" />`;
-    const drawing = b2`<svg class="trend" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-            ${[25, 50, 75].map((y3) => w`<line class="grid" x1="0" x2="1000" y1=${y3} y2=${y3} />`)}
-            ${midnights(from, to, this.zone()).map((time) => upright(time, "grid"))}
-            ${w`<path class="area" d=${paths.area} /><path class="line" d=${paths.line} />`}
-            ${this.pointedFigure?.index === index ? upright(this.pointedFigure.time, "at") : A}
-        </svg>`;
-    return { readings, from, to, drawing };
-  }
-  /** A finger opens the entity's own dialog instead, so only a mouse points. */
-  pointFigure(event, index, from, to) {
-    if (event.pointerType !== "touch") {
+    const point = (event) => {
       const box = event.currentTarget.getBoundingClientRect();
       const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
       this.pointedFigure = { index, time: from + share * (to - from) };
-    }
+    };
+    return b2`<div
+            class="look-plot mini"
+            @pointerdown=${point}
+            @pointermove=${point}
+            @pointerleave=${(event) => {
+      if (event.pointerType !== "touch") {
+        this.pointedFigure = void 0;
+      }
+    }}
+        >
+            <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                ${[25, 50, 75].map((y3) => w`<line class="grid" x1="0" x2="1000" y1=${y3} y2=${y3} />`)}
+                ${midnights(from, to, this.zone()).map((time) => upright(time, "grid"))}
+                ${paths ? w`<path class="area" d=${paths.area} /><path class="trend" d=${paths.line} />` : A}
+                ${this.pointedFigure?.index === index ? upright(this.pointedFigure.time, "at") : A}
+            </svg>
+        </div>`;
   }
+  /** What the pointed figure was at the moment, over its tile and inside the card. */
+  figureTip(figures) {
+    const pointed = this.pointedFigure;
+    const { entity: id = "", chart_hours: hours = 0 } = (pointed && figures[pointed.index]) ?? {};
+    const entity = this.hass?.states[id];
+    if (!pointed || !entity) {
+      return A;
+    }
+    const then = valueAt(this.trends.get(id) ?? [], pointed.time);
+    const right = pointed.index % 2 === 1 || pointed.index === figures.length - 1;
+    const line = Math.floor(pointed.index / 2);
+    const lines = Math.ceil(figures.length / 2);
+    const share = 1 - (this.now - pointed.time) / (hours * HOUR_MS2);
+    const place = right ? `right: ${(1 - share) * 20}%` : `left: ${25 + share * 20}%`;
+    return b2`<div class="look-tip tip" style="${place}; bottom: calc(${(lines - line) / lines * 100}% + 2px)" aria-hidden="true">
+            <b>${this.format(pointed.time, { weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" })}</b>
+            <span>${then === void 0 ? DASH : this.stateText(entity, String(then))}</span>
+        </div>`;
+  }
+  /** The charge under way, or the last one and the month. */
   session(charger, charging) {
-    const priced = charger.price_kind !== "none";
+    if (!charger.counts_energy) {
+      return A;
+    }
+    const energy = (value, digits = 1) => value === void 0 ? DASH : `${this.number(value, digits)} kWh`;
+    const money = (value) => value === void 0 || value === null ? DASH : this.money(value);
     const facts = [];
     if (charging) {
-      const session = charger.session;
+      const { session } = charger;
       const { finish } = runs(charger, this.now);
       const mean = session ? meanPrice([session]) : void 0;
       facts.push(
-        ["power", charger.power === null ? void 0 : `${this.number(charger.power, 1)} kW`],
-        ["charged", session && charger.counts_energy ? `${this.number(session.energy, 1)} kWh` : void 0],
-        ["finish", finish === void 0 ? void 0 : this.time(finish)],
-        ["mean_price", priced && mean !== void 0 ? this.unitPrice(charger, mean) : void 0]
+        ["power", charger.power === null ? DASH : `${this.number(charger.power, 1)} kW`, true],
+        ["charged", energy(session?.energy), false],
+        ["finish", finish === void 0 ? DASH : this.time(finish), false],
+        ["mean_price", mean === void 0 ? DASH : this.unitPrice(charger, mean), true]
       );
     } else {
       const last = charger.last_session;
-      const month = this.value("month_energy");
-      const cost = this.value("month_cost");
-      const counted = charger.counts_energy;
       facts.push(
-        ["last_charge", last && counted ? `${this.number(last.energy, 1)} kWh` : void 0],
-        ["its_cost", priced && last && last.cost !== null ? this.money(last.cost) : void 0],
-        ["month_energy", month === void 0 ? void 0 : `${this.number(month, 0)} kWh`],
-        ["month_cost", priced && cost !== void 0 ? this.money(cost) : void 0]
+        ["last_charge", energy(last?.energy), false],
+        ["its_cost", money(last?.cost), true],
+        ["month_energy", energy(this.value("month_energy"), 0), false],
+        ["month_cost", money(this.value("month_cost")), true]
       );
     }
-    const shown = facts.filter(([, value]) => value !== void 0);
-    return shown.length ? b2`<div class="part facts ${shown.length === 4 ? "four" : ""}">
-                  ${shown.map(([key, value]) => b2`<div class="fact" title=${this.text(`card.${key}`)}><b>${value}</b><span>${this.text(`card.${key}`)}</span></div>`)}
-              </div>` : A;
+    const shown = facts.filter(([, , priced]) => charger.price_kind !== "none" || !priced);
+    return b2`<div class="tiles">${shown.map(([key, value]) => this.tile(this.text(`card.${key}`), value))}</div>`;
   }
-  moreInfo(entityId) {
-    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
-  }
-  // The history
+  // ---- The history ----
   days() {
     return this.config?.history_days ?? DEFAULT_HISTORY_DAYS;
   }
   daysLabel() {
     const days = new Intl.NumberFormat(this.language(), { style: "unit", unit: "day", unitDisplay: "long" }).format(this.days());
-    return b2`<span>${days}</span>`;
+    return b2`<span class="days-label">${days}</span>`;
+  }
+  shownSessions() {
+    return recent(this.sessions ?? [], this.days(), this.now, this.zone());
+  }
+  /** The days that had charges, the latest first. */
+  chargeDays() {
+    return daily(this.shownSessions(), this.days(), this.now, this.zone()).filter((day) => day.sessions.length).reverse();
   }
   history(charger) {
     if (!this.sessions) {
-      return this.sessionsFailed ? b2`<div class="part message">${this.text("common.unavailable")}</div>` : A;
+      return b2`<div class="message">${this.text(this.sessionsFailed ? "common.unavailable" : "card.loading")}</div>`;
     }
-    const zone = this.zone();
-    const shown = recent(this.sessions, this.days(), this.now, zone);
+    const shown = this.shownSessions();
     if (!shown.length) {
-      return b2`<div class="part message">${this.text("card.no_sessions")}</div>`;
+      return b2`<div class="message">${this.text("card.no_sessions")}</div>`;
     }
     const priced = charger.price_kind !== "none";
     const counted = charger.counts_energy;
-    const bars = daily(shown, this.days(), this.now, zone);
-    const most = Math.max(...bars.map((day) => day.energy));
+    const bars = daily(shown, this.days(), this.now, this.zone());
     const prices = bars.map((day) => day.price).filter((price) => price !== void 0);
     const [low, high] = [Math.min(...prices), Math.max(...prices)];
     const color = (price) => price === void 0 ? "var(--success-color, #43a047)" : priceColor(between(price, low, high));
-    const energy = shown.reduce((total, session) => total + session.energy, 0);
-    const costs = shown.filter((session) => session.cost !== null);
     const mean = meanPrice(shown);
-    const longest = Math.max(...shown.map((session) => session.energy));
-    const facts = [
-      ...counted ? [["energy", `${this.number(energy, 1)} kWh`]] : [],
-      ...priced && costs.length ? [["cost", this.money(costs.reduce((total, session) => total + session.cost, 0))]] : [],
-      ...priced && mean !== void 0 ? [["mean_price", this.unitPrice(charger, mean)]] : []
-    ];
-    return b2`
-            ${facts.length ? b2`<div class="part facts">
-                          ${facts.map(([key, value]) => b2`<div class="fact"><b>${value}</b><span>${this.text(`card.${key}`)}</span></div>`)}
-                      </div>` : A}
-            ${counted && most > 0 ? b2`<div class="part days">
-                          <div
-                              class="day-bars"
-                              @pointerdown=${(event) => this.pointDay(event, bars)}
-                              @pointermove=${(event) => this.pointDay(event, bars)}
-                              @pointerleave=${(event) => {
+    const cost = totalCost(shown);
+    const total = (key, value) => b2`<div class="total"><span>${this.text(`card.${key}`)}</span><b>${value}</b></div>`;
+    return b2`<div class="history">
+            ${counted ? b2`<div class="totals">
+                              ${total(
+      "energy",
+      `${this.number(
+        shown.reduce((sum2, session) => sum2 + session.energy, 0),
+        1
+      )} kWh`
+    )}
+                              ${priced ? total("cost", cost === void 0 ? DASH : this.money(cost)) : A}
+                              ${priced ? total("mean_price", mean === void 0 ? DASH : this.unitPrice(charger, mean)) : A}
+                          </div>
+                          ${this.dayChart(charger, bars, color, priced && high > low ? this.ramp(...this.priceEnds(charger, low, high)) : void 0)}` : A}
+            <div class="days look-scroll">
+                ${this.chargeDays().map((day) => this.day(charger, day, Math.max(...bars.map((bar) => bar.energy)), color))}
+            </div>
+        </div>`;
+  }
+  /** The cheapest and the dearest day's price, the unit on the last. */
+  priceEnds(charger, low, high) {
+    const digits = charger.price_scale < 1 ? 0 : 2;
+    const number2 = (price) => this.number(charger.price_unit ? price / charger.price_scale : price, digits);
+    return [number2(low), `${number2(high)} ${charger.price_unit ?? `${charger.currency}/kWh`}`];
+  }
+  /** The days' energy as bars in the colours of their prices, with the day's figures in a popup. */
+  dayChart(charger, bars, color, ramp) {
+    const most = Math.max(...bars.map((day) => day.energy));
+    const { step, above } = priceScale(most, 0);
+    const top = above * step || 1;
+    const place = (value) => (1 - value / top) * 100;
+    const ticks = Array.from({ length: above }, (_2, index2) => (above - index2) * step);
+    const point = (event) => this.pointedDay = bars[Math.floor(alongBars(event) * bars.length)]?.start;
+    const index = bars.findIndex((day) => day.start === this.pointedDay);
+    const date = (day) => this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" });
+    const centre = (at) => (at + 0.5) / bars.length;
+    const every = Math.ceil(bars.length / 5);
+    const labelled = bars.map((day, at) => ({ at, label: date(day) })).filter(({ at, label }) => labelFits(centre(at), label));
+    return b2`<div class="chart day-chart">
+            <div class="frame">
+                <div
+                    class="look-plot days-plot"
+                    role="img"
+                    aria-label=${this.text("card.charges")}
+                    @pointerdown=${point}
+                    @pointermove=${point}
+                    @pointerleave=${(event) => {
       if (event.pointerType !== "touch") {
         this.pointedDay = void 0;
       }
     }}
-                          >
-                              ${bars.map(
-      (day) => b2`<div class="day ${day.start === this.pointedDay ? "on" : ""}">
-                                          <div style="height: ${day.energy / most * 100}%; background: ${color(day.price)}"></div>
-                                      </div>`
+                >
+                    <div class="field ${ramp ? "under-legend" : ""}">
+                        ${ticks.map((tick) => b2`<i class="rule-line" style="top: ${place(tick)}%"></i>`)}
+                        <div class="bars">
+                            ${bars.map(
+      (day) => b2`<div class="bar ${day.start === this.pointedDay ? "on" : ""}">
+                                        <div style="height: ${day.energy / top * 100}%; background-color: ${color(day.price)}"></div>
+                                    </div>`
     )}
-                              ${this.dayTip(charger, bars, priced)}
-                          </div>
-                          <div class="day-axis">
-                              <span>${this.format(bars[0].start, { day: "numeric", month: "numeric", timeZone: "UTC" })}</span
-                              ><span>${prices.length > 1 && priced ? this.text("card.color_note") : A}</span
-                              ><span
-                                  >${this.format(bars[bars.length - 1].start, { day: "numeric", month: "numeric", timeZone: "UTC" })}</span
-                              >
-                          </div>
-                      </div>` : A}
-            <div class="part sessions">
-                ${shown.slice(-LISTED).reverse().map(
-      (session) => b2`<div class="charge">
-                                <b>${this.format(Date.parse(session.start), { day: "numeric", month: "numeric" })}</b>
-                                <span>${this.clockText(Date.parse(session.start))}–${this.clockText(Date.parse(session.end))}</span>
-                                <span class="amount">${counted ? `${this.number(session.energy, 1)} kWh` : A}</span>
-                                <span class="amount">${priced && session.cost !== null ? this.money(session.cost) : A}</span>
-                                ${counted && longest > 0 ? b2`<i style="width: ${session.energy / longest * 100}%; background: ${color(meanPrice([session]))}"></i>` : A}
-                            </div>`
-    )}
+                        </div>
+                        ${this.numbers(ticks, step, "kWh", place)}
+                    </div>
+                    ${ramp ? b2`<div class="look-plate look-legend">${ramp}</div>` : A}
+                </div>
+                ${index < 0 ? A : this.dayTip(charger, bars[index], centre(index))}
             </div>
-        `;
-  }
-  pointDay(event, bars) {
-    const box = event.currentTarget.getBoundingClientRect();
-    this.pointedDay = bars[Math.floor((event.clientX - box.left) / box.width * bars.length)]?.start;
-  }
-  dayTip(charger, bars, priced) {
-    const index = bars.findIndex((day2) => day2.start === this.pointedDay);
-    if (index < 0) {
-      return A;
-    }
-    const day = bars[index];
-    const across = (index + 0.5) / bars.length;
-    const side = across < 0.5 ? `left: ${across * 100 + 4}%` : `right: ${(1 - across) * 100 + 4}%`;
-    return b2`<div class="tip" style=${side} aria-hidden="true">
-            <b>${this.format(day.start, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" })}</b>
-            <span>${this.number(day.energy, 1)} kWh</span>
-            ${priced && day.price !== void 0 ? b2`<span>${this.unitPrice(charger, day.price)}</span>` : A}
+            <div class="axis" aria-hidden="true">
+                ${labelled.filter((_2, place2) => (labelled.length - 1 - place2) % every === 0).map(({ at, label }) => b2`<span style="left: ${centre(at) * 100}%">${label}</span>`)}
+            </div>
         </div>`;
   }
-  historyDialog(charger) {
-    return this.popup(this.text("card.charges"), this.history(charger), this.daysLabel());
+  dayTip(charger, day, across) {
+    const line = (key, value) => b2`<span><span>${this.text(`card.${key}`)}</span><b>${value}</b></span>`;
+    return b2`<div class="look-tip tip" style=${this.beside(across)} aria-hidden="true">
+            <b>${this.format(day.start, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" })}</b>
+            ${line("energy", `${this.number(day.energy, 1)} kWh`)}
+            ${charger.price_kind === "none" || day.cost === void 0 ? A : line("cost", this.money(day.cost))}
+            ${charger.price_kind === "none" || day.price === void 0 ? A : line("mean_price", this.unitPrice(charger, day.price))}
+        </div>`;
   }
+  /** A day's line, which opens to its charges. */
+  day(charger, day, most, color) {
+    const open = this.openDays.has(day.start);
+    const counted = charger.counts_energy;
+    const money = (cost) => charger.price_kind === "none" ? A : b2`<span class="amount">${cost === null || cost === void 0 ? DASH : this.money(cost)}</span>`;
+    const energy = (value) => counted ? b2`<span class="amount">${this.number(value, 1)} kWh</span>` : A;
+    return b2`<div class="day ${open ? "open" : ""}">
+            <button type="button" aria-expanded=${open} @click=${(event) => this.toggleDay(event, day.start)}>
+                <span class="date">${this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" })}</span>
+                <span class="day-bar"
+                    >${counted && most > 0 ? b2`<i style="width: ${day.energy / most * 100}%; background-color: ${color(day.price)}"></i>` : A}</span
+                >
+                ${energy(day.energy)} ${money(day.cost)}
+                <span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
+            </button>
+            <div class="fold" ?inert=${!open} @transitionend=${this.slid}>
+                <div>
+                    ${day.sessions.map(
+      (session) => b2`<div class="charge">
+                                <span class="date"></span>
+                                <span class="day-bar"
+                                    >${this.clockText(Date.parse(session.start))}–${this.clockText(Date.parse(session.end))}</span
+                                >
+                                ${energy(session.energy)} ${money(session.cost)}
+                                <span class="chevron"></span>
+                            </div>`
+    )}
+                </div>
+            </div>
+        </div>`;
+  }
+  toggleDay(event, start) {
+    const line = event.currentTarget.closest(".day");
+    const open = new Set(this.openDays);
+    if (!open.delete(start)) {
+      open.add(start);
+    }
+    this.openDays = open;
+    this.sliding = true;
+    window.clearTimeout(this.slideTimer);
+    this.slideTimer = window.setTimeout(() => this.slideEnded(line), SLIDE_MS);
+  }
+  slideEnded(line) {
+    window.clearTimeout(this.slideTimer);
+    this.sliding = false;
+    const scroller = line.closest(".days");
+    if (scroller && line.classList.contains("open")) {
+      revealIn(scroller, line, line);
+    }
+  }
+  // ---- The dialogs ----
   popup(title, content, aside = A) {
     return b2`<dialog
+            class="popup"
             aria-labelledby="dialog-title"
             @close=${() => {
+      this.stopFollowing();
       this.dialog = void 0;
       this.trying = void 0;
     }}
             @click=${(event) => event.target === event.currentTarget && this.closeDialog()}
         >
-            <div class="dialog-content">
-                <div class="history-title">
-                    <span id="dialog-title" class="title">${title}</span>${aside}
-                    <button
-                        type="button"
-                        class="icon-button"
-                        title=${this.text("card.close")}
-                        aria-label=${this.text("card.close")}
-                        @click=${this.closeDialog}
-                    >
-                        <ha-icon icon="mdi:close"></ha-icon>
-                    </button>
+            <div class="popup-content">
+                <div class="look-header">
+                    <span id="dialog-title" class="look-title">${title}</span>${aside}
+                    ${this.iconButton("mdi:close", this.text("card.close"), this.closeDialog, "close")}
                 </div>
                 ${content}
             </div>
         </dialog>`;
   }
-  // Texts
+  async openDialog(which) {
+    this.dialog = which;
+    if (which === "history") {
+      void this.readSessions();
+    }
+    await this.updateComplete;
+    const dialog = this.renderRoot.querySelector(".popup");
+    if (dialog) {
+      this.openOver(dialog);
+    }
+  }
+  // ---- Texts ----
   format(at, options) {
     return new Intl.DateTimeFormat(this.language(), { timeZone: this.zone(), ...options }).format(at);
   }
@@ -3626,7 +4838,7 @@ var EvChargeCard = class extends i4 {
   text(key, values = {}) {
     return Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), translate(this.language(), key));
   }
-  // Reading
+  // ---- Reading ----
   async read() {
     const hass = this.hass;
     const entry = this.config?.charger;
@@ -3634,6 +4846,7 @@ var EvChargeCard = class extends i4 {
       return;
     }
     const read2 = ++this.reads;
+    this.askedAt = Date.now();
     try {
       const charger = await hass.callWS({ type: `${DOMAIN}/charger`, entry_id: entry });
       if (read2 !== this.reads) {
@@ -3642,7 +4855,7 @@ var EvChargeCard = class extends i4 {
       this.charger = charger;
       this.failed = void 0;
       const latest = charger.last_session?.start ?? "";
-      if ((this.place() === "card" || this.dialog === "history") && this.historyOf !== latest) {
+      if ((historyPlace(this.config) === "card" || this.dialog === "history") && this.historyOf !== latest) {
         void this.readSessions();
       }
     } catch (error) {
@@ -3702,94 +4915,6 @@ var EvChargeCard = class extends i4 {
       }
     }
   }
-  // The height
-  /** Whether the card's height is set from outside: a fixed height, a limit, or rows set in the layout tab. */
-  held() {
-    return heightStyle(this.config ?? {}, this.layout, MINIMUM_HEIGHT) !== "";
-  }
-  updated(changed) {
-    const card = this.renderRoot.querySelector("ha-card");
-    if (card && this.isConnected) {
-      this.resizes?.observe(card);
-      this.measureSoon();
-    }
-    if (changed.has("config") && this.charger && this.place() === "card" && !this.sessions) {
-      void this.readSessions();
-    }
-  }
-  measureSoon() {
-    cancelAnimationFrame(this.frame ?? 0);
-    this.frame = requestAnimationFrame(() => {
-      if (!this.fitModes()) {
-        this.fillRows();
-      }
-    });
-  }
-  /** Chooses what the modes show on their one line. Whether it changed, and the card is drawn again. */
-  fitModes() {
-    const row = this.renderRoot.querySelector(".modes");
-    if (!row?.clientWidth) {
-      return false;
-    }
-    const style = getComputedStyle(row);
-    const room = row.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
-    const fits = [...row.querySelectorAll(".ghost")].find((ghost) => ghost.offsetWidth <= room);
-    const form = fits?.dataset.form ?? "icon";
-    const changed = form !== this.modeForm;
-    this.modeForm = form;
-    return changed;
-  }
-  /** Makes the tiles of a group wide enough for its widest value, which wraps them before it is cut. */
-  fitTiles(card, scale) {
-    for (const facts of card.querySelectorAll(".facts.named, .facts.four")) {
-      if (this.pointedFigure && facts.classList.contains("named")) {
-        continue;
-      }
-      const widths = [...facts.querySelectorAll("b")].map((value) => {
-        const range = document.createRange();
-        range.selectNodeContents(value);
-        return range.getBoundingClientRect().width / scale;
-      });
-      facts.style.setProperty("--tile", `${Math.max(TILE_WIDTH, Math.ceil(Math.max(...widths)) + TILE_EDGES)}px`);
-    }
-  }
-  /**
-   * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
-   * with `row_step: half`, so the cards under it stay on the rows. The chart takes the room left over.
-   */
-  fillRows() {
-    const card = this.renderRoot.querySelector("ha-card");
-    const body = card?.querySelector(".body");
-    if (!card || !body || !card.clientWidth) {
-      return;
-    }
-    const scale = drawnScale(card);
-    this.fitTiles(card, scale);
-    this.headroom = fitLegend(card.querySelector(".legend.inside"), card.querySelector(".chart .plot"), scale);
-    const parts = [...card.querySelectorAll(".content > .part, .body > .part")];
-    const heights = parts.map((part) => {
-      if (part.classList.contains("chart")) {
-        return CHART_HEIGHT + AXIS_HEIGHT;
-      }
-      return part.getBoundingClientRect().height / scale;
-    });
-    const style = getComputedStyle(card);
-    const needed = heights.reduce((sum2, height) => sum2 + height, 0) + GAP * Math.max(0, parts.length - 1) + 2 * PADDING + px(style.borderTopWidth) + px(style.borderBottomWidth);
-    const limit = fillLimit(this.config ?? {}, this.layout, MINIMUM_HEIGHT);
-    if (!limit) {
-      this.filled = 0;
-      this.topped = spareRoom(card.getBoundingClientRect().height / scale, needed) >= ROW_PX;
-      return;
-    }
-    this.topped = false;
-    this.filled = filledHeight(needed, this.config ?? {}, limit);
-  }
-  cardClass() {
-    return [this.topped ? "topped" : "", this.held() ? "held" : ""].filter(Boolean).join(" ");
-  }
-  cardStyle() {
-    return filledStyle(this.config ?? {}, this.layout, MINIMUM_HEIGHT, this.filled);
-  }
   static get styles() {
     return cardStyles;
   }
@@ -3829,6 +4954,12 @@ __decorateClass([
 ], EvChargeCard.prototype, "pointedFigure", 2);
 __decorateClass([
   r5()
+], EvChargeCard.prototype, "openDays", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "sliding", 2);
+__decorateClass([
+  r5()
 ], EvChargeCard.prototype, "trends", 2);
 __decorateClass([
   r5()
@@ -3844,14 +4975,13 @@ __decorateClass([
 ], EvChargeCard.prototype, "pending", 2);
 __decorateClass([
   r5()
-], EvChargeCard.prototype, "filled", 2);
-__decorateClass([
-  r5()
 ], EvChargeCard.prototype, "headroom", 2);
 __decorateClass([
   r5()
-], EvChargeCard.prototype, "topped", 2);
-var px = (value) => Number.parseFloat(value) || 0;
+], EvChargeCard.prototype, "narrow", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "lineFit", 2);
 if (!customElements.get("ev-charge-card")) {
   const registry = window;
   registry.customCards = registry.customCards ?? [];

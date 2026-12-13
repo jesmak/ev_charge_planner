@@ -143,13 +143,13 @@ def plan_ready_by(
     shortest_run: int = 1,
     running: int = 0,
     safe_window: Window | None = None,
-    hard_limit: float | None = None,
+    limit: float | None = None,
 ) -> Plan:
     """Plan the quarters that deliver the needed charging time by ready_by, aiming to finish earlier by the margin.
 
     While the prices don't reach the deadline the plan follows the rule for missing prices, which charges late enough to
     leave time for them to come. expects_prices tells waiting for a forecast apart from never having one. A quarter whose
-    known price is at or above the hard limit is never planned, even when the target then can't be reached.
+    known price is at or above the limit is never planned, even when the target then can't be reached.
     """
     count = ceil(needed / SLOT)
     if count <= 0:
@@ -159,7 +159,7 @@ def plan_ready_by(
         slots = slots_between(now, ready_by)
     if not slots:
         return Plan((), PlanState.TOO_LATE, False)
-    blocked = frozenset(slot for slot in slots if hard_limit is not None and slot in prices and prices[slot] >= hard_limit)
+    blocked = frozenset(slot for slot in slots if limit is not None and slot in prices and prices[slot] >= limit)
     if all(slot in prices for slot in slots):
         chosen = cheapest(prices, slots, count, shortest_run, running, blocked)
         return Plan(tuple(chosen), PlanState.PLANNED, len(chosen) >= count)

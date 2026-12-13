@@ -90,10 +90,13 @@ export function runs(charger: Charger, now: number): { pause?: number; next?: nu
 
 export interface Sentence {
     icon: string;
-    /** The theme's colour that the icon has. */
+    /** The colour of the state, which the icon and its disc have. */
     color: string;
     title: string;
+    /** The line under the title. */
     detail?: string;
+    /** What the line layout says of it, and the moment alone for where the words don't fit. */
+    brief?: { text: string; short?: string };
 }
 
 export interface Said {
@@ -104,29 +107,39 @@ export interface Said {
     afterBlocked?: string;
     reason?: string;
     reachable?: boolean;
+    /** The price limit of the mode in use. */
     limit?: number;
-    hardLimit?: number;
+    /** What ready-by charges to, with its unit. */
+    target?: string;
     /** What the charger does by itself while the integration is off. */
     charger?: string;
 }
 
-const LOOKS: Record<string, [string, string]> = {
-    off: ["mdi:power-standby", "secondary-text"],
+const COLORS = {
+    success: "var(--success-color, #43a047)",
+    warning: "var(--warning-color, #ffa600)",
+    error: "var(--error-color, #db4437)",
+    info: "var(--info-color, #039be5)",
+    neutral: "var(--secondary-text-color)",
+};
+
+const LOOKS: Record<string, [string, keyof typeof COLORS]> = {
+    off: ["mdi:power-standby", "neutral"],
+    unavailable: ["mdi:help-circle", "neutral"],
     charging: ["mdi:lightning-bolt", "success"],
     full: ["mdi:battery-check", "success"],
     target_reached: ["mdi:check", "success"],
     not_responding: ["mdi:alert-circle", "error"],
     blocked: ["mdi:cancel", "error"],
-    not_plugged: ["mdi:power-plug-off", "secondary-text"],
+    not_plugged: ["mdi:power-plug-off", "neutral"],
     price_too_high: ["mdi:cash-clock", "warning"],
-    over_hard_limit: ["mdi:cash-lock", "warning"],
     no_price: ["mdi:database-off", "warning"],
     waiting_for_prices: ["mdi:timer-sand", "warning"],
     target_unavailable: ["mdi:help-circle", "warning"],
     too_late: ["mdi:clock-alert", "warning"],
 };
 
-/** The sentence: what the charging does, and what comes next. */
+/** What the charging does, in a title, and what comes next, in a line. */
 export function sentence(
     said: Said,
     charger: Charger,
@@ -136,49 +149,50 @@ export function sentence(
     number: (value: number, digits: number) => string,
 ): Sentence {
     const { pause, next, finish } = runs(charger, now);
-    const [icon, color] = LOOKS[said.status] ?? ["mdi:clock-outline", "primary"];
-    const starts = next === undefined ? undefined : text("sentence.starts", { time: time(next) });
-    let title = text(`status.${said.status}`);
-    let detail: string | undefined;
+    const [icon, color] = LOOKS[said.status] ?? ["mdi:clock-outline", "info"];
+    const starts = (key = "starts") => (next === undefined ? undefined : text(`sentence.${key}`, { time: time(next) }));
     const price = (value: number) => `${number(value, 2)} ${charger.price_unit ?? ""}`.trim();
+    const power = charger.power ? number(charger.power, 1) : undefined;
+    let detail: string | undefined;
+    let brief: Sentence["brief"];
     switch (said.status) {
         case "off":
             if (said.charger) {
-                detail =
-                    said.charger === "charging" && charger.power
-                        ? text("charger.charging_power", { power: number(charger.power, 1) })
-                        : text(`charger.${said.charger}`);
+                detail = said.charger === "charging" && power ? text("charger.charging_power", { power }) : text(`charger.${said.charger}`);
             }
             break;
-        case "charging":
-            if (charger.power) {
-                title = text("sentence.charging", { power: number(charger.power, 1) });
+        case "charging": {
+            const powered = power ? "power_" : "";
+            if (finish === undefined) {
+                detail = power && text("sentence.power", { power });
+                break;
             }
-            if (finish !== undefined) {
-                detail =
-                    pause === undefined
-                        ? text("sentence.finish", { time: time(finish) })
-                        : text("sentence.pause", { pause: time(pause), finish: time(finish) });
-            }
+            const times = { power: power ?? "", time: time(finish) };
+            detail =
+                pause === undefined
+                    ? text(`sentence.${powered}finish`, times)
+                    : text(`sentence.${powered}pause`, { ...times, pause: time(pause) });
+            brief = { text: text("sentence.finish", times), short: times.time };
             break;
+        }
         case "price_too_high":
-            detail = starts ?? (said.limit === undefined ? undefined : text("sentence.limit", { limit: price(said.limit) }));
-            break;
-        case "over_hard_limit":
-            detail = starts ?? (said.hardLimit === undefined ? undefined : text("sentence.hard_limit", { limit: price(said.hardLimit) }));
-            break;
-        case "waiting_for_slot":
-            if (charger.forecast) {
-                title = text("sentence.cheaper");
-            }
-            detail = starts;
+            detail = starts() ?? (said.limit === undefined ? undefined : text("sentence.limit", { limit: price(said.limit) }));
             break;
         case "waiting_for_prices":
-            detail = next === undefined ? undefined : text("sentence.latest", { time: time(next) });
+            detail = starts("latest");
             break;
+        case "waiting_for_slot":
         case "waiting_for_window":
         case "no_price":
-            detail = starts;
+            detail = starts();
+            break;
+        case "waiting_for_car":
+        case "target_unavailable":
+        case "too_late":
+            detail = text(`sentence.${said.status}`);
+            break;
+        case "target_reached":
+            detail = said.target && text("sentence.target_reached", { target: said.target });
             break;
         case "blocked":
             detail = said.afterBlocked && said.afterBlocked !== "stay" ? text("sentence.until_leaves") : undefined;
@@ -193,8 +207,17 @@ export function sentence(
     const readyBy = said.mode === "scheduled" && said.schedule === "ready_by";
     if (said.reachable === false && readyBy && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
         detail = text("sentence.unreachable");
+        brief = undefined;
+    } else if (!brief && detail && next !== undefined && (detail === starts() || detail === starts("latest"))) {
+        brief = { text: detail, short: time(next) };
     }
-    return { icon, color, title, detail };
+    return {
+        icon,
+        color: COLORS[color],
+        title: text(`status.${said.status}`),
+        detail,
+        brief: brief ?? (detail ? { text: detail } : undefined),
+    };
 }
 
 export interface Day {
@@ -202,6 +225,10 @@ export interface Day {
     energy: number;
     /** Undefined when none of the day's energy has a price. */
     price?: number;
+    /** In the currency, of the sessions that have one. */
+    cost?: number;
+    /** The day's sessions, the oldest first. */
+    sessions: Session[];
 }
 
 /** The local day's number, so that days compare across a clock change. */
@@ -211,6 +238,12 @@ function dayNumber(at: number, zone: string | undefined): number {
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** What sessions cost, leaving out those without a price. Undefined when none has one. */
+export function totalCost(sessions: Session[]): number | undefined {
+    const costs = sessions.flatMap(({ cost }) => (cost === null ? [] : [cost]));
+    return costs.length ? sum(costs) : undefined;
+}
 
 /** The mean price of sessions, in currency per kWh, by the energy that has a price. */
 export function meanPrice(sessions: Session[]): number | undefined {
@@ -225,20 +258,26 @@ export function recent(sessions: Session[], days: number, now: number, zone: str
     return sessions.filter((session) => dayNumber(Date.parse(session.start), zone) >= first);
 }
 
-/** The days' energy and mean price, a day's sessions by when they started. */
+/** The days with their sessions, each by when it started. */
 export function daily(sessions: Session[], days: number, now: number, zone: string | undefined): Day[] {
     const today = dayNumber(now, zone);
     return Array.from({ length: days }, (_, index) => {
         const day = today - days + 1 + index;
         const own = sessions.filter((session) => dayNumber(Date.parse(session.start), zone) === day);
         // Noon in UTC is the same date in UTC, which the day is written in.
-        return { start: day * DAY_MS + 12 * HOUR_MS, energy: sum(own.map((session) => session.energy)), price: meanPrice(own) };
+        return {
+            start: day * DAY_MS + 12 * HOUR_MS,
+            energy: sum(own.map((session) => session.energy)),
+            price: meanPrice(own),
+            cost: totalCost(own),
+            sessions: own,
+        };
     });
 }
 
-/** Where a price is between the cheapest and the dearest, 0 to 1. */
+/** Where a price is between the cheapest and the dearest, 0 to 1. One beyond either is at that end. */
 export function between(price: number, low: number, high: number): number {
-    return high > low ? (price - low) / (high - low) : 0;
+    return high > low ? Math.min(Math.max((price - low) / (high - low), 0), 1) : 0;
 }
 
 /** A scale of three or four round steps, from `low` under zero to `high` over it. */

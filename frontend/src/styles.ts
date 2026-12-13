@@ -1,66 +1,64 @@
 import { css } from "lit";
 
-import { fadeStyles } from "./fade";
-import { plotStyles } from "./plot";
-
-export const PADDING = 16;
-export const GAP = 12;
-export const CHART_HEIGHT = 124;
-export const AXIS_HEIGHT = 18;
-/** The header and a part under it, the least a held card shows. */
-export const MINIMUM_HEIGHT = 136;
+import { lookDialog, lookHeader, lookLine, lookPlot, lookScroll, lookTip } from "./look";
+import { PLOT_SIDE, plotStyles } from "./plot";
+import { HISTORY_CHART, LIST_LEAST, MESSAGE, PART_GAP, STRIP, TILE, TILE_GAP } from "./size";
 
 export const cardStyles = [
-    fadeStyles,
+    lookHeader,
+    lookScroll,
+    lookLine,
+    lookPlot,
+    lookTip,
+    lookDialog,
     plotStyles,
     css`
         :host {
+            display: block;
             --charge-color: var(--ev-charge-color, var(--success-color, #43a047));
             --charged-color: color-mix(in srgb, var(--charge-color) 50%, var(--card-background-color, #fff));
             --idle-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+            --over-color: color-mix(in srgb, var(--error-color, #db4437) 42%, transparent);
             --past-color: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
+            --charge-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+            --charge-lit: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+            --charge-track: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
+            --charge-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
+            --charge-slide: 0.6s ease-out;
+            --charge-fold: var(--ha-animation-duration-normal, 250ms) ease;
+        }
+        /* In a sections view the card fills a cell whose rows are set in the layout tab. */
+        :host(:not([in-dialog])) {
+            height: 100%;
         }
         ha-card {
+            display: flex;
+            flex-direction: column;
+            gap: calc(${PART_GAP}px + var(--gap-grows, 0px));
+            justify-content: safe center;
+            box-sizing: border-box;
+            position: relative;
+            padding: 16px;
+            scrollbar-width: thin;
             /* A popup may reach over the card's edge, so nothing is cut. */
             transition: none;
-            container-type: inline-size;
-            display: flex;
-            flex-direction: column;
-            box-sizing: border-box;
         }
-        .content {
-            flex: 1 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
-            padding: ${PADDING}px;
-            box-sizing: border-box;
+        ha-card.narrow {
+            padding: 12px;
         }
-        .body {
-            flex: 1 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
+        ha-card.narrow > .history {
+            --look-pad: 12px;
         }
-        .held .content {
-            flex: 1 1 auto;
-            min-height: 0;
+        ha-card.line {
+            padding: 0;
+            gap: 0;
         }
-        .held .body {
-            flex: 1 1 0;
-            min-height: 0;
-            overflow-y: auto;
-            scrollbar-width: thin;
-            /* The scrollbar is in the card's padding, so the parts keep their width's right edge. */
-            margin-right: -10px;
-            padding-right: 10px;
+        /* The card grows with the day that opens. */
+        ha-card.sliding {
+            transition: height var(--charge-fold);
         }
-        .part {
+        ha-card > * {
             flex: none;
-        }
-        /* The chart takes the spare room. Without one it is spread between the parts. */
-        ha-card:not(.topped) .body:not(:has(.chart)) {
-            justify-content: space-between;
         }
         b {
             font-weight: 500;
@@ -69,109 +67,84 @@ export const cardStyles = [
         button {
             font: inherit;
             color: inherit;
+            background: none;
+            border: 0;
+            padding: 0;
             cursor: pointer;
+        }
+        button:disabled {
+            cursor: default;
         }
         button:focus-visible,
         select:focus-visible,
         input:focus-visible {
             outline: 2px solid var(--primary-color);
-            outline-offset: -2px;
+            outline-offset: 1px;
         }
         .message {
-            color: var(--secondary-text-color);
-        }
-        .header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-height: 44px;
-        }
-        .header.bare {
-            min-height: 36px;
-        }
-        .name {
-            flex: 1;
-            min-width: 0;
-            font-size: 16px;
-            font-weight: 500;
-        }
-        .disc {
-            flex: none;
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            color: var(--tone);
-            background: color-mix(in srgb, var(--tone) 18%, transparent);
-            --mdc-icon-size: 26px;
-        }
-        .said {
-            flex: 1;
-            min-width: 0;
-            line-height: 20px;
-        }
-        .said b {
-            display: block;
-            font-size: 16px;
-        }
-        .said span {
-            display: block;
             font-size: 13px;
-            line-height: 18px;
+            line-height: ${MESSAGE}px;
             color: var(--secondary-text-color);
         }
-        .held .said b,
-        .held .said span {
+        ha-card.line > .message {
+            padding: 18px 12px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
+        .look-line {
+            cursor: pointer;
+        }
+        .look-line:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+            border-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+        }
+        /* The line keeps its place when there is nothing to say. */
+        .look-sub {
+            height: 16px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* The last button's icon ends where the parts under it do. */
+        .buttons {
+            flex: none;
+            display: flex;
+            margin-inline-end: -6px;
+        }
         .icon-button {
             flex: none;
-            width: 36px;
-            height: 36px;
-            padding: 0;
-            border: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
-            background: none;
             color: var(--secondary-text-color);
-            --mdc-icon-size: 22px;
+            --mdc-icon-size: 20px;
         }
-        .icon-button.power.on {
+        .icon-button.on {
             color: var(--primary-color);
         }
-        /* A tap would leave it on. */
-        @media (hover: hover) {
-            .icon-button:hover,
-            .modes button:hover,
-            .choice button:hover {
-                color: var(--primary-text-color);
-            }
-            button.fact:hover,
-            .stepper button:not(:disabled):hover,
-            select:hover,
-            input[type="time"]:hover {
-                border-color: var(--secondary-text-color);
-            }
+        .icon-button.close {
+            width: 40px;
+            height: 40px;
+            margin-inline-end: -10px;
         }
-        .line {
+        ha-icon {
             display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            column-gap: 12px;
-            font-size: 13px;
-            line-height: 18px;
-            color: var(--secondary-text-color);
         }
+
+        /* The battery and the plan */
         .battery {
             position: relative;
             height: 36px;
             border-radius: 8px;
             overflow: hidden;
             box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            background: var(--plot-ground);
+            border: 1px solid var(--charge-border);
+            background: var(--charge-ground);
         }
         .battery > * {
             position: absolute;
@@ -181,87 +154,103 @@ export const cardStyles = [
         .battery .level {
             left: 0;
             background: color-mix(in srgb, var(--charge-color) 55%, transparent);
+            transition: width var(--charge-slide);
         }
         .battery .added {
             background: repeating-linear-gradient(45deg, var(--charge-color) 0 5px, transparent 5px 10px);
             opacity: 0.4;
+            transition:
+                left var(--charge-slide),
+                width var(--charge-slide);
         }
         .battery .mark {
             width: 2px;
             margin-left: -2px;
             background: var(--primary-text-color);
+            transition: left var(--charge-slide);
         }
         .battery .figures {
             inset: 0;
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 10px;
             padding: 0 12px;
             font-size: 12px;
+            white-space: nowrap;
         }
         .battery .figures span {
             text-shadow: 0 0 3px var(--card-background-color, #fff);
         }
-        .battery .figures .away {
-            margin-left: auto;
-        }
         .battery .figures b {
             font-size: 15px;
         }
-        .progress .bar {
-            height: 8px;
-            margin-bottom: 6px;
-            border-radius: 4px;
-            overflow: hidden;
-            background: var(--plot-grid);
-        }
-        .progress .bar div {
-            height: 100%;
-            background: var(--charge-color);
-        }
-        .chart {
+        .plan-line {
             display: flex;
-            flex-direction: column;
-            flex: 1 0 ${CHART_HEIGHT + AXIS_HEIGHT}px;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            line-height: 18px;
+            white-space: nowrap;
+            color: var(--secondary-text-color);
         }
-        .chart .frame {
-            position: relative;
-            flex: 1 1 0;
-            min-height: 0;
-            display: flex;
+        .plan-line span {
+            flex: none;
         }
-        .strip .frame {
-            display: flex;
-            height: 40px;
-        }
-        .plot {
-            position: relative;
-            flex: 1 1 0;
+        .plan-line b {
             min-width: 0;
-            box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            border-radius: var(--plot-radius);
-            background: var(--plot-ground);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .progress {
+            height: 4px;
+            margin-top: 6px;
+            border-radius: 2px;
+            overflow: hidden;
+            background: var(--charge-track);
+        }
+        .progress div {
+            height: 100%;
+            border-radius: 2px;
+            background: var(--charge-color);
+            transition: width var(--charge-slide);
+        }
+
+        /* The charts. The plan's takes the room the rows leave over, unless a list does. */
+        .curve {
+            flex: 1 1 var(--chart);
+            min-height: 52px;
+        }
+        .strip {
+            flex: 1 0 ${STRIP}px;
+        }
+        ha-card.listed > .chart {
+            flex-grow: 0;
+        }
+        .quarters,
+        .days-plot,
+        .mini {
             cursor: crosshair;
             touch-action: pan-y;
         }
-        .plot svg {
+        .quarters svg {
             position: absolute;
-            inset: 0;
-            width: 100%;
+            inset: 0 ${PLOT_SIDE}px;
+            width: calc(100% - ${2 * PLOT_SIDE}px);
             height: 100%;
             display: block;
-            border-radius: calc(var(--plot-radius) - 1px);
+            overflow: visible;
         }
         /* Side by side without seams. */
         .strip rect {
             shape-rendering: crispEdges;
         }
-        .plot line {
+        .look-plot line,
+        .look-plot path {
             vector-effect: non-scaling-stroke;
         }
         .grid {
-            stroke: var(--plot-grid);
+            stroke: var(--charge-track);
         }
         .slot.planned {
             fill: var(--charge-color);
@@ -271,6 +260,10 @@ export const cardStyles = [
         }
         .slot.idle {
             fill: var(--idle-color);
+        }
+        /* The price keeps the mode from charging. */
+        .slot.over {
+            fill: var(--over-color);
         }
         .slot.past {
             fill: var(--past-color);
@@ -282,9 +275,6 @@ export const cardStyles = [
             stroke: var(--warning-color, #ffa600);
             stroke-width: 1.5;
             stroke-dasharray: 4 4;
-        }
-        .limit.cap {
-            stroke: var(--error-color, #db4437);
         }
         .deadline {
             stroke: var(--primary-text-color);
@@ -299,92 +289,60 @@ export const cardStyles = [
             fill: var(--primary-text-color);
             opacity: 0.16;
         }
-        .axis {
-            position: relative;
-            box-sizing: border-box;
-            height: ${AXIS_HEIGHT}px;
-            padding-top: 4px;
-            font-size: 10.5px;
-            line-height: 14px;
-            color: var(--secondary-text-color);
-            font-variant-numeric: tabular-nums;
-        }
-        .axis span {
-            position: absolute;
-            transform: translateX(-50%);
-            white-space: nowrap;
-        }
-        .tip {
-            position: absolute;
-            top: 4px;
-            z-index: 1;
+        .strip-legend {
             display: flex;
-            flex-direction: column;
-            padding: 6px 8px;
-            border-radius: 8px;
-            background: var(--card-background-color, var(--ha-card-background));
-            border: 1px solid var(--divider-color);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            gap: 10px;
+            height: 18px;
+            overflow: hidden;
+            white-space: nowrap;
             font-size: 11px;
-            line-height: 15px;
-            color: var(--secondary-text-color);
-            pointer-events: none;
-            white-space: nowrap;
-        }
-        .legend {
-            display: flex;
-            flex-wrap: wrap;
-            column-gap: 14px;
-            /* Keeps its line when a mode has nothing to tell, so choosing one doesn't move the modes. */
-            min-height: 20px;
-            font-size: 12px;
-            line-height: 20px;
+            line-height: 18px;
             color: var(--secondary-text-color);
         }
-        .legend span {
+        .strip-legend > span {
             display: flex;
             align-items: center;
         }
-        .legend i {
+        .look-legend i,
+        .strip-legend i {
             flex: none;
-            margin-right: 6px;
+            margin-inline-end: 5px;
         }
-        .dot {
+        .mark-box {
             width: 10px;
             height: 10px;
             border-radius: 3px;
         }
-        .dot.planned {
+        .mark-box.planned {
             background: var(--charge-color);
         }
-        .dot.charged {
+        .mark-box.charged {
             background: var(--charged-color);
         }
         .dash {
             width: 14px;
             border-top: 1.5px dashed var(--warning-color, #ffa600);
         }
-        .dash.cap {
-            border-top-color: var(--error-color, #db4437);
-        }
         .stem {
             height: 10px;
             border-left: 2px solid var(--primary-text-color);
         }
-        .legend .ramp i {
+        .ramp i {
             width: 40px;
             height: 8px;
-            margin: 0 6px;
+            margin: 0 5px;
             border-radius: 3px;
             background: linear-gradient(to right in oklab, var(--success-color, #43a047), var(--error-color, #db4437));
         }
+
+        /* The modes */
         .modes {
             position: relative;
             display: flex;
             gap: 3px;
             padding: 3px;
             border-radius: 10px;
-            background: var(--plot-ground);
+            background: var(--charge-ground);
         }
         .modes button,
         .ghost > div {
@@ -396,9 +354,7 @@ export const cardStyles = [
             min-width: 0;
             height: 36px;
             padding: 0 6px;
-            border: 0;
             border-radius: 8px;
-            background: none;
             font-size: 12px;
             /* The icon's height, so both are centred on the same pixels in any font. */
             line-height: 18px;
@@ -407,8 +363,8 @@ export const cardStyles = [
             --mdc-icon-size: 18px;
         }
         .modes button.on {
-            color: var(--primary-text-color);
-            background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+            color: var(--primary-color);
+            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
         }
         .modes.off button {
             opacity: 0.38;
@@ -428,33 +384,355 @@ export const cardStyles = [
         }
         .modes ha-icon {
             flex: none;
-            display: flex;
             width: 18px;
             height: 18px;
         }
-        .settings {
+        .setting {
             display: flex;
             align-items: center;
-            gap: 4px;
-            min-height: 44px;
-            padding: 6px 4px 6px 12px;
-            box-sizing: border-box;
-            border-radius: 10px;
-            background: var(--plot-ground);
+            height: 32px;
+            margin-top: -4px;
             font-size: 13px;
             line-height: 18px;
+            color: var(--secondary-text-color);
         }
-        .explanations {
+        .setting > span {
             flex: 1;
             min-width: 0;
+            /* From the modes' tray, whose corners would cut into a text at its edge. */
+            padding-inline-start: 10px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .gear {
+            margin-inline-end: -6px;
+        }
+
+        /* The figures */
+        .tiles {
+            position: relative;
             display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: ${TILE_GAP}px;
+        }
+        .tile {
+            display: flex;
             align-items: center;
+            gap: 8px;
+            min-width: 0;
+            height: ${TILE}px;
+            box-sizing: border-box;
+            padding: 6px 10px;
+            border-radius: 12px;
+            background: var(--charge-ground);
+            text-align: start;
         }
-        .explanations > span {
-            grid-area: 1 / 1;
+        /* The last of an odd number, with a popup after it or without. */
+        .tile:nth-child(odd):not(:has(+ .tile)) {
+            grid-column: 1 / -1;
         }
-        .unseen {
-            visibility: hidden;
+        ha-card.narrow .tile {
+            gap: 6px;
+            padding: 6px 8px;
+        }
+        .tile-text {
+            flex: 0 1 auto;
+            min-width: 0;
+        }
+        .tile-text > * {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .tile-text span {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .tile-text b {
+            font-size: 14px;
+            line-height: 20px;
+            font-weight: 400;
+        }
+        /* As wide in every tile, whatever its text. */
+        .mini {
+            flex: 0 0 clamp(36px, 100% - 84px, 120px);
+            height: 34px;
+            margin-inline-start: auto;
+        }
+        .mini svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .mini .area {
+            fill: var(--primary-color);
+            fill-opacity: 0.12;
+        }
+        .mini .trend {
+            fill: none;
+            stroke: var(--primary-color);
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+        }
+        .mini .at {
+            stroke: var(--secondary-text-color);
+            stroke-dasharray: 2 2;
+        }
+
+        /* The history */
+        .history-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--divider-color);
+        }
+        .days-label {
+            flex: none;
+            font-size: 12px;
+            color: var(--secondary-text-color);
+        }
+        .history {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: ${PART_GAP}px;
+            container-type: inline-size;
+        }
+        .history > * {
+            flex: none;
+        }
+        .totals {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+            gap: ${TILE_GAP}px;
+        }
+        .total {
+            min-width: 0;
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: var(--charge-ground);
+            white-space: nowrap;
+        }
+        .total > * {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .total span {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .total b {
+            font-size: 18px;
+            line-height: 28px;
+            font-weight: 400;
+        }
+        @container (max-width: 380px) {
+            .totals {
+                grid-auto-columns: auto;
+            }
+            .total {
+                padding-inline: 8px;
+            }
+            .total b {
+                font-size: 14px;
+            }
+        }
+        /* A charge's times on a 12-hour clock need more than the bars' column has here. */
+        @container (max-width: 316px) {
+            .charge .date {
+                width: 10px;
+            }
+        }
+        .day-chart {
+            height: ${HISTORY_CHART}px;
+        }
+        .field {
+            position: absolute;
+            inset: 0;
+        }
+        /* The bars end under the legend. */
+        .field.under-legend {
+            top: 24px;
+        }
+        .rule-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--charge-track);
+        }
+        .bars {
+            position: absolute;
+            inset: 0 ${PLOT_SIDE}px;
+            display: flex;
+        }
+        .bar {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 0 1px;
+            display: flex;
+            align-items: flex-end;
+        }
+        .bar.on {
+            background: var(--charge-lit);
+        }
+        .bar div {
+            width: 100%;
+            border-radius: 3px 3px 0 0;
+            transition:
+                height var(--charge-slide),
+                background-color var(--charge-slide);
+        }
+        .days {
+            flex: 1 1 auto;
+            min-height: ${LIST_LEAST}px;
+            /* Room for the lit line and its focus ring at the start. The end has the scrollbar's. */
+            margin-inline-start: -6px;
+            padding-inline-start: 6px;
+        }
+        .day + .day {
+            border-top: 1px solid var(--divider-color);
+        }
+        .day > button,
+        .charge {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: start;
+            font-variant-numeric: tabular-nums;
+        }
+        .day > button {
+            position: relative;
+            height: 40px;
+            font-size: 13px;
+            color: var(--primary-text-color);
+        }
+        .day > button::after {
+            content: "";
+            position: absolute;
+            inset: 2px -4px;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+        .day > button:focus-visible {
+            outline: none;
+        }
+        .day > button:focus-visible::after {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+        }
+        .date {
+            flex: none;
+            width: 42px;
+        }
+        .day-bar {
+            flex: 1 1 0;
+            min-width: 0;
+            white-space: nowrap;
+        }
+        .day-bar i {
+            display: block;
+            height: 4px;
+            border-radius: 2px;
+        }
+        .amount {
+            flex: none;
+            width: 60px;
+            text-align: end;
+            white-space: nowrap;
+        }
+        .chevron {
+            flex: none;
+            display: flex;
+            justify-content: center;
+            width: 15px;
+            height: 20px;
+            overflow: hidden;
+            color: var(--secondary-text-color);
+            --mdc-icon-size: 20px;
+        }
+        .chevron ha-icon {
+            flex: none;
+            transition: transform var(--charge-fold);
+        }
+        .day.open .chevron ha-icon {
+            transform: rotate(90deg);
+        }
+        .fold {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows var(--charge-fold);
+        }
+        .day.open .fold {
+            grid-template-rows: 1fr;
+        }
+        .fold > div {
+            min-height: 0;
+            overflow: hidden;
+        }
+        .charge {
+            font-size: 12px;
+            line-height: 24px;
+            color: var(--secondary-text-color);
+        }
+        .charge:last-child {
+            padding-bottom: 8px;
+        }
+
+        /* The popups */
+        .popup {
+            position: fixed;
+            /* Placed over the card by the shared placeDialog(). */
+            inset: auto;
+            margin: 0;
+            box-sizing: border-box;
+            max-height: calc(100dvh - 16px);
+            padding: 0;
+            overflow: hidden;
+            border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+            border-radius: var(--ha-card-border-radius, 12px);
+            background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
+            color: var(--primary-text-color);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
+        }
+        .popup[open] {
+            display: flex;
+        }
+        .popup::backdrop {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .popup-content {
+            flex: 1 1 auto;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: ${PART_GAP}px;
+            padding: 16px;
+            box-sizing: border-box;
+        }
+        .popup-content > :not(.history) {
+            flex: none;
+        }
+        .popup-content > .history {
+            flex: 0 1 auto;
+        }
+        .explanation {
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
         }
         .row {
             display: flex;
@@ -466,36 +744,52 @@ export const cardStyles = [
             box-sizing: border-box;
             font-size: 13px;
         }
-        .row > span:first-child:not(.choice) {
+        .row > span:first-child {
             flex: 1;
             color: var(--secondary-text-color);
         }
         .row + .row {
-            border-top: 1px solid var(--plot-grid);
+            border-top: 1px solid var(--charge-track);
         }
         .note {
             padding-bottom: 10px;
             font-size: 12px;
             color: var(--secondary-text-color);
         }
-        .choice {
+        .segments {
             display: flex;
-            flex: 1;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .choice button {
-            flex: 1 1 auto;
-            padding: 6px 8px;
+            height: 28px;
+            box-sizing: border-box;
             border: 1px solid var(--divider-color);
-            border-radius: 8px;
-            background: none;
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .row .segments {
+            flex: 0 1 190px;
+        }
+        .segment {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 0 6px;
             font-size: 12px;
+            line-height: 16px;
             color: var(--secondary-text-color);
         }
-        .choice button.on {
-            color: var(--primary-text-color);
-            background: color-mix(in srgb, var(--primary-color) 28%, transparent);
+        .segment span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .segment.on {
+            color: var(--primary-color);
+            font-weight: 500;
+            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+        }
+        /* Inside the control, which clips. An outer ring would lose its sides. */
+        .segment:focus-visible {
+            outline-offset: -2px;
+            border-radius: 14px;
         }
         select,
         input[type="time"] {
@@ -526,7 +820,7 @@ export const cardStyles = [
             right: 8px;
             top: 0;
             bottom: 0;
-            display: flex;
+            height: auto;
             align-items: center;
             color: var(--secondary-text-color);
             pointer-events: none;
@@ -554,220 +848,80 @@ export const cardStyles = [
             color: var(--secondary-text-color);
         }
         .stepper button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
             width: 32px;
             height: 32px;
-            padding: 0;
             border: 1px solid var(--divider-color);
             border-radius: 8px;
-            background: none;
             --mdc-icon-size: 18px;
         }
         .stepper button:disabled {
             opacity: 0.4;
-            cursor: default;
-        }
-        .facts {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        .fact {
-            position: relative;
-            flex: 1 1 64px;
-            min-width: 0;
-            padding: 6px 8px;
-            box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            border-radius: var(--plot-radius);
-            background: var(--plot-ground);
-            text-align: left;
-            font-size: 11px;
-            line-height: 15px;
-            color: var(--primary-text-color);
-        }
-        /*
-         * As wide as the widest value, at least a long word of an entity's name, and at most half the line, where a longer
-         * value is cut. Four are in a line only where they all fit, otherwise two and two.
-         */
-        .facts.named,
-        .facts.four {
-            --basis: min(var(--tile, 98px), 50% - 4px);
-        }
-        .facts.named .fact {
-            flex-basis: var(--basis);
-        }
-        .facts.four .fact {
-            flex-basis: clamp(var(--basis), (4 * var(--basis) + 24px - 100%) * 999, 40%);
-        }
-        .fact b,
-        .fact span {
-            position: relative;
-            display: block;
-            overflow: hidden;
-        }
-        .fact b {
-            white-space: nowrap;
-            text-overflow: ellipsis;
-        }
-        .fact span {
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
-            overflow-wrap: anywhere;
-        }
-        .fact b {
-            font-size: 14px;
-            line-height: 19px;
-            font-variant-numeric: tabular-nums;
-        }
-        /* The name keeps its room, so the tile stays as it is while a moment is in its place. */
-        .fact .covered {
-            color: transparent;
-        }
-        .fact .covered::after {
-            content: attr(data-when);
-            position: absolute;
-            top: 0;
-            left: 0;
-            white-space: nowrap;
-            color: var(--primary-text-color);
-        }
-        .trend {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            border-radius: calc(var(--plot-radius) - 1px);
-        }
-        .trend * {
-            vector-effect: non-scaling-stroke;
-        }
-        .trend .area {
-            fill: var(--primary-color);
-            fill-opacity: 0.1;
-        }
-        .trend .line {
-            fill: none;
-            stroke: var(--primary-color);
-            stroke-opacity: 0.45;
-            stroke-width: 1.5;
-            stroke-linejoin: round;
-        }
-        .trend .at {
-            stroke: var(--secondary-text-color);
-            stroke-dasharray: 2 2;
-        }
-        .history-title {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            font-size: 16px;
-            font-weight: 500;
-        }
-        .history-title > span:not(.title) {
-            font-size: 12px;
-            font-weight: 400;
-            color: var(--secondary-text-color);
-        }
-        .history-title .title {
-            flex: 1;
-        }
-        /* Nothing is above it when the other parts are switched off. */
-        .ruled:not(:first-child) {
-            padding-top: 12px;
-            border-top: 1px solid var(--divider-color);
-        }
-        .day-bars {
-            position: relative;
-            cursor: crosshair;
-            touch-action: pan-y;
-            display: flex;
-            align-items: flex-end;
-            gap: 2px;
-            height: 92px;
-            padding: 4px 4px 0;
-            box-sizing: border-box;
-            border: 1px solid var(--plot-border);
-            border-radius: var(--plot-radius);
-            background: linear-gradient(var(--plot-grid), var(--plot-grid)) 0 50% / 100% 1px no-repeat var(--plot-ground);
-        }
-        .day {
-            flex: 1 1 0;
-            height: 100%;
-            display: flex;
-            align-items: flex-end;
-        }
-        .day.on {
-            background: var(--plot-grid);
-        }
-        .day div {
-            width: 100%;
-            border-radius: 3px 3px 0 0;
-        }
-        .day-axis {
-            display: flex;
-            justify-content: space-between;
-            gap: 8px;
-            padding-top: 4px;
-            font-size: 10.5px;
-            line-height: 14px;
-            color: var(--secondary-text-color);
-        }
-        .sessions {
-            display: grid;
-            grid-template-columns: auto 1fr auto auto;
-            column-gap: 12px;
-            font-size: 12px;
-            color: var(--secondary-text-color);
-            font-variant-numeric: tabular-nums;
-        }
-        .charge {
-            display: grid;
-            grid-column: 1 / -1;
-            grid-template-columns: subgrid;
-            row-gap: 3px;
-            padding: 5px 0;
-        }
-        .amount {
-            text-align: right;
-            color: var(--primary-text-color);
-        }
-        .charge i {
-            grid-column: 1 / -1;
-            height: 4px;
-            border-radius: 2px;
-        }
-        dialog {
-            box-sizing: border-box;
-            width: min(460px, calc(100vw - 32px));
-            max-height: calc(100vh - 32px);
-            padding: 0;
-            border: 0;
-            border-radius: var(--ha-dialog-border-radius, 24px);
-            background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
-            color: var(--primary-text-color);
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-        }
-        dialog::backdrop {
-            background: rgba(0, 0, 0, 0.6);
         }
         .take {
-            width: 100%;
-            margin-top: 12px;
-            padding: 8px;
-            border: 0;
-            border-radius: 8px;
+            align-self: flex-end;
+            height: 32px;
+            padding: 0 16px;
+            border-radius: 999px;
             background: var(--primary-color);
             color: var(--text-primary-color, #fff);
-            font: inherit;
             font-size: 13px;
         }
-        .dialog-content {
-            display: flex;
-            flex-direction: column;
-            gap: ${GAP}px;
-            padding: 20px;
+
+        /* A tap would leave it on. */
+        @media (hover: hover) {
+            .icon-button:hover {
+                color: var(--primary-text-color);
+                background: var(--charge-lit);
+            }
+            .modes button:not(.on):not(:disabled):hover,
+            .segment:not(.on):hover {
+                color: var(--primary-text-color);
+            }
+            button.tile:hover,
+            .day > button:hover::after {
+                background: var(--charge-lit);
+            }
+            .day > button:hover .chevron {
+                color: var(--primary-text-color);
+            }
+            .stepper button:not(:disabled):hover,
+            select:hover,
+            input[type="time"]:hover {
+                border-color: var(--secondary-text-color);
+            }
+            .take:hover {
+                filter: brightness(1.1);
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            ha-card.sliding {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+
+        /* As high as the window lets it be, as a whole card is mostly charts, which are no use cut. */
+        .look-dialog {
+            padding: 0;
+            max-height: calc(100dvh - 16px);
+            overflow: auto;
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 40%, transparent) transparent;
+        }
+        .look-dialog > * {
+            flex: none;
+            width: 100%;
+        }
+        /* The whole card in the dialog draws no frame of its own, as the dialog is its card. Set on the card, not on the
+           dialog, whose own background reads the same variable. */
+        :host([in-dialog]) ha-card {
+            --ha-card-border-width: 0;
+            --ha-card-box-shadow: none;
+            --ha-card-background: transparent;
         }
     `,
 ];

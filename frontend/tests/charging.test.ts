@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { SLOT_MS, daily, hourStart, nextTime, meanPrice, priceScale, recent, runs, sentence, slots, stepped } from "../src/charging";
+import {
+    SLOT_MS,
+    between,
+    daily,
+    hourStart,
+    nextTime,
+    meanPrice,
+    priceScale,
+    recent,
+    runs,
+    sentence,
+    slots,
+    stepped,
+} from "../src/charging";
 import type { Said } from "../src/charging";
 import type { Charger, Session } from "../src/types";
 
@@ -102,9 +115,12 @@ describe("sentence", () => {
     it("tells the power and the next pause while charging", () => {
         const planned = [iso("10:15"), iso("12:00")];
         expect(say({}, { power: 3.52, planned })).toMatchObject({
-            title: "sentence.charging 3.5",
-            detail: "sentence.pause 10:30 12:15",
+            title: "status.charging",
+            detail: "sentence.power_pause 3.5 12:15 10:30",
+            brief: { text: "sentence.finish 3.5 12:15", short: "12:15" },
         });
+        expect(say({}, { power: 3.52 }).detail).toBe("sentence.power 3.5");
+        expect(say({}, { power: null, planned }).detail).toBe("sentence.pause  12:15 10:30");
         expect(say({}, { power: null })).toMatchObject({ title: "status.charging", detail: undefined });
     });
 
@@ -113,20 +129,27 @@ describe("sentence", () => {
         expect(say({ status: "price_too_high", limit: 8 }).detail).toBe("sentence.limit 8.00 c/kWh");
     });
 
-    it("tells when it starts under the hard cap, or the cap when nothing is planned", () => {
-        expect(say({ status: "over_hard_limit", hardLimit: 30 }, { planned: [iso("12:00")] }).detail).toBe("sentence.starts 12:00");
-        expect(say({ status: "over_hard_limit", hardLimit: 30 }).detail).toBe("sentence.hard_limit 30.00 c/kWh");
-    });
-
     it("tells what the charger does by itself while off, and never that a target is out of reach", () => {
         expect(say({ status: "off", charger: "charging" }, { power: 3.42 }).detail).toBe("charger.charging_power 3.4");
         expect(say({ status: "off", charger: "charging" }, { power: null }).detail).toBe("charger.charging");
         expect(say({ status: "off", charger: "paused", mode: "scheduled", reachable: false }).detail).toBe("charger.paused");
     });
 
-    it("speaks of cheaper electricity only with coming prices", () => {
-        expect(say({ status: "waiting_for_slot" }).title).toBe("sentence.cheaper");
-        expect(say({ status: "waiting_for_slot" }, { forecast: false }).title).toBe("status.waiting_for_slot");
+    it("has the start's moment alone for where the words don't fit, but not once the target is out of reach", () => {
+        const planned = [iso("12:00")];
+        const waiting = { status: "waiting_for_slot", mode: "scheduled" };
+        expect(say(waiting, { planned }).brief).toEqual({ text: "sentence.starts 12:00", short: "12:00" });
+        expect(say({ ...waiting, status: "waiting_for_prices" }, { planned }).brief).toEqual({
+            text: "sentence.latest 12:00",
+            short: "12:00",
+        });
+        expect(say({ ...waiting, reachable: false }, { planned }).brief).toEqual({ text: "sentence.unreachable" });
+        expect(say({ status: "full" }).brief).toBeUndefined();
+    });
+
+    it("names the target that was reached", () => {
+        expect(say({ status: "target_reached", target: "80 %" }).detail).toBe("sentence.target_reached 80 %");
+        expect(say({ status: "target_reached" }).detail).toBeUndefined();
     });
 
     it("tells that blocking ends only when it does", () => {
@@ -157,12 +180,23 @@ describe("the history", () => {
         expect(days.map((day) => day.energy)).toEqual([1, 5, 4]);
         // The day's energy without a price is left out of its mean.
         expect(days[1].price).toBeCloseTo(0.2);
+        expect(days.map((day) => day.cost)).toEqual([0.1, 0.4, 0.4]);
+        expect(days[1].sessions).toHaveLength(2);
         expect(new Date(days[2].start).toISOString().slice(0, 10)).toBe("2026-10-26");
         expect(recent(sessions, 2, now, "Europe/Helsinki")).toHaveLength(3);
     });
 
     it("has no mean price without prices", () => {
         expect(meanPrice([session("2026-10-25T21:30:00Z", 3, null)])).toBeUndefined();
+    });
+});
+
+describe("a price's colour", () => {
+    it("stays at the scale's end for a price beyond it", () => {
+        expect(between(5, 10, 20)).toBe(0);
+        expect(between(15, 10, 20)).toBe(0.5);
+        expect(between(31, 10, 20)).toBe(1);
+        expect(between(5, 5, 5)).toBe(0);
     });
 });
 

@@ -1,4 +1,4 @@
-"""The price limit, the hard limit and the targets."""
+"""The price limits and the targets."""
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfTime
@@ -21,8 +21,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry, asyn
         entities.append(PlannerNumber(controller, "target_percent", 5, 100, 1, PERCENTAGE))
     if Mode.PRICE in controller.modes:
         entities.append(LimitNumber(controller, "limit", -1000, 1000, 0.001, None))
-    if controller.has_hard_limit:
-        entities.append(LimitNumber(controller, "hard_limit", -1000, 1000, 0.001, None))
+    if controller.has_schedule_limit:
+        entities.append(LimitNumber(controller, "schedule_limit", -1000, 1000, 0.001, None))
     async_add_entities(entities)
 
 

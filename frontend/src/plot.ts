@@ -4,9 +4,19 @@ import { css } from "lit";
 export const NUMBER_HEIGHT = 15;
 /** The gap from a number to its line and to the chart's edge, and the legend's to the chart's edges and the bars. */
 export const NUMBER_GAP = 3;
-const LEGEND_PADDING = 6;
+const LEGEND_PADDING = 5;
 /** The most of a chart's height that is kept clear for the legend. A lower chart has it over its bars. */
 export const LEGEND_SHARE = 0.3;
+/** What the bars at a plot's sides keep from its edge, and that with the plot's border. */
+export const PLOT_SIDE = 4;
+const INSET = PLOT_SIDE + 1;
+
+/** Where a pointer is along a plot's bars, from 0 up to 1. Beside them it is on the nearest. */
+export function alongBars(event: PointerEvent): number {
+    const plot = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return Math.min(Math.max((event.clientX - plot.left - INSET) / (plot.width - 2 * INSET), 0), 1 - 1e-6);
+}
+
 /** Half a character of an axis label, as a share of the narrowest chart's width. */
 const LABEL_SHARE = 0.013;
 
@@ -17,31 +27,47 @@ export const labelFits = (share: number, label: string) => Math.min(share, 1 - s
 export const numbersRoom = (numbers: string[], unit: string) => numbers.map((number) => `${number} ${unit}`).join("\n");
 
 /**
- * Makes the legend as wide as its widest line, which a wrapped one isn't by itself, and no wider than leaves the numbers on
- * the left clear, and returns how much of its chart's height it takes. The numbers are measured by their unseen copy.
- * `scale` is what the card is drawn at.
+ * Makes the legend as wide as its widest line, which a wrapped one isn't by itself, and with `beside` no wider than leaves
+ * the numbers on the left clear. Returns how much of its chart's height it takes, and whether it reaches over those
+ * numbers. They are measured by their unseen copy, which stays the same when some are left out, or the two would take
+ * turns. `scale` is what the card is drawn at.
  */
-export function fitLegend(legend: HTMLElement | null, plot: HTMLElement | null, scale: number): number {
+export function fitLegend(
+    legend: HTMLElement | null,
+    plot: HTMLElement | null,
+    scale: number,
+    beside = false,
+): { share: number; reaches: boolean } {
     if (!legend || !plot?.clientHeight) {
-        return 0;
+        return { share: 0, reaches: false };
     }
     const room = (plot.querySelector<HTMLElement>("[data-room]")?.offsetWidth ?? 0) + 2 * NUMBER_GAP;
     legend.style.width = "";
-    legend.style.maxWidth = `${plot.clientWidth - room - NUMBER_GAP}px`;
+    legend.style.maxWidth = beside ? `${plot.clientWidth - room - NUMBER_GAP}px` : "";
     const entries = [...legend.children].map((entry) => entry.getBoundingClientRect());
     const width = Math.max(...entries.map((entry) => entry.right)) - Math.min(...entries.map((entry) => entry.left));
     legend.style.width = `${Math.ceil(width / scale + 2 * LEGEND_PADDING)}px`;
     const share = (legend.offsetHeight + 2 * NUMBER_GAP) / plot.clientHeight;
-    return Math.min(Math.round(share * 100) / 100, 1);
+    return { share: Math.min(Math.round(share * 100) / 100, 1), reaches: legend.offsetLeft < room };
 }
 
-/** The charts' faint ground, edge and grid, so a flat line still reads as a chart. */
+/** A scale's numbers and the legend, on the shared plates, and the axis under the plot. */
 export const plotStyles = css`
-    :host {
-        --plot-ground: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
-        --plot-border: color-mix(in srgb, var(--secondary-text-color) 22%, transparent);
-        --plot-grid: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-        --plot-radius: 7px;
+    .chart {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    /* The popup is beside the plot, which clips what it holds. */
+    .frame {
+        position: relative;
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+    }
+    .frame > .look-plot {
+        flex: 1 1 0;
+        min-width: 0;
     }
     /* Each number is under its line, over the bars. */
     .numbers {
@@ -58,19 +84,14 @@ export const plotStyles = css`
         visibility: hidden;
         font-style: normal;
     }
-    .numbers span,
-    .numbers [data-room] {
-        position: absolute;
+    .numbers .look-plate {
         left: ${NUMBER_GAP}px;
         margin-top: ${NUMBER_GAP}px;
-        padding: 0 4px;
-        border-radius: 3px;
-        font-size: 10.5px;
-        line-height: ${NUMBER_HEIGHT}px;
         font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-        color: var(--secondary-text-color);
-        background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 70%, transparent);
+    }
+    .numbers.rate .look-plate {
+        left: auto;
+        right: ${NUMBER_GAP}px;
     }
     /* A low chart has room for the first number only. */
     @container (max-height: 72px) {
@@ -78,33 +99,80 @@ export const plotStyles = css`
             display: none;
         }
     }
-    /* Over the chart, whose bars end under it. */
-    .legend.inside {
-        position: absolute;
-        /* The gap and the plot's border of 1 px, as the legend is beside the plot rather than in it. */
-        top: ${NUMBER_GAP + 1}px;
-        right: ${NUMBER_GAP + 1}px;
+    .look-plate.look-legend {
+        top: ${NUMBER_GAP}px;
+        right: ${NUMBER_GAP}px;
+        box-sizing: border-box;
+        max-width: calc(100% - ${2 * NUMBER_GAP}px);
         max-height: calc(100% - ${2 * NUMBER_GAP}px);
         overflow: hidden;
-        box-sizing: border-box;
-        min-height: 0;
-        display: flex;
         flex-wrap: wrap;
         gap: 0 10px;
-        padding: 0 ${LEGEND_PADDING}px;
-        border-radius: 3px;
-        font-size: 11px;
-        line-height: 18px;
-        color: var(--secondary-text-color);
-        background: color-mix(in srgb, var(--card-background-color, var(--ha-card-background)) 80%, transparent);
-        pointer-events: none;
     }
-    .legend.inside span {
+    .look-legend > span {
         display: flex;
         align-items: center;
+        min-width: 0;
+        max-width: 100%;
+        white-space: nowrap;
     }
-    .legend.inside i {
+    .dot {
+        display: inline-block;
         flex: none;
-        margin: 0 6px 0 0;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        margin-inline-end: 5px;
+    }
+    /* As wide as the bars, so its labels are under them. */
+    .axis {
+        flex: none;
+        position: relative;
+        margin: 0 ${INSET}px;
+        height: 18px;
+        box-sizing: border-box;
+        padding-top: 4px;
+        font-size: 10.5px;
+        line-height: 14px;
+        font-variant-numeric: tabular-nums;
+        color: var(--secondary-text-color);
+    }
+    .axis span {
+        position: absolute;
+        transform: translateX(-50%);
+        white-space: nowrap;
+    }
+    .tip {
+        display: flex;
+        flex-direction: column;
+        min-width: 120px;
+        max-width: 70%;
+    }
+    .tip > span {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--secondary-text-color);
+    }
+    /* A name too long for the popup wraps under itself, and its amount stays on the right. */
+    .tip > span > :first-child {
+        display: flex;
+        min-width: 0;
+        white-space: normal;
+    }
+    .tip > span > :last-child {
+        flex: none;
+    }
+    .tip .dot {
+        margin-top: 3.5px;
+    }
+    .tip .rule {
+        margin-top: 2px;
+        padding-top: 3px;
+        border-top: 1px solid var(--divider-color);
+    }
+    .tip em {
+        font-style: normal;
+        color: var(--primary-color);
     }
 `;
