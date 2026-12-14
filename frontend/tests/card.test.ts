@@ -445,6 +445,12 @@ describe("the card", () => {
             "Full by morning",
             "Price only",
         ]);
+        const told = [...editor.renderRoot.querySelectorAll(".listing small")];
+        expect(told.map((line) => line.textContent?.replace(/\s+/g, " "))).toEqual([
+            "Sun–Thu 9:00 PM–7:00 AM, 80 % by 7:00 AM, under 30 c/kWh",
+            "At other times under 8.5 c/kWh",
+            "Under 12 c/kWh",
+        ]);
         await press(".foot .link");
         expect(editor.renderRoot.querySelector(".foot .remove")).toBeNull();
         await press(".take");
@@ -513,7 +519,7 @@ describe("the card", () => {
         expect(callService).not.toHaveBeenCalled();
     });
 
-    it("has nothing to press when read only, and tells the program and its rule in words", async () => {
+    it("has nothing to press when read only, and tells what the program does in words", async () => {
         const changes = { entities: { ...base.entities, enabled: "switch.enabled" } };
         const config = { read_only: true, car_entities: [], show_session: false };
         const { card } = await mount(config, { "select.program": "Price only", "switch.enabled": "on" }, changes);
@@ -521,7 +527,14 @@ describe("the card", () => {
         const pressed = [...card.renderRoot.querySelectorAll<HTMLButtonElement>("button, select, [popover]")];
         expect(pressed.filter((part) => !part.disabled)).toEqual([]);
         expect(find(card, ".modes .on")?.textContent?.trim()).toBe("Program");
-        expect(find(card, ".setting span")?.title.replace(/\s+/g, " ")).toBe("Price only, Under 12 c/kWh");
+        expect(find(card, ".setting span")?.title.replace(/\s+/g, " ")).toBe("Charges when under 12 c/kWh");
+    });
+
+    it("tells what the program does now and next when read only", async () => {
+        const { card } = await mount({ read_only: true });
+        const said = find(card, ".setting .outlook")?.textContent?.replace(/\s+/g, " ");
+        expect(said).toMatch(/charges when under 8.5 c\/kWh/i);
+        expect(said).toContain("80 % by 7:00 AM when under 30 c/kWh");
     });
 
     it("chooses a mode, but not the one it has", async () => {

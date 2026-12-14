@@ -120,6 +120,8 @@ export interface Said {
 /** A text with its first letter in upper case. */
 export const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+export const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
 const COLORS = {
     success: "var(--success-color, #43a047)",
     warning: "var(--warning-color, #ffa600)",

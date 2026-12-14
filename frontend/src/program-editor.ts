@@ -4,9 +4,9 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 
-import { stepped } from "./charging";
+import { lower, stepped } from "./charging";
 import { markBar, revealIn } from "./look";
-import { TARGET_UNITS, dayName, parts, problem, ruleText, whenText } from "./programs";
+import { TARGET_UNITS, dayName, otherwiseText, parts, problem, ruleText, whenText } from "./programs";
 import type { Words } from "./programs";
 import { cardStyles } from "./styles";
 import type { Charger, Period, Program, Rule, Target } from "./types";
@@ -113,7 +113,12 @@ export class ProgramEditor extends LitElement {
 
     private lines(program: Program): string[] {
         return program.periods.length
-            ? program.periods.map((period) => whenText(period, this.words))
+            ? [
+                  ...program.periods.map(
+                      (period) => `${whenText(period, this.words)}, ${lower(ruleText(period.rule, this.words, period.end))}`,
+                  ),
+                  otherwiseText(program, this.words),
+              ]
             : [ruleText(program.base, this.words)];
     }
 

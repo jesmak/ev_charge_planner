@@ -1,5 +1,5 @@
 /** The programs the charging follows: what they say, and what keeps one from being saved. */
-import { clock, upper } from "./charging";
+import { clock, lower, upper } from "./charging";
 import type { Period, Program, Rule } from "./types";
 
 const DAY = 24 * 60;
@@ -28,17 +28,6 @@ export function spans(period: Period): [number, number][] {
     const start = minutes(period.start);
     const length = (minutes(period.end) - start + DAY) % DAY || DAY;
     return period.days.map((day) => [day * DAY + start, day * DAY + start + length]);
-}
-
-/** The rule a program follows at a moment in the zone, and the end of its period when it is one's. */
-export function ruleAt(program: Program, at: number, zone: string | undefined): { rule: Rule; end?: string } {
-    const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
-    const now = WEEKDAYS.indexOf(weekday) * DAY + minutes(clock(at, zone));
-    // Sunday's period may reach into Monday, where the week's minutes start again.
-    const period = program.periods.find((each) =>
-        spans(each).some(([start, end]) => [now, now + WEEK].some((minute) => start <= minute && minute < end)),
-    );
-    return period ? { rule: period.rule, end: period.end } : { rule: program.base };
 }
 
 /** Why a program can't be saved, as the integration names it. */
@@ -111,18 +100,71 @@ export function whenText(period: Period, words: Words): string {
 
 export const TARGET_UNITS = { percent: "%", energy: "kWh", time: "h" };
 
+const priceText = (limit: number, words: Words) => `${words.number(limit, 0, 3)}\u00a0${words.unit}`.trim();
+
+const targetText = (rule: Extract<Rule, { kind: "ready" }>, words: Words) =>
+    `${words.number(rule.amount, 0, 2)}\u00a0${TARGET_UNITS[rule.target]}`;
+
 /** What a rule does. Ready-by is ready by the end of its period. */
 export function ruleText(rule: Rule, words: Words, end = ""): string {
-    const under = (limit: number) => words.text("program.under", { limit: `${words.number(limit, 0, 3)}\u00a0${words.unit}`.trim() });
+    const under = (limit: number) => words.text("program.under", { limit: priceText(limit, words) });
     switch (rule.kind) {
         case "price":
             return upper(under(rule.limit ?? 0));
         case "ready": {
-            const target = `${words.number(rule.amount, 0, 2)}\u00a0${TARGET_UNITS[rule.target]}`;
-            const ready = words.text("program.ready", { target, time: clockText(end, words) });
+            const ready = words.text("program.ready", { target: targetText(rule, words), time: clockText(end, words) });
             return typeof rule.limit === "number" ? `${ready}, ${under(rule.limit)}` : ready;
         }
         default:
             return words.text(`program.${rule.kind}`);
     }
+}
+
+/** What the program does outside its periods. */
+export function otherwiseText(program: Program, words: Words): string {
+    return `${words.text("program.otherwise")} ${lower(ruleText(program.base, words))}`;
+}
+
+/** A rule as a part of a sentence. */
+function doing(rule: Rule, words: Words, end: string): string {
+    if ((rule.kind !== "price" && rule.kind !== "ready") || typeof rule.limit !== "number") {
+        return lower(ruleText(rule, words, end));
+    }
+    const limit = priceText(rule.limit, words);
+    return rule.kind === "price"
+        ? words.text("program.charges_under", { limit })
+        : words.text("program.ready_under", { target: targetText(rule, words), time: clockText(end, words), limit });
+}
+
+/** What the program does at a moment in the zone, and what it does after that when it is something else. */
+export function outlook(program: Program, at: number, zone: string | undefined, words: Words): string {
+    const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
+    const now = WEEKDAYS.indexOf(weekday) * DAY + minutes(clock(at, zone));
+    // Sunday's period may reach into Monday, where the week's minutes start again.
+    const periodAt = (minute: number) =>
+        program.periods.find((period) =>
+            spans(period).some(([start, end]) => [minute, minute + WEEK].some((each) => start <= each && each < end)),
+        );
+    const doingAt = (minute: number) => {
+        const period = periodAt(minute);
+        return doing(period?.rule ?? program.base, words, period?.end ?? "");
+    };
+    const said = doingAt(now);
+    const next = program.periods
+        .flatMap(spans)
+        .flat()
+        .map((edge) => (edge - now + WEEK) % WEEK || WEEK)
+        .sort((a, b) => a - b)
+        .find((away) => doingAt((now + away) % WEEK) !== said);
+    if (next === undefined) {
+        return upper(said);
+    }
+    const minute = (now + next) % WEEK;
+    const period = periodAt(minute);
+    const days = next < DAY ? "" : dayName(Math.floor(minute / DAY), words);
+    const start = words.format((minute % DAY) * 60_000, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+    const when = period
+        ? words.text("program.when", { days, start, end: clockText(period.end, words) })
+        : words.text("program.from", { days, start });
+    return `${upper(said)}. ${upper(when.trim())} ${doingAt(minute)}.`;
 }

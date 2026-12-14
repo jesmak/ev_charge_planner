@@ -31,7 +31,7 @@ import { lineRest, markBar, measureLine, placeDialog, revealIn } from "./look";
 import type { LineFit, LinePart } from "./look";
 import { LEGEND_SHARE, NUMBER_GAP, NUMBER_HEIGHT, alongBars, fitLegend, labelFits, labelWithin, labelsApart, numbersRoom } from "./plot";
 import { chooser } from "./program-editor";
-import { TARGET_UNITS, ruleAt, ruleText, whenText } from "./programs";
+import { TARGET_UNITS, outlook, ruleText, whenText } from "./programs";
 import type { Words } from "./programs";
 import { decimals } from "./scale";
 import {
@@ -1124,15 +1124,11 @@ export class EvChargeCard extends LitElement {
             ${this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")}`;
     }
 
-    /** The program's name and the rule it follows now, where there is nothing to press. */
+    /** What the program does now and next, where there is nothing to press. */
     private programNow(charger: Charger): TemplateResult {
         const program = this.program(charger);
-        if (!program) {
-            return html`<span>${DASH}</span>`;
-        }
-        const { rule, end } = ruleAt(program, this.now, this.zone());
-        const said = ruleText(rule, this.words(charger), end);
-        return html`<span class="rule" title="${program.name}, ${said}"><b>${program.name}</b>${said}</span>`;
+        const said = program ? outlook(program, this.now, this.zone(), this.words(charger)) : DASH;
+        return html`<span class="outlook" title=${said}>${said}</span>`;
     }
 
     private about(charger: Charger): TemplateResult | typeof nothing {

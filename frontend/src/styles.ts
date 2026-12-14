@@ -439,15 +439,14 @@ export const cardStyles = [
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        /* Smaller than its name, as the longest has to fit a section's width. */
-        .setting .rule {
+        /* Two lines fill the line's height, so the card is as high whatever the program says. */
+        .setting .outlook {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
             font-size: 12px;
-        }
-        .setting b {
-            margin-inline-end: 8px;
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--primary-text-color);
+            line-height: 16px;
+            white-space: normal;
         }
         .setting .select {
             flex: 0 1 auto;

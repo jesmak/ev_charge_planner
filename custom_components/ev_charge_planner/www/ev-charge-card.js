@@ -732,6 +732,7 @@ function runs(charger, now) {
   return last === starts.length - 1 ? { finish } : { pause: starts[last] + SLOT_MS, next: starts[last + 1], finish };
 }
 var upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+var lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 var COLORS = {
   success: "var(--success-color, #43a047)",
   warning: "var(--warning-color, #ffa600)",
@@ -1314,6 +1315,9 @@ var en_default = {
     when: "{days} {start}\u2013{end}",
     under: "under {limit}",
     ready: "{target} by {time}",
+    charges_under: "charges when under {limit}",
+    ready_under: "{target} by {time} when under {limit}",
+    from: "{days} from {start}",
     always: "Charges all the time",
     none: "No charging",
     error_no_name: "The program needs a name",
@@ -1516,6 +1520,9 @@ var fi_default = {
     when: "{days} klo {start}\u2013{end}",
     under: "alle {limit}",
     ready: "{target} klo {time} menness\xE4",
+    charges_under: "ladataan, kun alle {limit}",
+    ready_under: "{target} klo {time} menness\xE4, kun alle {limit}",
+    from: "{days} klo {start} alkaen",
     always: "Lataa koko ajan",
     none: "Ei ladata",
     error_no_name: "Ohjelmalta puuttuu nimi",
@@ -2584,14 +2591,6 @@ function spans(period) {
   const length = (minutes2(period.end) - start + DAY2) % DAY2 || DAY2;
   return period.days.map((day) => [day * DAY2 + start, day * DAY2 + start + length]);
 }
-function ruleAt(program, at, zone) {
-  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
-  const now = WEEKDAYS.indexOf(weekday) * DAY2 + minutes2(clock(at, zone));
-  const period = program.periods.find(
-    (each) => spans(each).some(([start, end]) => [now, now + WEEK].some((minute) => start <= minute && minute < end))
-  );
-  return period ? { rule: period.rule, end: period.end } : { rule: program.base };
-}
 function problem(program, others) {
   const name = program.name.trim();
   if (!name) {
@@ -2647,19 +2646,52 @@ function whenText(period, words) {
   });
 }
 var TARGET_UNITS = { percent: "%", energy: "kWh", time: "h" };
+var priceText = (limit, words) => `${words.number(limit, 0, 3)}\xA0${words.unit}`.trim();
+var targetText = (rule, words) => `${words.number(rule.amount, 0, 2)}\xA0${TARGET_UNITS[rule.target]}`;
 function ruleText(rule, words, end = "") {
-  const under = (limit) => words.text("program.under", { limit: `${words.number(limit, 0, 3)}\xA0${words.unit}`.trim() });
+  const under = (limit) => words.text("program.under", { limit: priceText(limit, words) });
   switch (rule.kind) {
     case "price":
       return upper(under(rule.limit ?? 0));
     case "ready": {
-      const target = `${words.number(rule.amount, 0, 2)}\xA0${TARGET_UNITS[rule.target]}`;
-      const ready = words.text("program.ready", { target, time: clockText(end, words) });
+      const ready = words.text("program.ready", { target: targetText(rule, words), time: clockText(end, words) });
       return typeof rule.limit === "number" ? `${ready}, ${under(rule.limit)}` : ready;
     }
     default:
       return words.text(`program.${rule.kind}`);
   }
+}
+function otherwiseText(program, words) {
+  return `${words.text("program.otherwise")} ${lower(ruleText(program.base, words))}`;
+}
+function doing(rule, words, end) {
+  if (rule.kind !== "price" && rule.kind !== "ready" || typeof rule.limit !== "number") {
+    return lower(ruleText(rule, words, end));
+  }
+  const limit = priceText(rule.limit, words);
+  return rule.kind === "price" ? words.text("program.charges_under", { limit }) : words.text("program.ready_under", { target: targetText(rule, words), time: clockText(end, words), limit });
+}
+function outlook(program, at, zone, words) {
+  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
+  const now = WEEKDAYS.indexOf(weekday) * DAY2 + minutes2(clock(at, zone));
+  const periodAt = (minute2) => program.periods.find(
+    (period2) => spans(period2).some(([start2, end]) => [minute2, minute2 + WEEK].some((each) => start2 <= each && each < end))
+  );
+  const doingAt = (minute2) => {
+    const period2 = periodAt(minute2);
+    return doing(period2?.rule ?? program.base, words, period2?.end ?? "");
+  };
+  const said = doingAt(now);
+  const next = program.periods.flatMap(spans).flat().map((edge) => (edge - now + WEEK) % WEEK || WEEK).sort((a3, b3) => a3 - b3).find((away) => doingAt((now + away) % WEEK) !== said);
+  if (next === void 0) {
+    return upper(said);
+  }
+  const minute = (now + next) % WEEK;
+  const period = periodAt(minute);
+  const days = next < DAY2 ? "" : dayName(Math.floor(minute / DAY2), words);
+  const start = words.format(minute % DAY2 * 6e4, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+  const when = period ? words.text("program.when", { days, start, end: clockText(period.end, words) }) : words.text("program.from", { days, start });
+  return `${upper(said)}. ${upper(when.trim())} ${doingAt(minute)}.`;
 }
 
 // src/styles.ts
@@ -3098,15 +3130,14 @@ var cardStyles = [
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        /* Smaller than its name, as the longest has to fit a section's width. */
-        .setting .rule {
+        /* Two lines fill the line's height, so the card is as high whatever the program says. */
+        .setting .outlook {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
             font-size: 12px;
-        }
-        .setting b {
-            margin-inline-end: 8px;
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--primary-text-color);
+            line-height: 16px;
+            white-space: normal;
         }
         .setting .select {
             flex: 0 1 auto;
@@ -4025,7 +4056,12 @@ var ProgramEditor = class extends i4 {
             </div>`;
   }
   lines(program) {
-    return program.periods.length ? program.periods.map((period) => whenText(period, this.words)) : [ruleText(program.base, this.words)];
+    return program.periods.length ? [
+      ...program.periods.map(
+        (period) => `${whenText(period, this.words)}, ${lower(ruleText(period.rule, this.words, period.end))}`
+      ),
+      otherwiseText(program, this.words)
+    ] : [ruleText(program.base, this.words)];
   }
   edit(program) {
     this.draft = program && structuredClone(program);
@@ -5113,12 +5149,12 @@ var EvChargeCard = class extends i4 {
   tip(charger, slot, across) {
     const power = this.attribute("charging_power");
     const energy = slot.planned && typeof power === "number" ? power / 4 : void 0;
-    const doing = slot.charged ? "charged" : slot.planned ? "charges_now" : "idle";
+    const doing2 = slot.charged ? "charged" : slot.planned ? "charges_now" : "idle";
     return b2`<div class="look-tip tip" style=${this.beside(across)} aria-hidden="true">
             <b>${this.time(slot.start)}–${this.clockText(slot.start + SLOT_MS)}</b>
             ${slot.price === void 0 ? A : b2`<span>${this.number(slot.price, 2)} ${charger.price_unit ?? ""}</span>`}
             <span
-                >${this.text(`card.${doing}`)}${energy === void 0 || slot.charged ? A : ` ${this.number(energy, 2)} kWh`}${energy === void 0 || slot.charged || slot.price === void 0 ? A : `, ${this.money(slot.price * charger.price_scale * energy)}`}</span
+                >${this.text(`card.${doing2}`)}${energy === void 0 || slot.charged ? A : ` ${this.number(energy, 2)} kWh`}${energy === void 0 || slot.charged || slot.price === void 0 ? A : `, ${this.money(slot.price * charger.price_scale * energy)}`}</span
             >
         </div>`;
   }
@@ -5237,15 +5273,11 @@ var EvChargeCard = class extends i4 {
             <div id="about" class="bubble" popover @toggle=${this.placeBubble}>${this.about(charger)}</div>
             ${this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")}`;
   }
-  /** The program's name and the rule it follows now, where there is nothing to press. */
+  /** What the program does now and next, where there is nothing to press. */
   programNow(charger) {
     const program = this.program(charger);
-    if (!program) {
-      return b2`<span>${DASH}</span>`;
-    }
-    const { rule, end } = ruleAt(program, this.now, this.zone());
-    const said = ruleText(rule, this.words(charger), end);
-    return b2`<span class="rule" title="${program.name}, ${said}"><b>${program.name}</b>${said}</span>`;
+    const said = program ? outlook(program, this.now, this.zone(), this.words(charger)) : DASH;
+    return b2`<span class="outlook" title=${said}>${said}</span>`;
   }
   about(charger) {
     const program = this.program(charger);

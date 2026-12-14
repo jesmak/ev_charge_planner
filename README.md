@@ -225,10 +225,10 @@ scrolls the history's days, or draws the chart lower or higher.
 
 #### Read only
 
-With `read_only: true` the header has no buttons, the modes only show which one is on, and the program is a text with its
-name and the rule it follows at the moment. The history's days don't open to their charges, and `history: button` shows no
-history, as there is no button to open it with. The `line` layout still opens the whole card, read only too, and a car's
-figure still opens its entity.
+With `read_only: true` the header has no buttons, the modes only show which one is on, and in place of the program's
+menu is a text of at most two lines on what it does now and next. The history's days don't open to their charges, and
+`history: button` shows no history, as there is no button to open it with. The `line` layout still opens the whole card,
+read only too, and a car's figure still opens its entity.
 
 #### Car figures
 
