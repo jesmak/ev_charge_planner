@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import PlannerConfigEntry
 from .entity import PlannerEntity
 
-EVENTS = ("session_ended", "target_unreachable")
+EVENTS = ("session_ended", "target_unreachable", "not_plugged_in")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:

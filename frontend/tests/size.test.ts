@@ -4,10 +4,9 @@ import { LEAST_TRAITS, contentHeight, daysHeight, gapGrowth, partHeights, rowsFo
 import type { Traits } from "../src/size";
 import type { EvChargeCardConfig } from "../src/types";
 
-const ALL: Traits = { battery: true, forecast: true, counted: true, priced: true };
+const ALL: Traits = { battery: true, forecast: true, counted: true, priced: true, buttons: true };
 const card = (config: Partial<EvChargeCardConfig> = {}): EvChargeCardConfig => ({
     type: "",
-    history: "button",
     show_session: false,
     ...config,
 });
@@ -33,7 +32,7 @@ describe("the card's rows", () => {
     });
 
     it("leave the history's charts out when there is nothing in it", () => {
-        const only = card({ history: "card", show_chart: false });
+        const only = card({ layout: "history" });
         expect(partHeights(only, ALL, true).length).toBe(partHeights(only, ALL, false).length - 1);
     });
 
@@ -42,7 +41,8 @@ describe("the card's rows", () => {
             card(),
             card({ chart_rows: 1 }),
             card({ chart: "timeline" }),
-            card({ history: "card", show_session: true }),
+            card({ layout: "history" }),
+            card({ show_session: true }),
         ]) {
             const sum = (parts: number[]) => parts.reduce((total, part) => total + part, 0);
             for (const forecast of [true, false]) {
@@ -50,6 +50,14 @@ describe("the card's rows", () => {
                 expect(sum(partHeights(config, LEAST_TRAITS, false, "least"))).toBeLessThanOrEqual(least);
             }
         }
+    });
+
+    it("leave a hidden header out, or its row alone for the buttons", () => {
+        const parts = (title: string | undefined, buttons: boolean) => partHeights(card({ title }), { ...ALL, buttons }, false);
+        const whole = parts(undefined, true);
+        expect(parts("Garage", false)).toEqual(whole);
+        expect(parts(" ", true)).toEqual([32, ...whole.slice(1)]);
+        expect(parts(" ", false)).toEqual(whole.slice(1));
     });
 
     it("are whole", () => {

@@ -5,8 +5,8 @@ with the charger and the car you already have in Home Assistant.
 
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-light.png#gh-light-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38, and a list of the days">
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-dark.png#gh-dark-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38, and a list of the days">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-light.png#gh-light-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-dark.png#gh-dark-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38">
 
 The data in the pictures is made up.
 
@@ -72,15 +72,21 @@ An entity that tells something can be a binary sensor, or any entity with the st
 
 ### Car
 
-| Name                                       | Type    | Description                                                                                     | Default |
-| ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------- | ------- |
-| Whether the car is plugged in              | entity  | If left empty, the car is assumed to be always plugged in                                       |         |
-| Car's location                             | entity  | Needed for changing the mode when the car leaves the home location                              |         |
-| Home location                              | entity  | The zone where the car is charged                                                               | Home    |
-| Battery level                              | entity  | The sensor that shows the battery level in percent                                              |         |
-| Energy for a full charge                   | number  | How much energy the charger gives from empty to full, slightly more than the battery's capacity |         |
-| Calculate the battery level while charging | boolean | For a car that doesn't update its battery level while charging                                  | off     |
-| Time for the battery level to update       | minutes | How long to wait after plugging in before calculating the battery level                         | 15      |
+| Name                                       | Type    | Description                                                                                                | Default |
+| ------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| Whether the car is plugged in              | entity  | If left empty, the car is assumed to be always plugged in                                                  |         |
+| Car's location                             | entity  | Needed for changing the mode when the car leaves, and for the reminder                                     |         |
+| Home location                              | entity  | The zone where the car is charged                                                                          | Home    |
+| Battery level                              | entity  | The sensor that shows the battery level in percent                                                         |         |
+| Energy for a full charge                   | number  | How much energy the charger gives from empty to full, slightly more than the battery's capacity            |         |
+| Calculate the battery level while charging | boolean | For a car that doesn't update its battery level while charging                                             | off     |
+| Time for the battery level to update       | minutes | How long to wait after plugging in before calculating the battery level                                    | 15      |
+| Reminder of a car left unplugged           | minutes | How long the car may be home unplugged before the `not_plugged_in` event. Left empty, there is no reminder |         |
+
+A car left unplugged is one that comes home and isn't plugged in. While it is so, the status is _Home, not plugged in_ and
+the card's icon blinks in red. The time is counted from the car coming home, as a car's location often tells of a trip
+only when the trip is over, and unplugging at home would otherwise look like forgetting. There is no reminder when
+charging is blocked or the charging control is off.
 
 ### Price
 
@@ -141,7 +147,7 @@ next check of the charger, as stopping it there would take what the plan charged
 
 ## Events
 
-The Charging event entity has two events. `session_ended` comes when a charge has ended, with its `energy` and `cost`. `target_unreachable` comes when the target can't be reached by the end of a ready-by period, its price limit included, with `ready_by`.
+The Charging event entity has three events. `session_ended` comes when a charge has ended, with its `energy` and `cost`. `target_unreachable` comes when the target can't be reached by the end of a ready-by period, its price limit included, with `ready_by`. `not_plugged_in` comes once when the car has been home unplugged for the reminder's time, with when it `arrived`.
 
 ## EV charge card
 
@@ -167,8 +173,12 @@ one is made. Nothing changes before it is saved. With always on and blocked the 
 The car in the header has the choice of what to change to when the car leaves. It is lit when that is something else than
 what is in use, and the line under the title then tells what it is.
 
-The history has a bar for each day, as high as the day's energy and coloured by its average price. Pointing at a bar
-shows the day's energy, cost and average price. Below it, each day opens to its charges.
+The history has a bar for each day, as high as the day's energy and coloured by its average price, under a summary of the
+energy, the cost and the average price. Pointing at a bar shows the day's figures, and pressing it shows them in the
+summary until it is pressed again. In place of the bars there can be a list, where each day opens to its charges.
+
+`layout: history` is the history alone, as a card of its own. On the whole card it opens from a button, and has the same
+options there.
 
 `layout: line` is one row with the state, the battery level and what comes next. Pressing it opens the whole card in a
 dialog.
@@ -189,35 +199,36 @@ written by hand, and `rows` and `height` only by hand. In a sections view the la
 for where there is no layout tab, such as a masonry or panel view, or a stack or other card the card is inside, even in a
 sections view. A row is a row of a sections view.
 
-| Name                | Type    | Description                                                                                                                         | Default     |
-| ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `type`              | string  | `custom:ev-charge-card`                                                                                                             | required    |
-| `charger`           | string  | The charger, as the id of its entry. The editor lists the chargers by name                                                          | required    |
-| `layout`            | string  | `full` or `line`                                                                                                                    | `full`      |
-| `chart`             | string  | `prices` draws the plan over the prices, `timeline` on a timeline                                                                   | `prices`    |
-| `chart_rows`        | number  | The height of the chart over prices with its axis, in rows, from 1 to 4                                                             | `2`         |
-| `car_entities`      | list    | Any entities, shown as the car's figures. Each is an entity id, or an `entity` with [options of its own](#car-figures)              |             |
-| `show_status`       | boolean | What charging does and why                                                                                                          | true        |
-| `show_battery`      | boolean | A bar of the battery level with the target, when the level is known. Without it, the charge's progress is a thin bar under the plan | true        |
-| `show_plan`         | boolean | The plan's energy and cost, and while charging those of the charge so far and expected                                              | true        |
-| `show_chart`        | boolean | The chart or the timeline                                                                                                           | true        |
-| `show_legend`       | boolean | The chart's legend. The timeline has none                                                                                           | true        |
-| `show_modes`        | boolean | The charging modes                                                                                                                  | true        |
-| `show_settings`     | boolean | The line of the program or the mode, with its settings                                                                              | true        |
-| `show_car`          | boolean | The car's figures                                                                                                                   | true        |
-| `show_session`      | boolean | The figures of the charge under way, or of the last one and the month                                                               | true        |
-| `show_history`      | boolean | The history of charges                                                                                                              | true        |
-| `history`           | string  | Where the history is. `button` opens it in a popup, `card` has it in the card                                                       | `card`      |
-| `history_days`      | number  | The days in the history, up to 60                                                                                                   | 14          |
-| `list_rows`         | number  | The greatest height of the history's days in the card, in rows, while the card follows its content. A longer list scrolls           | `4`         |
-| `read_only`         | boolean | No buttons, for a dashboard nobody touches, such as a kiosk. [What it changes](#read-only)                                          | false       |
-| `tap_action`        | action  | What a press on [a car's figure](#car-figures) does                                                                                 | `more-info` |
-| `hold_action`       | action  | What holding a figure does                                                                                                          | `none`      |
-| `double_tap_action` | action  | What a double press on a figure does                                                                                                | `none`      |
-| `rows`              | number  | The card's height in rows, where there is no layout tab                                                                             |             |
-| `height`            | number  | The card's height in pixels, where whole rows don't fit the view. `rows` wins over it                                               |             |
-
-A card of nothing but the history is one with the other parts switched off.
+| Name                  | Type    | Description                                                                                                                                                                                                             | Default     |
+| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `type`                | string  | `custom:ev-charge-card`                                                                                                                                                                                                 | required    |
+| `charger`             | string  | The charger, as the id of its entry. The editor lists the chargers by name                                                                                                                                              | required    |
+| `layout`              | string  | `full`, `line`, or `history` for the history alone                                                                                                                                                                      | `full`      |
+| `title`               | string  | The title. The status is then under it. Without one, the status is the title, or the charger's name when the status is hidden. A space hides the title, the icon and the status, and the row too when it has no buttons |             |
+| `chart`               | string  | `prices` draws the plan over the prices, `timeline` on a timeline                                                                                                                                                       | `prices`    |
+| `chart_rows`          | number  | The height of the chart over prices with its axis, in rows, from 1 to 4                                                                                                                                                 | `2`         |
+| `car_entities`        | list    | Any entities, shown as the car's figures. Each is an entity id, or an `entity` with [options of its own](#car-figures)                                                                                                  |             |
+| `show_status`         | boolean | What charging does and why                                                                                                                                                                                              | true        |
+| `show_power`          | boolean | The power button that turns the charging control on and off                                                                                                                                                             | true        |
+| `show_battery`        | boolean | A bar of the battery level with the target, when the level is known. Without it, the charge's progress is a thin bar under the plan                                                                                     | true        |
+| `show_plan`           | boolean | The plan's energy and cost, and while charging those of the charge so far and expected                                                                                                                                  | true        |
+| `show_chart`          | boolean | The chart or the timeline                                                                                                                                                                                               | true        |
+| `show_legend`         | boolean | The chart's legend. The timeline has none                                                                                                                                                                               | true        |
+| `show_modes`          | boolean | The charging modes                                                                                                                                                                                                      | true        |
+| `show_settings`       | boolean | The line of the program or the mode, with its settings                                                                                                                                                                  | true        |
+| `show_car`            | boolean | The car's figures                                                                                                                                                                                                       | true        |
+| `show_session`        | boolean | The figures of the charge under way, or of the last one and the month                                                                                                                                                   | true        |
+| `show_history`        | boolean | The button that opens the history in a popup                                                                                                                                                                            | true        |
+| `show_history_totals` | boolean | The history's energy, cost and average price, in the popup and in the `history` layout                                                                                                                                  | true        |
+| `history_view`        | string  | How the history's days are shown, in both places. `chart` is bars by day, `list` a list whose days open to their charges, `none` neither. Without energy figures `chart` is a list                                      | `chart`     |
+| `history_days`        | number  | The days in the history, up to 60                                                                                                                                                                                       | 14          |
+| `list_rows`           | number  | The greatest height of the history's list in rows. A longer list scrolls. In the `history` layout it applies while the card follows its content, in the popup only when set                                             | `4`         |
+| `read_only`           | boolean | No buttons, for a dashboard nobody touches, such as a kiosk. [What it changes](#read-only)                                                                                                                              | false       |
+| `tap_action`          | action  | What a press on [a car's figure](#car-figures) does                                                                                                                                                                     | `more-info` |
+| `hold_action`         | action  | What holding a figure does                                                                                                                                                                                              | `none`      |
+| `double_tap_action`   | action  | What a double press on a figure does                                                                                                                                                                                    | `none`      |
+| `rows`                | number  | The card's height in rows, where there is no layout tab                                                                                                                                                                 |             |
+| `height`              | number  | The card's height in pixels, where whole rows don't fit the view. `rows` wins over it                                                                                                                                   |             |
 
 On automatic rows in a sections view, the card ends on whole rows, and the chart takes the room left over. The height goes
 by the options and what the charger has, and stays the same whatever the charging does. Held to a number of rows, the card
@@ -226,9 +237,9 @@ scrolls the history's days, or draws the chart lower or higher.
 #### Read only
 
 With `read_only: true` the header has no buttons, the modes only show which one is on, and in place of the program's
-menu is a text of at most two lines on what it does now and next. The history's days don't open to their charges, and
-`history: button` shows no history, as there is no button to open it with. The `line` layout still opens the whole card,
-read only too, and a car's figure still opens its entity.
+menu is a text of at most two lines on what it does now and next. The history's bars can't be pressed and its days don't
+open to their charges, and on the whole card there is no history, as there is no button to open it with. The `line`
+layout still opens the whole card, read only too, and a car's figure still opens its entity.
 
 #### Car figures
 
@@ -260,18 +271,25 @@ actions:
       message: The charger isn't doing what it should
 ```
 
-The card with the timeline and the history behind a button:
+The card with the timeline, and the history as a card of its own:
 
 ```yaml
 type: custom:ev-charge-card
 charger: 01JEXAMPLECHARGER00000000
 chart: timeline
-history: button
+show_history: false
 car_entities:
   - entity: sensor.example_car_range
     name: Range
     chart_hours: 48
   - lock.example_car
+```
+
+```yaml
+type: custom:ev-charge-card
+charger: 01JEXAMPLECHARGER00000000
+layout: history
+history_days: 30
 ```
 
 ## Data

@@ -218,13 +218,11 @@ def plan() -> dict:
     whole = {
         **base,
         "charger": "family_car",
-        "history": "button",
         "show_session": False,
         "car_entities": [{"entity": entity, "name": name, "chart_hours": 48} for entity, (name, *_) in car.items()],
     }
-    small_card = {**base, "charger": "small_car", "chart": "timeline", "history": "button"}
-    parts = ["status", "battery", "plan", "chart", "modes", "settings", "car", "session"]
-    past = {**base, "charger": "family_car", "history": "card", **{f"show_{part}": False for part in parts}}
+    small_card = {**base, "charger": "small_car", "chart": "timeline"}
+    past = {**base, "charger": "family_car", "layout": "history"}
     return {
         "resources": [f"custom_components/{DOMAIN}/www/ev-charge-card.js"],
         "clock": CLOCK.isoformat(),
@@ -243,7 +241,7 @@ def plan() -> dict:
                             "type": "grid",
                             "cards": [{"type": "heading", "heading": "Small car", "icon": "mdi:car-hatchback"}, small_card],
                         },
-                        {"type": "grid", "cards": [{"type": "heading", "heading": "Charges", "icon": "mdi:history"}, past]},
+                        {"type": "grid", "cards": [past]},
                     ],
                 },
             },

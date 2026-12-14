@@ -56,6 +56,7 @@ from .const import (
     CONF_PRICE_KIND,
     CONF_PRICE_UNIT,
     CONF_REASSERT,
+    CONF_REMIND,
     CONF_SAFE_END,
     CONF_SAFE_START,
     CONF_SETTLE,
@@ -160,6 +161,7 @@ def car_schema(values: Mapping[str, Any]) -> vol.Schema:
             _optional(CONF_CAPACITY, values): _number(1, 300, "any", "kWh"),
             vol.Required(CONF_ESTIMATE, default=values.get(CONF_ESTIMATE, False)): BooleanSelector(),
             vol.Required(CONF_SETTLE, default=values.get(CONF_SETTLE, DEFAULT_SETTLE)): _number(0, 120, 1, "min"),
+            _optional(CONF_REMIND, values): _number(1, 240, 1, "min"),
         }
     )
 
@@ -226,10 +228,11 @@ async def check_actions(hass: HomeAssistant, values: Mapping[str, Any]) -> dict[
 
 async def check_car(hass: HomeAssistant, values: Mapping[str, Any]) -> dict[str, str]:
     """Return the car's errors."""
-    if not values[CONF_ESTIMATE]:
-        return {}
-    errors = {key: "required" for key in (CONF_PLUG_ENTITY, CONF_SOC_ENTITY, CONF_CAPACITY) if not values.get(key)}
-    if not _counts_energy(values):
+    needed = {CONF_PLUG_ENTITY, CONF_LOCATION_ENTITY} if values.get(CONF_REMIND) else set()
+    if values[CONF_ESTIMATE]:
+        needed |= {CONF_PLUG_ENTITY, CONF_SOC_ENTITY, CONF_CAPACITY}
+    errors = {key: "required" for key in needed if not values.get(key)}
+    if values[CONF_ESTIMATE] and not _counts_energy(values):
         errors[CONF_ESTIMATE] = "needs_energy"
     return errors
 

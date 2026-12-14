@@ -94,6 +94,8 @@ export interface Sentence {
     icon: string;
     /** The colour of the state, which the icon and its disc have. */
     color: string;
+    /** Whether the icon blinks, as the user has something to do. */
+    blinks: boolean;
     title: string;
     /** The line under the title. */
     detail?: string;
@@ -139,6 +141,7 @@ const LOOKS: Record<string, [string, keyof typeof COLORS]> = {
     not_responding: ["mdi:alert-circle", "error"],
     blocked: ["mdi:cancel", "error"],
     not_plugged: ["mdi:power-plug-off", "neutral"],
+    home_not_plugged: ["mdi:power-plug-off", "error"],
     price_too_high: ["mdi:cash-clock", "warning"],
     no_price: ["mdi:database-off", "warning"],
     waiting_for_prices: ["mdi:timer-sand", "warning"],
@@ -202,13 +205,17 @@ export function sentence(
             detail = said.target && text("sentence.target_reached", { target: said.target });
             break;
         case "not_plugged":
+        case "home_not_plugged":
             detail = said.mode;
             break;
         case "not_responding":
             detail = said.reason ? text(`reason.${said.reason}`) : undefined;
             break;
     }
-    if (said.reachable === false && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
+    if (
+        said.reachable === false &&
+        !["off", "not_plugged", "home_not_plugged", "full", "target_reached", "not_responding"].includes(said.status)
+    ) {
         detail = text("sentence.unreachable");
         brief = undefined;
     } else if (!brief && detail && next !== undefined && (detail === starts() || detail === starts("latest"))) {
@@ -218,6 +225,7 @@ export function sentence(
     return {
         icon,
         color: COLORS[color],
+        blinks: said.status === "home_not_plugged",
         title: text(`status.${said.status}`),
         detail: upper([detail, leaving].filter(Boolean).join(", ")) || undefined,
         // One row has no room for what happens later.
@@ -236,10 +244,17 @@ export interface Day {
     sessions: Session[];
 }
 
+/** One for each zone, as making one is slow and the history asks for every charge's day on every redraw. */
+const dates = new Map<string | undefined, Intl.DateTimeFormat>();
+
 /** The local day's number, so that days compare across a clock change. */
 function dayNumber(at: number, zone: string | undefined): number {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-    return Math.round(Date.parse(`${parts}T00:00:00Z`) / DAY_MS);
+    let format = dates.get(zone);
+    if (!format) {
+        format = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
+        dates.set(zone, format);
+    }
+    return Math.round(Date.parse(`${format.format(at)}T00:00:00Z`) / DAY_MS);
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -260,15 +275,18 @@ export function meanPrice(sessions: Session[]): number | undefined {
 /** The sessions of the last days, today included, the oldest first. */
 export function recent(sessions: Session[], days: number, now: number, zone: string | undefined): Session[] {
     const first = dayNumber(now, zone) - days + 1;
-    return sessions.filter((session) => dayNumber(Date.parse(session.start), zone) >= first);
+    // All charges ever are kept, so most are told to be older without working out their day.
+    const oldest = now - (days + 1) * DAY_MS;
+    return sessions.filter(({ start }) => Date.parse(start) >= oldest && dayNumber(Date.parse(start), zone) >= first);
 }
 
 /** The days with their sessions, each by when it started. */
 export function daily(sessions: Session[], days: number, now: number, zone: string | undefined): Day[] {
     const today = dayNumber(now, zone);
+    const dayOf = sessions.map((session) => dayNumber(Date.parse(session.start), zone));
     return Array.from({ length: days }, (_, index) => {
         const day = today - days + 1 + index;
-        const own = sessions.filter((session) => dayNumber(Date.parse(session.start), zone) === day);
+        const own = sessions.filter((_, at) => dayOf[at] === day);
         // Noon in UTC is the same date in UTC, which the day is written in.
         return {
             start: day * DAY_MS + 12 * HOUR_MS,

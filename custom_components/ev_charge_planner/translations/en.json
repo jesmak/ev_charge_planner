@@ -73,16 +73,18 @@
           "soc_entity": "Battery level",
           "capacity": "Energy for a full charge",
           "estimate": "Calculate the battery level while charging",
-          "settle": "Time for the battery level to update"
+          "settle": "Time for the battery level to update",
+          "remind": "Reminder of a car left unplugged"
         },
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
-          "location_entity": "Needed if you want the mode to change when the car leaves the home location",
+          "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
           "home_zone": "The zone where the car is charged",
           "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",
           "estimate": "When this is on, the battery level is calculated from the charged energy. Useful when the car doesn't update its battery level while charging. Needs to know whether the car is plugged in, the battery level, the energy for a full charge, and the charger's energy or power.",
           "settle": "How long to wait after plugging in for the car's battery level to update before calculating it",
+          "remind": "How long the car may be home unplugged before an event is sent. The time is counted from the car coming home, so unplugging it at home causes no reminder. Leave empty for no reminder.",
           "soc_entity": "The sensor that shows the battery level in percent"
         }
       },
@@ -212,16 +214,18 @@
           "soc_entity": "Battery level",
           "capacity": "Energy for a full charge",
           "estimate": "Calculate the battery level while charging",
-          "settle": "Time for the battery level to update"
+          "settle": "Time for the battery level to update",
+          "remind": "Reminder of a car left unplugged"
         },
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
-          "location_entity": "Needed if you want the mode to change when the car leaves the home location",
+          "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
           "home_zone": "The zone where the car is charged",
           "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",
           "estimate": "When this is on, the battery level is calculated from the charged energy. Useful when the car doesn't update its battery level while charging. Needs to know whether the car is plugged in, the battery level, the energy for a full charge, and the charger's energy or power.",
           "settle": "How long to wait after plugging in for the car's battery level to update before calculating it",
+          "remind": "How long the car may be home unplugged before an event is sent. The time is counted from the car coming home, so unplugging it at home causes no reminder. Leave empty for no reminder.",
           "soc_entity": "The sensor that shows the battery level in percent"
         }
       },
@@ -342,6 +346,7 @@
         "state": {
           "off": "Control off",
           "not_plugged": "Not plugged in",
+          "home_not_plugged": "Home, not plugged in",
           "not_responding": "Not responding",
           "full": "Battery full",
           "charging": "Charging",
@@ -377,7 +382,8 @@
           "event_type": {
             "state": {
               "session_ended": "Charging ended",
-              "target_unreachable": "Target can't be reached in time"
+              "target_unreachable": "Target can't be reached in time",
+              "not_plugged_in": "The car was left unplugged"
             }
           }
         }

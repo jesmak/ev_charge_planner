@@ -4,7 +4,7 @@
  * its chart, or its list without one, has what the rows leave over.
  */
 import { rowsHeight } from "./list-size";
-import { carEntities, historyPlace, showsPart } from "./types";
+import { carEntities, historyView, isHistory, ownTitle, showsPart } from "./types";
 import type { EvChargeCardConfig } from "./types";
 
 /** A row of a sections view with the gap under it, and the gap alone. */
@@ -29,7 +29,6 @@ const MODES = 42;
 const SETTINGS = 28;
 export const TILE = 48;
 export const TILE_GAP = 8;
-const HISTORY_TITLE = 37;
 const TOTALS = 60;
 export const HISTORY_CHART = 138;
 export const MESSAGE = 18;
@@ -56,10 +55,12 @@ export interface Traits {
     /** The energy taken is counted, and it has a price. */
     counted: boolean;
     priced: boolean;
+    /** The header has a button. */
+    buttons: boolean;
 }
 
 /** A charger that needs the least room, which the least a card can be held to is counted with. */
-export const LEAST_TRAITS: Traits = { battery: false, forecast: false, counted: false, priced: false };
+export const LEAST_TRAITS: Traits = { battery: false, forecast: false, counted: false, priced: false, buttons: false };
 
 type Fill = "least" | "preferred";
 
@@ -78,13 +79,18 @@ const tiles = (count: number) => {
     return lines ? [lines * TILE + (lines - 1) * TILE_GAP] : [];
 };
 
+/** Whether there is anything to put in the header. */
+export function hasHeader(config: EvChargeCardConfig, buttons: boolean): boolean {
+    return ownTitle(config) !== "" || buttons;
+}
+
 /** The heights of the card's parts but the history's list. `empty` is a history with no charges. */
 export function partHeights(config: EvChargeCardConfig, traits: Traits, empty: boolean, fill: Fill = "preferred"): number[] {
     const shows = (part: Parameters<typeof showsPart>[1]) => showsPart(config, part);
     const battery = shows("show_battery") && traits.battery;
     const curve = overPrices(config, traits);
     return [
-        HEADER + (shows("show_status") ? SUB : 0),
+        ...(hasHeader(config, traits.buttons) ? [HEADER + (shows("show_status") && ownTitle(config) !== "" ? SUB : 0)] : []),
         ...(battery ? [BATTERY] : []),
         ...(shows("show_plan") ? [PLAN + (battery ? 0 : PROGRESS)] : []),
         ...(shows("show_chart")
@@ -96,13 +102,19 @@ export function partHeights(config: EvChargeCardConfig, traits: Traits, empty: b
         ...(shows("show_settings") ? [SETTINGS] : []),
         ...(shows("show_car") ? tiles(carEntities(config).length) : []),
         ...(shows("show_session") && traits.counted ? tiles(traits.priced ? 4 : 2) : []),
-        ...(historyPlace(config) === "card" ? [HISTORY_TITLE, ...(empty ? [MESSAGE] : traits.counted ? [TOTALS, HISTORY_CHART] : [])] : []),
+        ...(isHistory(config) && empty ? [MESSAGE] : []),
+        ...(isHistory(config) && !empty && traits.counted
+            ? [
+                  ...((config.show_history_totals ?? true) ? [TOTALS] : []),
+                  ...(historyView(config, traits.counted) === "chart" ? [HISTORY_CHART] : []),
+              ]
+            : []),
     ];
 }
 
 /** What the parts take with the card's edges and the gaps between them, the list's own gap with it when it has one. */
 export function contentHeight(parts: number[], list: boolean): number {
-    return EDGES + parts.reduce((total, part) => total + part, 0) + PART_GAP * (parts.length - 1 + (list ? 1 : 0));
+    return EDGES + parts.reduce((total, part) => total + part, 0) + PART_GAP * Math.max(parts.length - 1 + (list ? 1 : 0), 0);
 }
 
 /** The height of the days' lines, with the charges of those that are open. The first one has no rule. */

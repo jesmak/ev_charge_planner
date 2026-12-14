@@ -31,6 +31,8 @@ async def test_the_whole_form_with_own_actions(hass, charger: Charger) -> None:
     result = await step(hass, flow, result, start_action=good, stop_action=good, allowed_entity=SWITCH)
     result = await step(hass, flow, result, estimate=True, settle=15)
     assert set(result["errors"]) == {"plug_entity", "soc_entity", "capacity", "estimate"}
+    result = await step(hass, flow, result, estimate=False, settle=15, remind=10)
+    assert set(result["errors"]) == {"plug_entity", "location_entity"}
     result = await step(hass, flow, result, estimate=False, settle=15)
     result = await step(hass, flow, result, price_kind="sensor", price_unit="currency", price_entity="sensor.price")
     assert (result["step_id"], result["description_placeholders"]["price"]) == ("price_current", "5")

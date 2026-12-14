@@ -165,6 +165,7 @@ describe("sentence", () => {
     it("warns of a target out of reach, but names the mode of a car not plugged in", () => {
         expect(say({ reachable: false }).detail).toBe("Sentence.unreachable");
         expect(say({ status: "not_plugged", reachable: false }).detail).toBe("Night");
+        expect(say({ status: "home_not_plugged", reachable: false })).toMatchObject({ detail: "Night", blinks: true });
     });
 });
 

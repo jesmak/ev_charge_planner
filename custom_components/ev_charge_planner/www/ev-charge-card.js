@@ -749,6 +749,7 @@ var LOOKS = {
   not_responding: ["mdi:alert-circle", "error"],
   blocked: ["mdi:cancel", "error"],
   not_plugged: ["mdi:power-plug-off", "neutral"],
+  home_not_plugged: ["mdi:power-plug-off", "error"],
   price_too_high: ["mdi:cash-clock", "warning"],
   no_price: ["mdi:database-off", "warning"],
   waiting_for_prices: ["mdi:timer-sand", "warning"],
@@ -800,13 +801,14 @@ function sentence(said, charger, now, text, time, number2) {
       detail = said.target && text("sentence.target_reached", { target: said.target });
       break;
     case "not_plugged":
+    case "home_not_plugged":
       detail = said.mode;
       break;
     case "not_responding":
       detail = said.reason ? text(`reason.${said.reason}`) : void 0;
       break;
   }
-  if (said.reachable === false && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
+  if (said.reachable === false && !["off", "not_plugged", "home_not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
     detail = text("sentence.unreachable");
     brief = void 0;
   } else if (!brief && detail && next !== void 0 && (detail === starts() || detail === starts("latest"))) {
@@ -816,15 +818,21 @@ function sentence(said, charger, now, text, time, number2) {
   return {
     icon,
     color: COLORS[color],
+    blinks: said.status === "home_not_plugged",
     title: text(`status.${said.status}`),
     detail: upper([detail, leaving].filter(Boolean).join(", ")) || void 0,
     // One row has no room for what happens later.
     brief: brief ?? (detail ? { text: detail } : void 0)
   };
 }
+var dates = /* @__PURE__ */ new Map();
 function dayNumber(at, zone) {
-  const parts2 = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-  return Math.round(Date.parse(`${parts2}T00:00:00Z`) / DAY_MS);
+  let format = dates.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
+    dates.set(zone, format);
+  }
+  return Math.round(Date.parse(`${format.format(at)}T00:00:00Z`) / DAY_MS);
 }
 var sum = (values) => values.reduce((total, value) => total + value, 0);
 function totalCost(sessions) {
@@ -838,13 +846,15 @@ function meanPrice(sessions) {
 }
 function recent(sessions, days, now, zone) {
   const first = dayNumber(now, zone) - days + 1;
-  return sessions.filter((session) => dayNumber(Date.parse(session.start), zone) >= first);
+  const oldest = now - (days + 1) * DAY_MS;
+  return sessions.filter(({ start }) => Date.parse(start) >= oldest && dayNumber(Date.parse(start), zone) >= first);
 }
 function daily(sessions, days, now, zone) {
   const today = dayNumber(now, zone);
+  const dayOf = sessions.map((session) => dayNumber(Date.parse(session.start), zone));
   return Array.from({ length: days }, (_2, index) => {
     const day = today - days + 1 + index;
-    const own = sessions.filter((session) => dayNumber(Date.parse(session.start), zone) === day);
+    const own = sessions.filter((_3, at) => dayOf[at] === day);
     return {
       start: day * DAY_MS + 12 * HOUR_MS,
       energy: sum(own.map((session) => session.energy)),
@@ -1196,6 +1206,7 @@ var en_default = {
   },
   status: {
     not_plugged: "Not plugged in",
+    home_not_plugged: "Home, not plugged in",
     not_responding: "Not responding",
     full: "Battery full",
     charging: "Charging",
@@ -1243,6 +1254,7 @@ var en_default = {
   card: {
     history: "History",
     charges: "Charges",
+    since: "since {date}",
     energy: "Energy",
     cost: "Cost",
     mean_price: "Average price",
@@ -1328,12 +1340,18 @@ var en_default = {
   },
   editor: {
     charger: "Charger",
-    history: "How the history is shown",
-    history_button: "Behind a button",
-    history_card: "In the card",
+    show_history_totals: "Summary of the charging history",
+    history_view: "How the charging history is shown",
+    history_view_chart: "Bar chart",
+    history_view_list: "List",
+    history_view_none: "Neither",
     history_days: "Length of the charging history in days",
     car_entities: "Car's figures",
+    title: "Title",
+    title_helper: "Left empty, the title shown is the charging status or, when the status isn't shown, the charger's name. With a title of your own, the status is shown under it. If a space is set as its content, the title, the icon and the status are hidden.",
+    title_history_helper: "Left empty, the title shown is Charges. If a space is set as its content, the whole header is hidden.",
     show_status: "Charging status",
+    show_power: "Power button of the charging control",
     show_battery: "Battery level",
     show_plan: "Energy and cost of the plan and the charge",
     show_chart: "Chart",
@@ -1342,10 +1360,11 @@ var en_default = {
     show_settings: "Mode's settings",
     show_car: "Car's figures",
     show_session: "Charges' figures",
-    show_history: "Charging history",
+    show_history: "Button for the charging history",
     layout: "Layout",
     layout_full: "Full",
     layout_line: "Line",
+    layout_history: "Charging history",
     shown: "Details shown",
     chart: "Chart",
     chart_prices: "Plan over prices",
@@ -1401,6 +1420,7 @@ var fi_default = {
   },
   status: {
     not_plugged: "Ei kytketty",
+    home_not_plugged: "Kotona, ei kytketty",
     not_responding: "Ei vastaa",
     full: "Akku t\xE4ynn\xE4",
     charging: "Latautuu",
@@ -1448,6 +1468,7 @@ var fi_default = {
   card: {
     history: "Historia",
     charges: "Lataukset",
+    since: "alkaen {date}",
     energy: "Energia",
     cost: "Hinta",
     mean_price: "Keskihinta",
@@ -1533,12 +1554,18 @@ var fi_default = {
   },
   editor: {
     charger: "Laturi",
-    history: "Lataushistorian n\xE4ytt\xF6tapa",
-    history_button: "Painikkeen takana",
-    history_card: "Kortissa",
+    show_history_totals: "Lataushistorian yhteenveto",
+    history_view: "Lataushistorian esitystapa",
+    history_view_chart: "Pylv\xE4skaavio",
+    history_view_list: "Luettelo",
+    history_view_none: "Ei kumpaakaan",
     history_days: "Lataushistorian pituus p\xE4iviss\xE4",
     car_entities: "Auton tiedot",
+    title: "Otsikko",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n latauksen tila tai, jos tilaa ei n\xE4ytet\xE4, laturin nimi. Oman otsikon kanssa tila n\xE4ytet\xE4\xE4n otsikon alla. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko, kuvake ja tila piilotetaan.",
+    title_history_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n Lataukset. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, koko otsikkorivi piilotetaan.",
     show_status: "Latauksen tila",
+    show_power: "Latauksen ohjauksen virtapainike",
     show_battery: "Akun varaustaso",
     show_plan: "Suunnitelman ja latauksen energia ja hinta",
     show_chart: "Kaavio",
@@ -1547,10 +1574,11 @@ var fi_default = {
     show_settings: "Lataustavan asetukset",
     show_car: "Auton tiedot",
     show_session: "Latausten tiedot",
-    show_history: "Lataushistoria",
+    show_history: "Lataushistorian painike",
     layout: "Asettelu",
     layout_full: "T\xE4ysi",
     layout_line: "Rivi",
+    layout_history: "Lataushistoria",
     shown: "N\xE4ytett\xE4v\xE4t tiedot",
     chart: "Kaavio",
     chart_prices: "Suunnitelma ja hinnat",
@@ -1619,13 +1647,13 @@ function browserLanguage() {
 }
 
 // src/types.ts
-var LAYOUTS = ["full", "line"];
+var LAYOUTS = ["full", "line", "history"];
 var CHARTS = ["prices", "timeline"];
-var HISTORIES = ["button", "card"];
 var DEFAULT_HISTORY_DAYS = 14;
 var MAX_HISTORY_DAYS = 60;
 var PARTS = [
   "show_status",
+  "show_power",
   "show_battery",
   "show_plan",
   "show_chart",
@@ -1636,11 +1664,19 @@ var PARTS = [
   "show_session",
   "show_history"
 ];
-function showsPart(config, part) {
-  return config?.[part] ?? true;
+var HISTORY_VIEWS = ["chart", "list", "none"];
+function isHistory(config) {
+  return config?.layout === "history";
 }
-function historyPlace(config) {
-  return showsPart(config, "show_history") ? config?.history ?? "card" : void 0;
+function showsPart(config, part) {
+  return (config?.[part] ?? true) && !isHistory(config);
+}
+function historyView(config, counted) {
+  const view = config?.history_view ?? "chart";
+  return view === "chart" && !counted ? "list" : view;
+}
+function ownTitle(config) {
+  return config?.title == null ? void 0 : String(config.title).trim();
 }
 function carEntities(config) {
   return (config?.car_entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((entry) => Boolean(entry?.entity));
@@ -1662,7 +1698,6 @@ var MODES = 42;
 var SETTINGS = 28;
 var TILE = 48;
 var TILE_GAP = 8;
-var HISTORY_TITLE = 37;
 var TOTALS = 60;
 var HISTORY_CHART = 138;
 var MESSAGE = 18;
@@ -1673,7 +1708,7 @@ var LIST_LEAST = 2 * DAY;
 var GAP_GROWS = 12;
 var CHART_ROWS = [1, 2, 3, 4];
 var DEFAULT_CHART_ROWS = 2;
-var LEAST_TRAITS = { battery: false, forecast: false, counted: false, priced: false };
+var LEAST_TRAITS = { battery: false, forecast: false, counted: false, priced: false, buttons: false };
 function chartHeight(rows) {
   return rows * ROW_STEP_PX - PART_GAP;
 }
@@ -1684,12 +1719,15 @@ var tiles = (count) => {
   const lines = Math.ceil(count / 2);
   return lines ? [lines * TILE + (lines - 1) * TILE_GAP] : [];
 };
+function hasHeader(config, buttons) {
+  return ownTitle(config) !== "" || buttons;
+}
 function partHeights(config, traits, empty, fill = "preferred") {
   const shows = (part) => showsPart(config, part);
   const battery = shows("show_battery") && traits.battery;
   const curve = overPrices(config, traits);
   return [
-    HEADER + (shows("show_status") ? SUB : 0),
+    ...hasHeader(config, traits.buttons) ? [HEADER + (shows("show_status") && ownTitle(config) !== "" ? SUB : 0)] : [],
     ...battery ? [BATTERY] : [],
     ...shows("show_plan") ? [PLAN + (battery ? 0 : PROGRESS)] : [],
     ...shows("show_chart") ? curve ? [chartHeight(fill === "least" ? CHART_ROWS[0] : config.chart_rows ?? DEFAULT_CHART_ROWS)] : [STRIP + (traits.forecast ? STRIP_PRICES : 0)] : [],
@@ -1697,11 +1735,15 @@ function partHeights(config, traits, empty, fill = "preferred") {
     ...shows("show_settings") ? [SETTINGS] : [],
     ...shows("show_car") ? tiles(carEntities(config).length) : [],
     ...shows("show_session") && traits.counted ? tiles(traits.priced ? 4 : 2) : [],
-    ...historyPlace(config) === "card" ? [HISTORY_TITLE, ...empty ? [MESSAGE] : traits.counted ? [TOTALS, HISTORY_CHART] : []] : []
+    ...isHistory(config) && empty ? [MESSAGE] : [],
+    ...isHistory(config) && !empty && traits.counted ? [
+      ...config.show_history_totals ?? true ? [TOTALS] : [],
+      ...historyView(config, traits.counted) === "chart" ? [HISTORY_CHART] : []
+    ] : []
   ];
 }
 function contentHeight(parts2, list) {
-  return EDGES + parts2.reduce((total, part) => total + part, 0) + PART_GAP * (parts2.length - 1 + (list ? 1 : 0));
+  return EDGES + parts2.reduce((total, part) => total + part, 0) + PART_GAP * Math.max(parts2.length - 1 + (list ? 1 : 0), 0);
 }
 function daysHeight(days, open) {
   const opened = days.filter((day) => open.has(day.start)).reduce((sum2, day) => sum2 + day.sessions.length * CHARGE + CHARGES_END, 0);
@@ -1826,11 +1868,12 @@ var DEFAULTS = {
   layout: "full",
   chart: "prices",
   chart_rows: DEFAULT_CHART_ROWS,
-  history: "card",
+  show_history_totals: true,
+  history_view: "chart",
   history_days: DEFAULT_HISTORY_DAYS,
   read_only: false
 };
-var TYPED = ["chart_rows", "history_days", "list_rows"];
+var TYPED = ["title", "chart_rows", "history_days", "list_rows"];
 var number = (name, min, max, unit) => ({
   name,
   selector: { number: { min, max, step: 1, mode: "box", ...unit ? { unit_of_measurement: unit } : {} } }
@@ -1851,9 +1894,24 @@ var EvChargeCardEditor = class extends i4 {
     const { config } = this;
     const text = (key) => this.text(key);
     const shows = (part) => showsPart(config, part);
-    const first = [
+    const header = [
       layoutField(LAYOUTS, text),
-      { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
+      { name: "title", selector: { text: {} } },
+      { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } }
+    ];
+    const readOnly = { name: "read_only", selector: { boolean: {} } };
+    const history = (held) => [
+      { name: "show_history_totals", selector: { boolean: {} } },
+      dropdown("history_view", HISTORY_VIEWS, text),
+      number("history_days", 1, MAX_HISTORY_DAYS),
+      ...config.history_view === "list" ? listRowsField(held) : []
+    ];
+    if (isHistory(config)) {
+      const schema = [...header, ...history(heightStyle(config, "grid") !== ""), readOnly];
+      return this.form(schema, this.data(), (value) => this.changed(value));
+    }
+    const first = [
+      ...header,
       shownField(
         PARTS.filter((part) => part !== "show_legend" || shows("show_chart") && config.chart !== "timeline"),
         (part) => text(`editor.${part}`)
@@ -1864,9 +1922,9 @@ var EvChargeCardEditor = class extends i4 {
       ] : []
     ];
     const last = [
-      ...shows("show_history") ? [dropdown("history", HISTORIES, text), number("history_days", 1, MAX_HISTORY_DAYS)] : [],
-      ...historyPlace(config) === "card" ? listRowsField(heightStyle(config, "grid") !== "") : [],
-      { name: "read_only", selector: { boolean: {} } },
+      // Read only, there is no button to open it with.
+      ...shows("show_history") && !config.read_only ? history(false) : [],
+      readOnly,
       ...shows("show_car") && this.figures().length ? [interactionsSection()] : []
     ];
     return b2`${this.form(first, this.data(), (value) => this.changed(value))} ${shows("show_car") ? this.car() : A}
@@ -1878,7 +1936,7 @@ var EvChargeCardEditor = class extends i4 {
             .data=${data}
             .schema=${schema}
             .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-            .computeHelper=${(entry) => helperOf((key) => this.text(key), entry.name)}
+            .computeHelper=${(entry) => helperOf((key) => this.text(key), entry.name === "title" && isHistory(this.config) ? "title_history" : entry.name)}
             @value-changed=${(event) => {
       event.stopPropagation();
       changed({ ...event.detail.value });
@@ -1887,13 +1945,13 @@ var EvChargeCardEditor = class extends i4 {
   }
   /** The defaults are shown in the form but left out of the configuration. */
   data() {
-    return { ...DEFAULTS, ...this.config, shown: PARTS.filter((part) => showsPart(this.config, part)) };
+    const parts2 = isHistory(this.config) ? {} : { shown: PARTS.filter((part) => showsPart(this.config, part)) };
+    return { ...DEFAULTS, ...this.config, ...parts2 };
   }
   changed({ shown, ...value }) {
-    const ticked = shown;
     const offered = PARTS.filter((part) => part !== "show_legend" || showsPart(this.config, "show_chart"));
-    for (const part of ticked ? offered : []) {
-      value[part] = ticked.includes(part) ? void 0 : false;
+    for (const part of Array.isArray(shown) ? offered : []) {
+      value[part] = shown.includes(part) ? void 0 : false;
     }
     for (const [key, set] of Object.entries(value)) {
       if (set === void 0 || set === null || set === "" || DEFAULTS[key] === set) {
@@ -2907,16 +2965,13 @@ var cardStyles = [
             transition: width var(--charge-slide);
         }
 
-        /* The charts. The plan's takes the room the rows leave over, unless a list does. */
+        /* The charts. The plan's takes the room the rows leave over. */
         .curve {
             flex: 1 1 var(--chart);
             min-height: 52px;
         }
         .strip {
             flex: none;
-        }
-        ha-card.listed > .chart {
-            flex-grow: 0;
         }
         .quarters,
         .days-plot,
@@ -3114,6 +3169,14 @@ var cardStyles = [
             width: 18px;
             height: 18px;
         }
+        .blinks {
+            animation: blink 0.8s ease-in-out infinite alternate;
+        }
+        @keyframes blink {
+            to {
+                opacity: 0.25;
+            }
+        }
         .setting {
             display: flex;
             align-items: center;
@@ -3261,17 +3324,13 @@ var cardStyles = [
         }
 
         /* The history */
-        .history-title {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding-top: 12px;
-            border-top: 1px solid var(--divider-color);
-        }
         .days-label {
             flex: none;
             font-size: 12px;
             color: var(--secondary-text-color);
+        }
+        .days-label.chosen {
+            color: var(--primary-color);
         }
         .history {
             flex: 1 1 0;
@@ -3329,8 +3388,9 @@ var cardStyles = [
                 width: 10px;
             }
         }
-        .day-chart {
-            height: ${HISTORY_CHART}px;
+        /* It takes the room the rows leave over. */
+        .history > .day-chart {
+            flex: 1 1 ${HISTORY_CHART}px;
         }
         .field {
             position: absolute;
@@ -3358,11 +3418,26 @@ var cardStyles = [
             padding: 0 1px;
             display: flex;
             align-items: flex-end;
+            border: none;
+            border-radius: 2px;
+            background: none;
+            font: inherit;
+        }
+        button.bar {
+            cursor: pointer;
+        }
+        /* The day the totals show: the pointed one's tint, fainter. */
+        .bar[aria-pressed="true"] {
+            background: color-mix(in srgb, var(--secondary-text-color) 7%, transparent);
         }
         .bar.on {
             background: var(--charge-lit);
         }
-        .bar div {
+        .bar:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+        }
+        .bar i {
             width: 100%;
             border-radius: 3px 3px 0 0;
             transition:
@@ -4520,9 +4595,9 @@ var EvChargeCard = class extends i4 {
     const known = (value, values) => value === void 0 || value === null || values.includes(value);
     const strange = [
       ...known(config.layout, LAYOUTS) ? [] : ["layout"],
+      ...known(config.history_view, HISTORY_VIEWS) ? [] : ["history_view"],
       ...known(config.chart, CHARTS) ? [] : ["chart"],
       ...known(config.chart_rows, CHART_ROWS) ? [] : ["chart_rows"],
-      ...known(config.history, HISTORIES) ? [] : ["history"],
       ...known(config.read_only, [true, false]) ? [] : ["read_only"]
     ];
     if (strange.length) {
@@ -4553,6 +4628,7 @@ var EvChargeCard = class extends i4 {
       this.failed = void 0;
       this.pointed = void 0;
       this.pointedDay = void 0;
+      this.chosen = void 0;
       this.openDays = /* @__PURE__ */ new Set();
       this.hasBattery = true;
     }
@@ -4589,16 +4665,21 @@ var EvChargeCard = class extends i4 {
       battery: this.hasBattery,
       forecast: charger?.forecast ?? true,
       counted: charger?.counts_energy ?? true,
-      priced: charger ? charger.price_kind !== "none" : true
+      priced: charger ? charger.price_kind !== "none" : true,
+      buttons: this.hasButtons()
     };
   }
   leastHeight(config, traits) {
-    const list = historyPlace(config) === "card";
+    const list = isHistory(config) && historyView(config, traits.counted) === "list";
     return contentHeight(partHeights(config, traits, false, "least"), list) + (list ? LIST_LEAST : 0);
   }
-  /** Whether the history in the card has days to list, or may have until it is read. */
+  /** Whether the history has charges, or may have until it is read. */
+  hasSessions() {
+    return this.sessions === void 0 ? !this.sessionsFailed : this.shownSessions().length > 0;
+  }
+  /** Whether the card has the history's days. */
   hasList() {
-    return historyPlace(this.config) === "card" && (this.sessions === void 0 ? !this.sessionsFailed : this.shownSessions().length > 0);
+    return isHistory(this.config) && historyView(this.config, this.traits().counted) === "list" && this.hasSessions();
   }
   /** What the days take in the card, up to `list_rows`. */
   listed() {
@@ -4608,8 +4689,7 @@ var EvChargeCard = class extends i4 {
   /** What the card's parts take, its list included. */
   content() {
     const list = this.hasList();
-    const empty = historyPlace(this.config) === "card" && !list;
-    return contentHeight(partHeights(this.config ?? { type: "" }, this.traits(), empty), list) + (list ? this.listed() : 0);
+    return contentHeight(partHeights(this.config ?? { type: "" }, this.traits(), !this.hasSessions()), list) + (list ? this.listed() : 0);
   }
   ownHeight() {
     return wholeRowsFor(this.content());
@@ -4707,7 +4787,7 @@ var EvChargeCard = class extends i4 {
     }
     markBar(this, this.renderRoot.querySelector(".look-scroll"));
     this.measure();
-    if (changed.has("config") && this.charger && historyPlace(this.config) === "card" && !this.sessions) {
+    if (changed.has("config") && this.charger && isHistory(this.config) && !this.sessions) {
       void this.readSessions();
     }
   }
@@ -4737,8 +4817,8 @@ var EvChargeCard = class extends i4 {
     for (const days of card.querySelectorAll(".days-plot")) {
       fitLegend(days.querySelector(".look-legend"), days, scale);
     }
-    const grows = card.querySelector(":scope > .curve, :scope > .history .days") !== null;
-    const gaps = partHeights(this.config ?? { type: "" }, this.traits(), !this.hasList()).length - 1;
+    const grows = card.querySelector(":scope > .curve, :scope > .history > :is(.days, .day-chart)") !== null;
+    const gaps = partHeights(this.config ?? { type: "" }, this.traits(), !this.hasSessions()).length - 1;
     card.style.setProperty("--gap-grows", `${grows ? 0 : gapGrowth(card.offsetHeight - this.content(), gaps)}px`);
     card.style.overflowY = card.offsetHeight < this.leastHeight(this.config ?? { type: "" }, this.traits()) ? "auto" : "";
   }
@@ -4755,7 +4835,6 @@ var EvChargeCard = class extends i4 {
       ...this.narrow ? ["narrow"] : [],
       ...line ? ["line"] : [],
       ...this.held() ? ["held"] : [],
-      ...this.hasList() ? ["listed"] : [],
       ...this.sliding ? ["sliding", "look-sliding"] : []
     ];
     return b2`<ha-card class=${classes.join(" ")} style=${height}>
@@ -4772,8 +4851,7 @@ var EvChargeCard = class extends i4 {
             ${this.shows("show_chart") ? overPrices(this.config, this.traits()) ? this.curve(charger, list) : this.strip(charger, list) : A}
             ${this.shows("show_modes") ? this.modes() : A} ${this.shows("show_settings") ? this.settings(charger) : A}
             ${this.shows("show_car") ? this.car() : A} ${this.shows("show_session") ? this.session(charger, charging) : A}
-            ${historyPlace(this.config) === "card" ? b2`<div class="history-title"><span class="look-title">${this.text("card.charges")}</span>${this.daysLabel()}</div>
-                          ${this.history(charger)}` : A}
+            ${isHistory(this.config) ? this.history(charger) : A}
             ${this.dialog === "history" ? this.popup(this.text("card.charges"), this.history(charger), this.daysLabel()) : A}
             ${this.dialog === "program" ? this.programDialog(charger) : A}
         `;
@@ -4833,32 +4911,49 @@ var EvChargeCard = class extends i4 {
             <ha-icon .icon=${icon}></ha-icon>
         </button>`;
   }
+  hasPower() {
+    return this.shows("show_power") && this.entity("enabled") !== void 0;
+  }
+  hasButtons() {
+    return !this.config?.read_only && (this.hasPower() || this.shows("show_history") || this.shows("show_settings") && Array.isArray(this.entity("leaving")?.attributes.options));
+  }
   buttons(charger) {
     const off = this.off();
     return b2`<span class="buttons">
             ${this.shows("show_settings") ? this.leavingMenu(charger) : A}
-            ${this.entity("enabled") ? this.iconButton(
+            ${this.hasPower() ? this.iconButton(
       "mdi:power-standby",
       this.text(off ? "card.turn_on" : "card.turn_off"),
       () => void this.call("enabled", "switch", off ? "turn_on" : "turn_off", {}),
       off ? "" : "on",
       !off
     ) : A}
-            ${historyPlace(this.config) === "button" ? this.iconButton("mdi:history", this.text("card.history"), () => void this.openDialog("history")) : A}
+            ${this.shows("show_history") ? this.iconButton("mdi:history", this.text("card.history"), () => void this.openDialog("history")) : A}
         </span>`;
   }
+  /** The status is the title, or under one the user has given. Hidden, the header has only its buttons. */
   header(charger) {
+    if (!hasHeader(this.config, this.hasButtons())) {
+      return A;
+    }
     const buttons = this.config?.read_only ? A : this.buttons(charger);
-    if (!this.shows("show_status")) {
-      return b2`<div class="look-header"><span class="look-title" title=${charger.name}>${charger.name}</span>${buttons}</div>`;
+    const own = ownTitle(this.config);
+    if (!this.shows("show_status") || own === "") {
+      const history = isHistory(this.config);
+      const title2 = own ?? (history ? this.text("card.charges") : charger.name);
+      return b2`<div class="look-header">
+                <span class="look-title" title=${title2}>${title2}</span>${history ? this.daysLabel() : buttons}
+            </div>`;
     }
     const said = this.said(charger);
+    const title = own ?? said.title;
+    const detail = own ? [said.title, said.detail].filter(Boolean).join(" \xB7 ") : said.detail;
     return b2`<div class="head" style="--look-state: ${said.color}">
             <div class="look-header">
-                <div class="look-disc"><ha-icon .icon=${said.icon}></ha-icon></div>
-                <span class="look-title" role="status" title=${said.title}>${said.title}</span>${buttons}
+                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                <span class="look-title" role=${own ? A : "status"} title=${title}>${title}</span>${buttons}
             </div>
-            <div class="look-sub" title=${said.detail ?? A}>${said.detail ?? A}</div>
+            <div class="look-sub" role=${own ? "status" : A} title=${detail ?? A}>${detail ?? A}</div>
         </div>`;
   }
   /** What is chosen for when the car leaves, and its name when that changes something. */
@@ -4967,11 +5062,13 @@ var EvChargeCard = class extends i4 {
     const said = this.said(charger);
     const soc = this.shows("show_battery") ? this.soc() : void 0;
     const level = soc === void 0 ? void 0 : `${this.number(soc, 0)} %`;
+    const own = ownTitle(this.config);
     const rest = [
+      ...own ? [{ long: said.title }] : [],
       ...level ? [{ long: level, short: level, icon: "mdi:battery", title: `${this.text("card.battery")} ${level}` }] : [],
       ...said.brief ? [{ long: said.brief.text, ...said.brief.short ? { short: said.brief.short, icon: "mdi:clock-outline" } : {} }] : []
     ];
-    const label = [said.title, said.detail].filter(Boolean).join(", ");
+    const label = [own, said.title, said.detail].filter(Boolean).join(", ");
     return b2`<div
                 class="look-line look-line-inset look-fit-${this.lineFit.rest}"
                 style="--look-state: ${said.color}"
@@ -4987,8 +5084,8 @@ var EvChargeCard = class extends i4 {
       }
     }}
             >
-                <div class="look-disc"><ha-icon .icon=${said.icon}></ha-icon></div>
-                <span class="look-line-main">${said.title}</span>
+                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                <span class="look-line-main">${own || said.title}</span>
                 ${lineRest(rest, this.lineFit)}
             </div>
             <dialog class="look-dialog" aria-label=${charger.name} @close=${this.wholeClosed} @click=${this.wholeClicked}></dialog>`;
@@ -5493,9 +5590,32 @@ var EvChargeCard = class extends i4 {
   days() {
     return this.config?.history_days ?? DEFAULT_HISTORY_DAYS;
   }
+  /** Whether a press on a bar shows its day in the totals. */
+  choosable() {
+    return (this.config?.show_history_totals ?? true) && !this.config?.read_only && historyView(this.config, this.traits().counted) === "chart";
+  }
+  chosenDay() {
+    if (!this.chosen || !this.choosable()) {
+      return void 0;
+    }
+    const days = daily(this.shownSessions(), this.days(), this.now, this.zone());
+    return days.at(-1).start === this.chosen.on ? days.find((day) => day.start === this.chosen.day) : void 0;
+  }
+  choose(day, today) {
+    this.chosen = this.chosenDay()?.start === day.start ? void 0 : { day: day.start, on: today.start };
+  }
+  /** What the totals are of: the days since the history's first, or the one chosen. */
   daysLabel() {
-    const days = new Intl.NumberFormat(this.language(), { style: "unit", unit: "day", unitDisplay: "long" }).format(this.days());
-    return b2`<span class="days-label">${days}</span>`;
+    const chosen = this.chosenDay();
+    if (chosen) {
+      return b2`<span class="days-label chosen">${this.dayName(chosen)}</span>`;
+    }
+    const [first] = daily([], this.days(), this.now, this.zone());
+    const date = this.format(first.start, { day: "numeric", month: "numeric", timeZone: "UTC" });
+    return b2`<span class="days-label">${this.text("card.since", { date })}</span>`;
+  }
+  dayName(day) {
+    return this.format(day.start, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
   }
   shownSessions() {
     return recent(this.sessions ?? [], this.days(), this.now, this.zone());
@@ -5518,25 +5638,33 @@ var EvChargeCard = class extends i4 {
     const prices = bars.map((day) => day.price).filter((price) => price !== void 0);
     const [low, high] = [Math.min(...prices), Math.max(...prices)];
     const color = (price) => price === void 0 ? "var(--success-color, #43a047)" : priceColor(between(price, low, high));
-    const mean = meanPrice(shown);
-    const cost = totalCost(shown);
+    const view = historyView(this.config, counted);
+    const totalled = this.chosenDay()?.sessions ?? shown;
+    const mean = meanPrice(totalled);
+    const cost = totalCost(totalled);
+    const most = !isHistory(this.config) && this.config?.list_rows ? listHeight(this.config) : void 0;
     const total = (key, value) => b2`<div class="total"><span>${this.text(`card.${key}`)}</span><b>${value}</b></div>`;
     return b2`<div class="history">
-            ${counted ? b2`<div class="totals">
-                              ${total(
+            ${counted && (this.config?.show_history_totals ?? true) ? b2`<div class="totals">
+                          ${total(
       "energy",
       `${this.number(
-        shown.reduce((sum2, session) => sum2 + session.energy, 0),
+        totalled.reduce((sum2, session) => sum2 + session.energy, 0),
         1
       )} kWh`
     )}
-                              ${priced ? total("cost", cost === void 0 ? DASH : this.money(cost)) : A}
-                              ${priced ? total("mean_price", mean === void 0 ? DASH : this.unitPrice(charger, mean)) : A}
-                          </div>
-                          ${this.dayChart(charger, bars, color, priced && high > low ? this.ramp(...this.priceEnds(charger, low, high)) : void 0)}` : A}
-            <div class="days look-scroll">
-                ${this.chargeDays().map((day) => this.day(charger, day, Math.max(...bars.map((bar) => bar.energy)), color))}
-            </div>
+                          ${priced ? total("cost", cost === void 0 ? DASH : this.money(cost)) : A}
+                          ${priced ? total("mean_price", mean === void 0 ? DASH : this.unitPrice(charger, mean)) : A}
+                      </div>` : A}
+            ${view === "chart" ? this.dayChart(
+      charger,
+      bars,
+      color,
+      priced && high > low ? this.ramp(...this.priceEnds(charger, low, high)) : void 0
+    ) : A}
+            ${view === "list" ? b2`<div class="days look-scroll" style=${most === void 0 ? A : `max-height: ${most}px`}>
+                          ${this.chargeDays().map((day) => this.day(charger, day, Math.max(...bars.map((bar) => bar.energy)), color))}
+                      </div>` : A}
         </div>`;
   }
   /** The cheapest and the dearest day's price, the unit on the last. */
@@ -5545,14 +5673,23 @@ var EvChargeCard = class extends i4 {
     const number2 = (price) => this.number(charger.price_unit ? price / charger.price_scale : price, digits);
     return [number2(low), `${number2(high)} ${charger.price_unit ?? `${charger.currency}/kWh`}`];
   }
-  /** The days' energy as bars in the colours of their prices, with the day's figures in a popup. */
+  /**
+   * The days' energy as bars in the colours of their prices, with the day's figures in a popup. Where a press on a bar
+   * shows its day in the totals, a touch has no popup.
+   */
   dayChart(charger, bars, color, ramp) {
     const most = Math.max(...bars.map((day) => day.energy));
     const { step, above } = priceScale(most, 0);
     const top = above * step || 1;
     const place = (value) => (1 - value / top) * 100;
     const ticks = Array.from({ length: above }, (_2, index2) => (above - index2) * step);
-    const point = (event) => this.pointedDay = bars[Math.floor(alongBars(event) * bars.length)]?.start;
+    const choosable = this.choosable();
+    const chosen = this.chosenDay()?.start;
+    const point = (event) => {
+      if (!choosable || event.pointerType !== "touch") {
+        this.pointedDay = bars[Math.floor(alongBars(event) * bars.length)]?.start;
+      }
+    };
     const index = bars.findIndex((day) => day.start === this.pointedDay);
     const date = (day) => this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" });
     const centre = (at) => (at + 0.5) / bars.length;
@@ -5562,7 +5699,7 @@ var EvChargeCard = class extends i4 {
             <div class="frame">
                 <div
                     class="look-plot days-plot"
-                    role="img"
+                    role=${choosable ? "group" : "img"}
                     aria-label=${this.text("card.charges")}
                     @pointerdown=${point}
                     @pointermove=${point}
@@ -5575,11 +5712,20 @@ var EvChargeCard = class extends i4 {
                     <div class="field ${ramp ? "under-legend" : ""}">
                         ${ticks.map((tick) => b2`<i class="rule-line" style="top: ${place(tick)}%"></i>`)}
                         <div class="bars">
-                            ${bars.map(
-      (day) => b2`<div class="bar ${day.start === this.pointedDay ? "on" : ""}">
-                                        <div style="height: ${day.energy / top * 100}%; background-color: ${color(day.price)}"></div>
-                                    </div>`
-    )}
+                            ${bars.map((day) => {
+      const bar = b2`<i
+                                    style="height: ${day.energy / top * 100}%; background-color: ${color(day.price)}"
+                                ></i>`;
+      const pointed = day.start === this.pointedDay ? "on" : "";
+      return choosable ? b2`<button
+                                          class="bar ${pointed}"
+                                          aria-label="${this.dayName(day)}, ${this.number(day.energy, 1)} kWh"
+                                          aria-pressed=${day.start === chosen}
+                                          @click=${() => this.choose(day, bars.at(-1))}
+                                      >
+                                          ${bar}
+                                      </button>` : b2`<div class="bar ${pointed}">${bar}</div>`;
+    })}
                         </div>
                         ${this.numbers(ticks, step, "kWh", place)}
                     </div>
@@ -5595,7 +5741,7 @@ var EvChargeCard = class extends i4 {
   dayTip(charger, day, across) {
     const line = (key, value) => b2`<span><span>${this.text(`card.${key}`)}</span><b>${value}</b></span>`;
     return b2`<div class="look-tip tip" style=${this.beside(across)} aria-hidden="true">
-            <b>${this.format(day.start, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" })}</b>
+            <b>${this.dayName(day)}</b>
             ${line("energy", `${this.number(day.energy, 1)} kWh`)}
             ${charger.price_kind === "none" || day.cost === void 0 ? A : line("cost", this.money(day.cost))}
             ${charger.price_kind === "none" || day.price === void 0 ? A : line("mean_price", this.unitPrice(charger, day.price))}
@@ -5678,6 +5824,7 @@ var EvChargeCard = class extends i4 {
             @close=${() => {
       this.stopFollowing();
       this.dialog = void 0;
+      this.chosen = void 0;
     }}
             @cancel=${this.keepUnsaved}
             @keydown=${(event) => {
@@ -5758,7 +5905,7 @@ var EvChargeCard = class extends i4 {
       this.charger = charger;
       this.failed = void 0;
       const latest = charger.last_session?.start ?? "";
-      if ((historyPlace(this.config) === "card" || this.dialog === "history") && this.historyOf !== latest) {
+      if ((isHistory(this.config) || this.dialog === "history") && this.historyOf !== latest) {
         void this.readSessions();
       }
     } catch (error) {
@@ -5852,6 +5999,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "pointedDay", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "chosen", 2);
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "pointedFigure", 2);

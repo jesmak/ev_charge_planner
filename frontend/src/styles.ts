@@ -216,16 +216,13 @@ export const cardStyles = [
             transition: width var(--charge-slide);
         }
 
-        /* The charts. The plan's takes the room the rows leave over, unless a list does. */
+        /* The charts. The plan's takes the room the rows leave over. */
         .curve {
             flex: 1 1 var(--chart);
             min-height: 52px;
         }
         .strip {
             flex: none;
-        }
-        ha-card.listed > .chart {
-            flex-grow: 0;
         }
         .quarters,
         .days-plot,
@@ -423,6 +420,14 @@ export const cardStyles = [
             width: 18px;
             height: 18px;
         }
+        .blinks {
+            animation: blink 0.8s ease-in-out infinite alternate;
+        }
+        @keyframes blink {
+            to {
+                opacity: 0.25;
+            }
+        }
         .setting {
             display: flex;
             align-items: center;
@@ -570,17 +575,13 @@ export const cardStyles = [
         }
 
         /* The history */
-        .history-title {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding-top: 12px;
-            border-top: 1px solid var(--divider-color);
-        }
         .days-label {
             flex: none;
             font-size: 12px;
             color: var(--secondary-text-color);
+        }
+        .days-label.chosen {
+            color: var(--primary-color);
         }
         .history {
             flex: 1 1 0;
@@ -638,8 +639,9 @@ export const cardStyles = [
                 width: 10px;
             }
         }
-        .day-chart {
-            height: ${HISTORY_CHART}px;
+        /* It takes the room the rows leave over. */
+        .history > .day-chart {
+            flex: 1 1 ${HISTORY_CHART}px;
         }
         .field {
             position: absolute;
@@ -667,11 +669,26 @@ export const cardStyles = [
             padding: 0 1px;
             display: flex;
             align-items: flex-end;
+            border: none;
+            border-radius: 2px;
+            background: none;
+            font: inherit;
+        }
+        button.bar {
+            cursor: pointer;
+        }
+        /* The day the totals show: the pointed one's tint, fainter. */
+        .bar[aria-pressed="true"] {
+            background: color-mix(in srgb, var(--secondary-text-color) 7%, transparent);
         }
         .bar.on {
             background: var(--charge-lit);
         }
-        .bar div {
+        .bar:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+        }
+        .bar i {
             width: 100%;
             border-radius: 3px 3px 0 0;
             transition:

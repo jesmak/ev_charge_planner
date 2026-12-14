@@ -36,6 +36,7 @@ CONF_SOC_ENTITY = "soc_entity"
 CONF_CAPACITY = "capacity"
 CONF_ESTIMATE = "estimate"
 CONF_SETTLE = "settle"
+CONF_REMIND = "remind"
 
 # The price
 CONF_PRICE_KIND = "price_kind"
@@ -90,6 +91,7 @@ class Status(StrEnum):
 
     OFF = "off"
     NOT_PLUGGED = "not_plugged"
+    HOME_NOT_PLUGGED = "home_not_plugged"
     NOT_RESPONDING = "not_responding"
     FULL = "full"
     CHARGING = "charging"

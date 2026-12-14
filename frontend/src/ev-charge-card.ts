@@ -43,6 +43,7 @@ import {
     contentHeight,
     daysHeight,
     gapGrowth,
+    hasHeader,
     overPrices,
     partHeights,
     rowsFor,
@@ -52,7 +53,18 @@ import type { Traits } from "./size";
 import { cardStyles } from "./styles";
 import { HOUR_MS, MAX_TREND_HOURS, midnights, reading, readTrends, trendPaths, valueAt } from "./trend";
 import type { Reading } from "./trend";
-import { CHARTS, DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS, MAX_HISTORY_DAYS, carEntities, historyPlace, showsPart } from "./types";
+import {
+    CHARTS,
+    DEFAULT_HISTORY_DAYS,
+    HISTORY_VIEWS,
+    LAYOUTS,
+    MAX_HISTORY_DAYS,
+    carEntities,
+    historyView,
+    isHistory,
+    ownTitle,
+    showsPart,
+} from "./types";
 import type { CarEntity, Charger, EvChargeCardConfig, Part, Program, Session, Target } from "./types";
 
 /** How often the charger is asked for again, besides when its status changes. */
@@ -110,6 +122,8 @@ export class EvChargeCard extends LitElement {
     @state() private pointed?: number;
     /** The history's day a popup is open on. */
     @state() private pointedDay?: number;
+    /** The day chosen from a bar, whose figures the totals show, and the day it was chosen on, as it lasts only that day. */
+    @state() private chosen?: { day: number; on: number };
     /** The car's figure whose chart is pointed at, and the moment. */
     @state() private pointedFigure?: { index: number; time: number };
     /** The history's days that show their charges. */
@@ -179,9 +193,9 @@ export class EvChargeCard extends LitElement {
         const known = (value: unknown, values: readonly unknown[]) => value === undefined || value === null || values.includes(value);
         const strange = [
             ...(known(config.layout, LAYOUTS) ? [] : ["layout"]),
+            ...(known(config.history_view, HISTORY_VIEWS) ? [] : ["history_view"]),
             ...(known(config.chart, CHARTS) ? [] : ["chart"]),
             ...(known(config.chart_rows, CHART_ROWS) ? [] : ["chart_rows"]),
-            ...(known(config.history, HISTORIES) ? [] : ["history"]),
             ...(known(config.read_only, [true, false]) ? [] : ["read_only"]),
         ];
         if (strange.length) {
@@ -215,6 +229,7 @@ export class EvChargeCard extends LitElement {
             this.failed = undefined;
             this.pointed = undefined;
             this.pointedDay = undefined;
+            this.chosen = undefined;
             this.openDays = new Set();
             this.hasBattery = true;
         }
@@ -258,19 +273,23 @@ export class EvChargeCard extends LitElement {
             forecast: charger?.forecast ?? true,
             counted: charger?.counts_energy ?? true,
             priced: charger ? charger.price_kind !== "none" : true,
+            buttons: this.hasButtons(),
         };
     }
 
     private leastHeight(config: EvChargeCardConfig, traits: Traits): number {
-        const list = historyPlace(config) === "card";
+        const list = isHistory(config) && historyView(config, traits.counted) === "list";
         return contentHeight(partHeights(config, traits, false, "least"), list) + (list ? LIST_LEAST : 0);
     }
 
-    /** Whether the history in the card has days to list, or may have until it is read. */
+    /** Whether the history has charges, or may have until it is read. */
+    private hasSessions(): boolean {
+        return this.sessions === undefined ? !this.sessionsFailed : this.shownSessions().length > 0;
+    }
+
+    /** Whether the card has the history's days. */
     private hasList(): boolean {
-        return (
-            historyPlace(this.config) === "card" && (this.sessions === undefined ? !this.sessionsFailed : this.shownSessions().length > 0)
-        );
+        return isHistory(this.config) && historyView(this.config, this.traits().counted) === "list" && this.hasSessions();
     }
 
     /** What the days take in the card, up to `list_rows`. */
@@ -282,8 +301,9 @@ export class EvChargeCard extends LitElement {
     /** What the card's parts take, its list included. */
     private content(): number {
         const list = this.hasList();
-        const empty = historyPlace(this.config) === "card" && !list;
-        return contentHeight(partHeights(this.config ?? { type: "" }, this.traits(), empty), list) + (list ? this.listed() : 0);
+        return (
+            contentHeight(partHeights(this.config ?? { type: "" }, this.traits(), !this.hasSessions()), list) + (list ? this.listed() : 0)
+        );
     }
 
     private ownHeight(): number {
@@ -404,7 +424,7 @@ export class EvChargeCard extends LitElement {
         markBar(this, this.renderRoot.querySelector<HTMLElement>(".look-scroll"));
         this.measure();
         // A history that has just been moved into the card is read at once.
-        if (changed.has("config") && this.charger && historyPlace(this.config) === "card" && !this.sessions) {
+        if (changed.has("config") && this.charger && isHistory(this.config) && !this.sessions) {
             void this.readSessions();
         }
     }
@@ -436,8 +456,8 @@ export class EvChargeCard extends LitElement {
         for (const days of card.querySelectorAll<HTMLElement>(".days-plot")) {
             fitLegend(days.querySelector<HTMLElement>(".look-legend"), days, scale);
         }
-        const grows = card.querySelector(":scope > .curve, :scope > .history .days") !== null;
-        const gaps = partHeights(this.config ?? { type: "" }, this.traits(), !this.hasList()).length - 1;
+        const grows = card.querySelector(":scope > .curve, :scope > .history > :is(.days, .day-chart)") !== null;
+        const gaps = partHeights(this.config ?? { type: "" }, this.traits(), !this.hasSessions()).length - 1;
         card.style.setProperty("--gap-grows", `${grows ? 0 : gapGrowth(card.offsetHeight - this.content(), gaps)}px`);
         // Rows set in YAML can be fewer than the card's least, and then it scrolls. Otherwise popups may reach over its edge.
         card.style.overflowY = card.offsetHeight < this.leastHeight(this.config ?? { type: "" }, this.traits()) ? "auto" : "";
@@ -457,7 +477,6 @@ export class EvChargeCard extends LitElement {
             ...(this.narrow ? ["narrow"] : []),
             ...(line ? ["line"] : []),
             ...(this.held() ? ["held"] : []),
-            ...(this.hasList() ? ["listed"] : []),
             ...(this.sliding ? ["sliding", "look-sliding"] : []),
         ];
         return html`<ha-card class=${classes.join(" ")} style=${height}>
@@ -481,12 +500,7 @@ export class EvChargeCard extends LitElement {
             ${this.shows("show_chart") ? (overPrices(this.config!, this.traits()) ? this.curve(charger, list) : this.strip(charger, list)) : nothing}
             ${this.shows("show_modes") ? this.modes() : nothing} ${this.shows("show_settings") ? this.settings(charger) : nothing}
             ${this.shows("show_car") ? this.car() : nothing} ${this.shows("show_session") ? this.session(charger, charging) : nothing}
-            ${
-                historyPlace(this.config) === "card"
-                    ? html`<div class="history-title"><span class="look-title">${this.text("card.charges")}</span>${this.daysLabel()}</div>
-                          ${this.history(charger)}`
-                    : nothing
-            }
+            ${isHistory(this.config) ? this.history(charger) : nothing}
             ${this.dialog === "history" ? this.popup(this.text("card.charges"), this.history(charger), this.daysLabel()) : nothing}
             ${this.dialog === "program" ? this.programDialog(charger) : nothing}
         `;
@@ -555,12 +569,25 @@ export class EvChargeCard extends LitElement {
         </button>`;
     }
 
+    private hasPower(): boolean {
+        return this.shows("show_power") && this.entity("enabled") !== undefined;
+    }
+
+    private hasButtons(): boolean {
+        return (
+            !this.config?.read_only &&
+            (this.hasPower() ||
+                this.shows("show_history") ||
+                (this.shows("show_settings") && Array.isArray(this.entity("leaving")?.attributes.options)))
+        );
+    }
+
     private buttons(charger: Charger): TemplateResult {
         const off = this.off();
         return html`<span class="buttons">
             ${this.shows("show_settings") ? this.leavingMenu(charger) : nothing}
             ${
-                this.entity("enabled")
+                this.hasPower()
                     ? this.iconButton(
                           "mdi:power-standby",
                           this.text(off ? "card.turn_on" : "card.turn_off"),
@@ -571,25 +598,36 @@ export class EvChargeCard extends LitElement {
                     : nothing
             }
             ${
-                historyPlace(this.config) === "button"
+                this.shows("show_history")
                     ? this.iconButton("mdi:history", this.text("card.history"), () => void this.openDialog("history"))
                     : nothing
             }
         </span>`;
     }
 
-    private header(charger: Charger): TemplateResult {
+    /** The status is the title, or under one the user has given. Hidden, the header has only its buttons. */
+    private header(charger: Charger): TemplateResult | typeof nothing {
+        if (!hasHeader(this.config!, this.hasButtons())) {
+            return nothing;
+        }
         const buttons = this.config?.read_only ? nothing : this.buttons(charger);
-        if (!this.shows("show_status")) {
-            return html`<div class="look-header"><span class="look-title" title=${charger.name}>${charger.name}</span>${buttons}</div>`;
+        const own = ownTitle(this.config);
+        if (!this.shows("show_status") || own === "") {
+            const history = isHistory(this.config);
+            const title = own ?? (history ? this.text("card.charges") : charger.name);
+            return html`<div class="look-header">
+                <span class="look-title" title=${title}>${title}</span>${history ? this.daysLabel() : buttons}
+            </div>`;
         }
         const said = this.said(charger);
+        const title = own ?? said.title;
+        const detail = own ? [said.title, said.detail].filter(Boolean).join(" · ") : said.detail;
         return html`<div class="head" style="--look-state: ${said.color}">
             <div class="look-header">
-                <div class="look-disc"><ha-icon .icon=${said.icon}></ha-icon></div>
-                <span class="look-title" role="status" title=${said.title}>${said.title}</span>${buttons}
+                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                <span class="look-title" role=${own ? nothing : "status"} title=${title}>${title}</span>${buttons}
             </div>
-            <div class="look-sub" title=${said.detail ?? nothing}>${said.detail ?? nothing}</div>
+            <div class="look-sub" role=${own ? "status" : nothing} title=${detail ?? nothing}>${detail ?? nothing}</div>
         </div>`;
     }
 
@@ -722,13 +760,15 @@ export class EvChargeCard extends LitElement {
         const said = this.said(charger);
         const soc = this.shows("show_battery") ? this.soc() : undefined;
         const level = soc === undefined ? undefined : `${this.number(soc, 0)} %`;
+        const own = ownTitle(this.config);
         const rest: LinePart[] = [
+            ...(own ? [{ long: said.title }] : []),
             ...(level ? [{ long: level, short: level, icon: "mdi:battery", title: `${this.text("card.battery")} ${level}` }] : []),
             ...(said.brief
                 ? [{ long: said.brief.text, ...(said.brief.short ? { short: said.brief.short, icon: "mdi:clock-outline" } : {}) }]
                 : []),
         ];
-        const label = [said.title, said.detail].filter(Boolean).join(", ");
+        const label = [own, said.title, said.detail].filter(Boolean).join(", ");
         return html`<div
                 class="look-line look-line-inset look-fit-${this.lineFit.rest}"
                 style="--look-state: ${said.color}"
@@ -744,8 +784,8 @@ export class EvChargeCard extends LitElement {
                     }
                 }}
             >
-                <div class="look-disc"><ha-icon .icon=${said.icon}></ha-icon></div>
-                <span class="look-line-main">${said.title}</span>
+                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                <span class="look-line-main">${own || said.title}</span>
                 ${lineRest(rest, this.lineFit)}
             </div>
             <dialog class="look-dialog" aria-label=${charger.name} @close=${this.wholeClosed} @click=${this.wholeClicked}></dialog>`;
@@ -1392,9 +1432,40 @@ export class EvChargeCard extends LitElement {
         return this.config?.history_days ?? DEFAULT_HISTORY_DAYS;
     }
 
+    /** Whether a press on a bar shows its day in the totals. */
+    private choosable(): boolean {
+        return (
+            (this.config?.show_history_totals ?? true) &&
+            !this.config?.read_only &&
+            historyView(this.config, this.traits().counted) === "chart"
+        );
+    }
+
+    private chosenDay(): Day | undefined {
+        if (!this.chosen || !this.choosable()) {
+            return undefined;
+        }
+        const days = daily(this.shownSessions(), this.days(), this.now, this.zone());
+        return days.at(-1)!.start === this.chosen.on ? days.find((day) => day.start === this.chosen!.day) : undefined;
+    }
+
+    private choose(day: Day, today: Day): void {
+        this.chosen = this.chosenDay()?.start === day.start ? undefined : { day: day.start, on: today.start };
+    }
+
+    /** What the totals are of: the days since the history's first, or the one chosen. */
     private daysLabel(): TemplateResult {
-        const days = new Intl.NumberFormat(this.language(), { style: "unit", unit: "day", unitDisplay: "long" }).format(this.days());
-        return html`<span class="days-label">${days}</span>`;
+        const chosen = this.chosenDay();
+        if (chosen) {
+            return html`<span class="days-label chosen">${this.dayName(chosen)}</span>`;
+        }
+        const [first] = daily([], this.days(), this.now, this.zone());
+        const date = this.format(first.start, { day: "numeric", month: "numeric", timeZone: "UTC" });
+        return html`<span class="days-label">${this.text("card.since", { date })}</span>`;
+    }
+
+    private dayName(day: Day): string {
+        return this.format(day.start, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
     }
 
     private shownSessions(): Session[] {
@@ -1423,30 +1494,47 @@ export class EvChargeCard extends LitElement {
         const [low, high] = [Math.min(...prices), Math.max(...prices)];
         const color = (price: number | undefined) =>
             price === undefined ? "var(--success-color, #43a047)" : priceColor(between(price, low, high));
-        const mean = meanPrice(shown);
-        const cost = totalCost(shown);
+        const view = historyView(this.config, counted);
+        const totalled = this.chosenDay()?.sessions ?? shown;
+        const mean = meanPrice(totalled);
+        const cost = totalCost(totalled);
+        // In the card the list's height is a part of the card's. In the popup the window limits it when nothing else does.
+        const most = !isHistory(this.config) && this.config?.list_rows ? listHeight(this.config) : undefined;
         const total = (key: string, value: string) =>
             html`<div class="total"><span>${this.text(`card.${key}`)}</span><b>${value}</b></div>`;
         return html`<div class="history">
             ${
-                counted
+                counted && (this.config?.show_history_totals ?? true)
                     ? html`<div class="totals">
-                              ${total(
-                                  "energy",
-                                  `${this.number(
-                                      shown.reduce((sum, session) => sum + session.energy, 0),
-                                      1,
-                                  )} kWh`,
-                              )}
-                              ${priced ? total("cost", cost === undefined ? DASH : this.money(cost)) : nothing}
-                              ${priced ? total("mean_price", mean === undefined ? DASH : this.unitPrice(charger, mean)) : nothing}
-                          </div>
-                          ${this.dayChart(charger, bars, color, priced && high > low ? this.ramp(...this.priceEnds(charger, low, high)) : undefined)}`
+                          ${total(
+                              "energy",
+                              `${this.number(
+                                  totalled.reduce((sum, session) => sum + session.energy, 0),
+                                  1,
+                              )} kWh`,
+                          )}
+                          ${priced ? total("cost", cost === undefined ? DASH : this.money(cost)) : nothing}
+                          ${priced ? total("mean_price", mean === undefined ? DASH : this.unitPrice(charger, mean)) : nothing}
+                      </div>`
                     : nothing
             }
-            <div class="days look-scroll">
-                ${this.chargeDays().map((day) => this.day(charger, day, Math.max(...bars.map((bar) => bar.energy)), color))}
-            </div>
+            ${
+                view === "chart"
+                    ? this.dayChart(
+                          charger,
+                          bars,
+                          color,
+                          priced && high > low ? this.ramp(...this.priceEnds(charger, low, high)) : undefined,
+                      )
+                    : nothing
+            }
+            ${
+                view === "list"
+                    ? html`<div class="days look-scroll" style=${most === undefined ? nothing : `max-height: ${most}px`}>
+                          ${this.chargeDays().map((day) => this.day(charger, day, Math.max(...bars.map((bar) => bar.energy)), color))}
+                      </div>`
+                    : nothing
+            }
         </div>`;
     }
 
@@ -1457,14 +1545,23 @@ export class EvChargeCard extends LitElement {
         return [number(low), `${number(high)} ${charger.price_unit ?? `${charger.currency}/kWh`}`];
     }
 
-    /** The days' energy as bars in the colours of their prices, with the day's figures in a popup. */
+    /**
+     * The days' energy as bars in the colours of their prices, with the day's figures in a popup. Where a press on a bar
+     * shows its day in the totals, a touch has no popup.
+     */
     private dayChart(charger: Charger, bars: Day[], color: (price?: number) => string, ramp?: TemplateResult): TemplateResult {
         const most = Math.max(...bars.map((day) => day.energy));
         const { step, above } = priceScale(most, 0);
         const top = above * step || 1;
         const place = (value: number) => (1 - value / top) * 100;
         const ticks = Array.from({ length: above }, (_, index) => (above - index) * step);
-        const point = (event: PointerEvent) => (this.pointedDay = bars[Math.floor(alongBars(event) * bars.length)]?.start);
+        const choosable = this.choosable();
+        const chosen = this.chosenDay()?.start;
+        const point = (event: PointerEvent) => {
+            if (!choosable || event.pointerType !== "touch") {
+                this.pointedDay = bars[Math.floor(alongBars(event) * bars.length)]?.start;
+            }
+        };
         const index = bars.findIndex((day) => day.start === this.pointedDay);
         const date = (day: Day) => this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" });
         const centre = (at: number) => (at + 0.5) / bars.length;
@@ -1474,7 +1571,7 @@ export class EvChargeCard extends LitElement {
             <div class="frame">
                 <div
                     class="look-plot days-plot"
-                    role="img"
+                    role=${choosable ? "group" : "img"}
                     aria-label=${this.text("card.charges")}
                     @pointerdown=${point}
                     @pointermove=${point}
@@ -1487,12 +1584,22 @@ export class EvChargeCard extends LitElement {
                     <div class="field ${ramp ? "under-legend" : ""}">
                         ${ticks.map((tick) => html`<i class="rule-line" style="top: ${place(tick)}%"></i>`)}
                         <div class="bars">
-                            ${bars.map(
-                                (day) =>
-                                    html`<div class="bar ${day.start === this.pointedDay ? "on" : ""}">
-                                        <div style="height: ${(day.energy / top) * 100}%; background-color: ${color(day.price)}"></div>
-                                    </div>`,
-                            )}
+                            ${bars.map((day) => {
+                                const bar = html`<i
+                                    style="height: ${(day.energy / top) * 100}%; background-color: ${color(day.price)}"
+                                ></i>`;
+                                const pointed = day.start === this.pointedDay ? "on" : "";
+                                return choosable
+                                    ? html`<button
+                                          class="bar ${pointed}"
+                                          aria-label="${this.dayName(day)}, ${this.number(day.energy, 1)} kWh"
+                                          aria-pressed=${day.start === chosen}
+                                          @click=${() => this.choose(day, bars.at(-1)!)}
+                                      >
+                                          ${bar}
+                                      </button>`
+                                    : html`<div class="bar ${pointed}">${bar}</div>`;
+                            })}
                         </div>
                         ${this.numbers(ticks, step, "kWh", place)}
                     </div>
@@ -1511,7 +1618,7 @@ export class EvChargeCard extends LitElement {
     private dayTip(charger: Charger, day: Day, across: number): TemplateResult {
         const line = (key: string, value: string) => html`<span><span>${this.text(`card.${key}`)}</span><b>${value}</b></span>`;
         return html`<div class="look-tip tip" style=${this.beside(across)} aria-hidden="true">
-            <b>${this.format(day.start, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" })}</b>
+            <b>${this.dayName(day)}</b>
             ${line("energy", `${this.number(day.energy, 1)} kWh`)}
             ${charger.price_kind === "none" || day.cost === undefined ? nothing : line("cost", this.money(day.cost))}
             ${charger.price_kind === "none" || day.price === undefined ? nothing : line("mean_price", this.unitPrice(charger, day.price))}
@@ -1622,6 +1729,7 @@ export class EvChargeCard extends LitElement {
             @close=${() => {
                 this.stopFollowing();
                 this.dialog = undefined;
+                this.chosen = undefined;
             }}
             @cancel=${this.keepUnsaved}
             @keydown=${(event: KeyboardEvent) => {
@@ -1724,7 +1832,7 @@ export class EvChargeCard extends LitElement {
             this.charger = charger;
             this.failed = undefined;
             const latest = charger.last_session?.start ?? "";
-            if ((historyPlace(this.config) === "card" || this.dialog === "history") && this.historyOf !== latest) {
+            if ((isHistory(this.config) || this.dialog === "history") && this.historyOf !== latest) {
                 void this.readSessions();
             }
         } catch (error) {

@@ -73,16 +73,18 @@
           "soc_entity": "Akun varaustaso",
           "capacity": "Täyteen lataukseen kuluva energia",
           "estimate": "Laske varaustaso latauksen aikana",
-          "settle": "Varaustason päivittymisaika"
+          "settle": "Varaustason päivittymisaika",
+          "remind": "Muistutus kytkemättä jääneestä autosta"
         },
         "data_description": {
           "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
           "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
-          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista",
+          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista tai muistutuksen kytkemättä jääneestä autosta",
           "home_zone": "Alue, jossa autoa ladataan",
           "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",
           "estimate": "Kun tämä on valittuna, varaustaso lasketaan ladatusta energiasta. Hyödyllinen, kun auto ei päivitä varaustasoa kesken latauksen. Vaatii tiedon kytkennästä, varaustason, täyteen lataukseen kuluvan energian sekä laturin energian tai tehon.",
           "settle": "Kuinka kauan auton varaustason päivittymistä odotetaan kytkemisen jälkeen, ennen kuin sitä aletaan laskea itse",
+          "remind": "Kuinka kauan auto voi olla kotona kytkemättä, ennen kuin siitä lähetetään tapahtuma. Aika lasketaan auton tulosta kotiin, joten johdon irrottaminen kotona ei aiheuta muistutusta. Jätä tyhjäksi, jos et halua muistutusta.",
           "soc_entity": "Anturi, joka näyttää akun varauksen prosentteina"
         }
       },
@@ -212,16 +214,18 @@
           "soc_entity": "Akun varaustaso",
           "capacity": "Täyteen lataukseen kuluva energia",
           "estimate": "Laske varaustaso latauksen aikana",
-          "settle": "Varaustason päivittymisaika"
+          "settle": "Varaustason päivittymisaika",
+          "remind": "Muistutus kytkemättä jääneestä autosta"
         },
         "data_description": {
           "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
           "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
-          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista",
+          "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista tai muistutuksen kytkemättä jääneestä autosta",
           "home_zone": "Alue, jossa autoa ladataan",
           "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",
           "estimate": "Kun tämä on valittuna, varaustaso lasketaan ladatusta energiasta. Hyödyllinen, kun auto ei päivitä varaustasoa kesken latauksen. Vaatii tiedon kytkennästä, varaustason, täyteen lataukseen kuluvan energian sekä laturin energian tai tehon.",
           "settle": "Kuinka kauan auton varaustason päivittymistä odotetaan kytkemisen jälkeen, ennen kuin sitä aletaan laskea itse",
+          "remind": "Kuinka kauan auto voi olla kotona kytkemättä, ennen kuin siitä lähetetään tapahtuma. Aika lasketaan auton tulosta kotiin, joten johdon irrottaminen kotona ei aiheuta muistutusta. Jätä tyhjäksi, jos et halua muistutusta.",
           "soc_entity": "Anturi, joka näyttää akun varauksen prosentteina"
         }
       },
@@ -342,6 +346,7 @@
         "state": {
           "off": "Ohjaus pois",
           "not_plugged": "Ei kytketty",
+          "home_not_plugged": "Kotona, ei kytketty",
           "not_responding": "Ei vastaa",
           "full": "Akku täynnä",
           "charging": "Latautuu",
@@ -377,7 +382,8 @@
           "event_type": {
             "state": {
               "session_ended": "Lataus päättyi",
-              "target_unreachable": "Tavoitetta ei saavuteta ajoissa"
+              "target_unreachable": "Tavoitetta ei saavuteta ajoissa",
+              "not_plugged_in": "Auto jäi kytkemättä"
             }
           }
         }

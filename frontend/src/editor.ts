@@ -1,7 +1,7 @@
 /**
- * The card's visual editor, in the shared order: the layout, the charger, the parts shown with each one's settings, and
- * the interactions. A setting the parts have no use for is hidden and stays in the configuration. The line opens the
- * whole card, so it has the same settings. The card's height is set in YAML only.
+ * The card's visual editor, in the shared order: the layout, the title, the charger, the parts shown with each one's
+ * settings, and the interactions. A setting the parts have no use for is hidden and stays in the configuration. The line
+ * opens the whole card, so it has the same settings. The history alone has only its own. The card's height is set in YAML only.
  */
 import { LitElement, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
@@ -26,8 +26,8 @@ import { heightStyle } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
 import { CHART_ROWS, DEFAULT_CHART_ROWS } from "./size";
 import { MAX_TREND_HOURS } from "./trend";
-import { CHARTS, DEFAULT_HISTORY_DAYS, HISTORIES, LAYOUTS, MAX_HISTORY_DAYS, PARTS, historyPlace, showsPart } from "./types";
-import type { CarEntity, EvChargeCardConfig } from "./types";
+import { CHARTS, DEFAULT_HISTORY_DAYS, HISTORY_VIEWS, LAYOUTS, MAX_HISTORY_DAYS, PARTS, isHistory, showsPart } from "./types";
+import type { CarEntity, EvChargeCardConfig, Part } from "./types";
 
 type FormData = Record<string, unknown>;
 
@@ -35,13 +35,14 @@ const DEFAULTS: FormData = {
     layout: "full",
     chart: "prices",
     chart_rows: DEFAULT_CHART_ROWS,
-    history: "card",
+    show_history_totals: true,
+    history_view: "chart",
     history_days: DEFAULT_HISTORY_DAYS,
     read_only: false,
 };
 
 /** The fields typed into, whose change waits for a pause. */
-const TYPED = ["chart_rows", "history_days", "list_rows"];
+const TYPED = ["title", "chart_rows", "history_days", "list_rows"];
 
 const number = (name: string, min: number, max: number, unit?: string) => ({
     name,
@@ -65,10 +66,26 @@ export class EvChargeCardEditor extends LitElement {
         }
         const { config } = this;
         const text = (key: string) => this.text(key);
-        const shows = (part: (typeof PARTS)[number]) => showsPart(config, part);
-        const first = [
+        const shows = (part: Part) => showsPart(config, part);
+        const header = [
             layoutField(LAYOUTS, text),
+            { name: "title", selector: { text: {} } },
             { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
+        ];
+        const readOnly = { name: "read_only", selector: { boolean: {} } };
+        // The same for the history's own layout and the popup, whose list no height of the card's holds.
+        const history = (held: boolean) => [
+            { name: "show_history_totals", selector: { boolean: {} } },
+            dropdown("history_view", HISTORY_VIEWS, text),
+            number("history_days", 1, MAX_HISTORY_DAYS),
+            ...(config.history_view === "list" ? listRowsField(held) : []),
+        ];
+        if (isHistory(config)) {
+            const schema = [...header, ...history(heightStyle(config, "grid") !== ""), readOnly];
+            return this.form(schema, this.data(), (value) => this.changed(value));
+        }
+        const first = [
+            ...header,
             shownField(
                 PARTS.filter((part) => part !== "show_legend" || (shows("show_chart") && config.chart !== "timeline")),
                 (part) => text(`editor.${part}`),
@@ -81,9 +98,9 @@ export class EvChargeCardEditor extends LitElement {
                 : []),
         ];
         const last = [
-            ...(shows("show_history") ? [dropdown("history", HISTORIES, text), number("history_days", 1, MAX_HISTORY_DAYS)] : []),
-            ...(historyPlace(config) === "card" ? listRowsField(heightStyle(config, "grid") !== "") : []),
-            { name: "read_only", selector: { boolean: {} } },
+            // Read only, there is no button to open it with.
+            ...(shows("show_history") && !config.read_only ? history(false) : []),
+            readOnly,
             ...(shows("show_car") && this.figures().length ? [interactionsSection()] : []),
         ];
         return html`${this.form(first, this.data(), (value) => this.changed(value))} ${shows("show_car") ? this.car() : nothing}
@@ -96,7 +113,8 @@ export class EvChargeCardEditor extends LitElement {
             .data=${data}
             .schema=${schema}
             .computeLabel=${(entry: { name: string }) => this.text(`editor.${entry.name}`)}
-            .computeHelper=${(entry: { name: string }) => helperOf((key) => this.text(key), entry.name)}
+            .computeHelper=${(entry: { name: string }) =>
+                helperOf((key) => this.text(key), entry.name === "title" && isHistory(this.config) ? "title_history" : entry.name)}
             @value-changed=${(event: CustomEvent<{ value: FormData }>) => {
                 event.stopPropagation();
                 changed({ ...event.detail.value });
@@ -106,15 +124,15 @@ export class EvChargeCardEditor extends LitElement {
 
     /** The defaults are shown in the form but left out of the configuration. */
     private data(): FormData {
-        return { ...DEFAULTS, ...this.config, shown: PARTS.filter((part) => showsPart(this.config, part)) };
+        const parts = isHistory(this.config) ? {} : { shown: PARTS.filter((part) => showsPart(this.config, part)) };
+        return { ...DEFAULTS, ...this.config, ...parts };
     }
 
     private changed({ shown, ...value }: FormData): void {
-        const ticked = shown as string[] | undefined;
         // The legend's tick is out of the form while there is no chart, and stays as it was.
         const offered = PARTS.filter((part) => part !== "show_legend" || showsPart(this.config, "show_chart"));
-        for (const part of ticked ? offered : []) {
-            value[part] = ticked!.includes(part) ? undefined : false;
+        for (const part of Array.isArray(shown) ? offered : []) {
+            value[part] = (shown as string[]).includes(part) ? undefined : false;
         }
         for (const [key, set] of Object.entries(value)) {
             if (set === undefined || set === null || set === "" || DEFAULTS[key] === set) {

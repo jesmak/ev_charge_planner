@@ -2780,7 +2780,6 @@
                             {
                                 "type": "custom:ev-charge-card",
                                 "charger": "family_car",
-                                "history": "button",
                                 "show_session": false,
                                 "car_entities": [
                                     {
@@ -2808,8 +2807,7 @@
                             {
                                 "type": "custom:ev-charge-card",
                                 "charger": "small_car",
-                                "chart": "timeline",
-                                "history": "button"
+                                "chart": "timeline"
                             }
                         ]
                     },
@@ -2817,22 +2815,9 @@
                         "type": "grid",
                         "cards": [
                             {
-                                "type": "heading",
-                                "heading": "Charges",
-                                "icon": "mdi:history"
-                            },
-                            {
                                 "type": "custom:ev-charge-card",
                                 "charger": "family_car",
-                                "history": "card",
-                                "show_status": false,
-                                "show_battery": false,
-                                "show_plan": false,
-                                "show_chart": false,
-                                "show_modes": false,
-                                "show_settings": false,
-                                "show_car": false,
-                                "show_session": false
+                                "layout": "history"
                             }
                         ]
                     }
@@ -2845,7 +2830,6 @@
             "card": {
                 "type": "custom:ev-charge-card",
                 "charger": "family_car",
-                "history": "button",
                 "show_session": false,
                 "car_entities": [
                     {
@@ -2867,8 +2851,7 @@
             "card": {
                 "type": "custom:ev-charge-card",
                 "charger": "small_car",
-                "chart": "timeline",
-                "history": "button"
+                "chart": "timeline"
             }
         },
         {
@@ -2884,7 +2867,6 @@
                             {
                                 "type": "custom:ev-charge-card",
                                 "charger": "family_car",
-                                "history": "button",
                                 "show_session": false,
                                 "car_entities": [
                                     {
@@ -2916,7 +2898,6 @@
             "card": {
                 "type": "custom:ev-charge-card",
                 "charger": "family_car",
-                "history": "button",
                 "show_session": false,
                 "car_entities": [
                     {

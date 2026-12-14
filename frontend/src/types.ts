@@ -1,24 +1,21 @@
 import type { ActionConfig, LovelaceCardConfig } from "./hass";
 import type { SizeConfig } from "./list-size";
 
-/** The whole card, or one row that opens it. */
-export const LAYOUTS = ["full", "line"] as const;
+/** The whole card, one row that opens it, or the history alone. */
+export const LAYOUTS = ["full", "line", "history"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 /** How the charging is drawn: over the price curve or on a timeline. */
 export const CHARTS = ["prices", "timeline"] as const;
 export type ChartKind = (typeof CHARTS)[number];
 
-/** Where the history is: in a popup behind a button, or in the card. */
-export const HISTORIES = ["button", "card"] as const;
-export type HistoryPlace = (typeof HISTORIES)[number];
-
 export const DEFAULT_HISTORY_DAYS = 14;
 export const MAX_HISTORY_DAYS = 60;
 
-/** The card's parts in its order, each shown unless set to false. */
+/** The card's parts in its order, each shown unless set to false. The last is the button that opens the history. */
 export const PARTS = [
     "show_status",
+    "show_power",
     "show_battery",
     "show_plan",
     "show_chart",
@@ -31,6 +28,10 @@ export const PARTS = [
 ] as const;
 export type Part = (typeof PARTS)[number];
 
+/** How the history tells its days, in its own layout and in the popup alike: as bars, as a list or not at all. */
+export const HISTORY_VIEWS = ["chart", "list", "none"] as const;
+export type HistoryView = (typeof HISTORY_VIEWS)[number];
+
 /** What a tap, a hold and a double tap on one of the car's figures do, each for the figure's own entity. */
 export interface ActionsConfig {
     tap_action?: ActionConfig;
@@ -42,24 +43,39 @@ export interface EvChargeCardConfig extends LovelaceCardConfig, SizeConfig, Acti
     /** The charger's config entry. */
     charger?: string;
     layout?: Layout;
+    /** The status, or the charger's name without one, when undefined. Only spaces hides the header but its buttons. */
+    title?: string | null;
     chart?: ChartKind;
     /** The price chart's height in a sections view's rows, its axis included. */
     chart_rows?: number | null;
-    history?: HistoryPlace;
     history_days?: number;
+    /** The history's energy, cost and average price. */
+    show_history_totals?: boolean;
+    history_view?: HistoryView;
     /** No buttons, for a dashboard nobody touches. */
     read_only?: boolean;
     /** Any entities, shown as the car's figures. */
     car_entities?: (string | CarEntity)[];
 }
 
-export function showsPart(config: EvChargeCardConfig | undefined, part: Part): boolean {
-    return config?.[part] ?? true;
+export function isHistory(config: EvChargeCardConfig | undefined): boolean {
+    return config?.layout === "history";
 }
 
-/** Where the history is, if it is shown. */
-export function historyPlace(config: EvChargeCardConfig | undefined): HistoryPlace | undefined {
-    return showsPart(config, "show_history") ? (config?.history ?? "card") : undefined;
+/** The history's own layout has none of the card's other parts. */
+export function showsPart(config: EvChargeCardConfig | undefined, part: Part): boolean {
+    return (config?.[part] ?? true) && !isHistory(config);
+}
+
+/** The days can only be listed when there is no energy to draw bars of. */
+export function historyView(config: EvChargeCardConfig | undefined, counted: boolean): HistoryView {
+    const view = config?.history_view ?? "chart";
+    return view === "chart" && !counted ? "list" : view;
+}
+
+/** The title given, trimmed. Empty to hide the header, undefined for the card's own. */
+export function ownTitle(config: EvChargeCardConfig | undefined): string | undefined {
+    return config?.title == null ? undefined : String(config.title).trim();
 }
 
 export interface CarEntity {

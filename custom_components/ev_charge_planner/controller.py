@@ -39,6 +39,7 @@ from .const import (
     CONF_PRICE_KIND,
     CONF_PRICE_UNIT,
     CONF_REASSERT,
+    CONF_REMIND,
     CONF_SAFE_END,
     CONF_SAFE_START,
     CONF_SETTLE,
@@ -129,6 +130,10 @@ class Controller:
         self._unreadable = False
         self._plugged = True
         self._home: bool | None = None
+        # When the car came home, until it is plugged in or leaves. Unplugging at home is the start of a trip, and a car's
+        # location may tell of the trip only at its end.
+        self._arrived: datetime | None = None
+        self._told_unplugged = False
         self._soc: float | None = None
         self._estimate: SocEstimate | None = None
         self._energy: float | None = None
@@ -179,6 +184,8 @@ class Controller:
             # Where another tracker was, or whether the car was in another zone, tells nothing of its leaving.
             if data.get("home_of") == self._home_of:
                 self._home = data["home"]
+                self._arrived = datetime.fromisoformat(data["arrived"]) if data.get("arrived") else None
+                self._told_unplugged = data.get("told_unplugged", False)
             self._energy = data["energy"]
             self._energy_at = datetime.fromisoformat(data["energy_at"]) if data["energy_at"] else None
             self._cycle_energy, self._cycle_time = data["cycle_energy"], timedelta(seconds=data["cycle_time"])
@@ -261,6 +268,8 @@ class Controller:
             "plugged": self._plugged,
             "home": self._home,
             "home_of": self._home_of,
+            "arrived": self._arrived.isoformat() if self._arrived else None,
+            "told_unplugged": self._told_unplugged,
             "soc": self._soc,
             "estimate": self._estimate.as_dict() if self._estimate else None,
             "energy": self._energy,
@@ -552,9 +561,9 @@ class Controller:
             if self._price_timer is None:
                 self._price_timer = async_call_later(self.hass, _PRICE_DELAY, self._async_price_changed)
         if entity_id == self.options.get(CONF_LOCATION_ENTITY):
-            mode = self.settings["mode"]
+            before = self.settings["mode"], self._home
             self._location_changed(new)
-            if self.settings["mode"] != mode:
+            if (self.settings["mode"], self._home) != before:
                 self.async_evaluate()
         if old is None or new is None or old.state != new.state:
             self._driver.news()
@@ -592,6 +601,11 @@ class Controller:
         if (home := self._is_home(state)) is None:
             return
         was_home, self._home = self._home, home
+        if not home:
+            self._arrived = None
+        elif was_home is False:
+            self._arrived, self._told_unplugged = dt_util.utcnow(), False
+            self._save()
         if not self.enabled:
             return
         leaving = self.settings["leaving"]
@@ -631,6 +645,7 @@ class Controller:
         was_charging = self._was_charging
         self._count(now)
         self._follow_plug(now)
+        self._remind(now)
         self._follow_session(now)
         self._follow_period(now)
         wanted, reason = self._decide(now) if self.enabled else (None, Status.OFF)
@@ -672,6 +687,22 @@ class Controller:
             self._end_session(now)
             self._estimate = None
         self._read_soc(now)
+        if self._plugged:
+            self._arrived = None
+
+    @property
+    def _forgotten(self) -> bool:
+        """Tell whether the car has come home and not been plugged in, when that is to be told."""
+        return bool(self.options.get(CONF_REMIND)) and self._arrived is not None and self.settings["mode"] != Mode.BLOCKED
+
+    def _remind(self, now: datetime) -> None:
+        if not self.enabled or not self._forgotten or self._told_unplugged:
+            return
+        if now - self._arrived < timedelta(minutes=self.options[CONF_REMIND]) or self._is(CONF_PLUG_ENTITY, CONF_PLUG_STATES) is None:
+            return
+        self._told_unplugged = True
+        self._fire("not_plugged_in", {"arrived": self._arrived.isoformat()})
+        self._save()
 
     def _begin_estimate(self, now: datetime) -> None:
         settle = timedelta(minutes=self.options.get(CONF_SETTLE, DEFAULT_SETTLE))
@@ -946,7 +977,7 @@ class Controller:
         if not self.enabled:
             self.status = Status.OFF
         elif not self._plugged:
-            self.status = Status.NOT_PLUGGED
+            self.status = Status.HOME_NOT_PLUGGED if self._forgotten else Status.NOT_PLUGGED
         elif self._driver.problem:
             self.status = Status.NOT_RESPONDING
         elif self._full_or_last():

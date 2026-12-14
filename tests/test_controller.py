@@ -805,3 +805,73 @@ async def test_a_start_on_plug_waits_while_off(hass, charger: Charger, setup) ->
     await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_enabled"}, blocking=True)
     await charger.settle()
     assert charger.calls == ["on"]
+
+
+def told(hass: HomeAssistant) -> bool:
+    return hass.states.get("event.car_event").attributes.get("event_type") == "not_plugged_in"
+
+
+async def arrive(charger: Charger) -> None:
+    charger.set("binary_sensor.plug", "off")
+    charger.set("device_tracker.car", "not_home")
+    await charger.settle()
+    charger.set("device_tracker.car", "home")
+    await charger.settle()
+
+
+async def test_a_car_left_unplugged_at_home_is_told_once(hass, charger: Charger, setup) -> None:
+    entry = await setup(remind=10)
+    await arrive(charger)
+    assert status(hass) == "home_not_plugged"
+    await charger.pass_time(6)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await charger.settle()
+    assert (status(hass), told(hass)) == ("home_not_plugged", False)
+    await charger.pass_time(5)
+    assert told(hass)
+    at = hass.states.get("event.car_event").state
+    await hass.config_entries.async_reload(entry.entry_id)
+    await charger.pass_time(15)
+    assert (hass.states.get("event.car_event").state, status(hass)) == (at, "home_not_plugged")
+    charger.set("device_tracker.car", "not_home")
+    await charger.settle()
+    assert status(hass) == "not_plugged"
+
+
+async def test_unplugging_at_home_is_not_forgetting(hass, charger: Charger, setup) -> None:
+    await setup(remind=10)
+    await arrive(charger)
+    charger.set("binary_sensor.plug", "on")
+    await charger.pass_time(1)
+    charger.set("binary_sensor.plug", "off")
+    await charger.pass_time(20)
+    # A tracker that can't be read for a while hasn't come home again.
+    charger.set("device_tracker.car", "unavailable")
+    await charger.pass_time(1)
+    charger.set("device_tracker.car", "home")
+    await charger.pass_time(15)
+    assert (status(hass), told(hass)) == ("not_plugged", False)
+
+
+@pytest.mark.parametrize(("remind", "mode"), [(None, "always"), (10, "blocked")])
+async def test_no_reminder_without_the_setting_or_when_blocked(hass, charger: Charger, setup, remind, mode) -> None:
+    await setup(remind=remind)
+    await choose(hass, "select.car_mode", mode)
+    await arrive(charger)
+    await charger.pass_time(15)
+    assert (status(hass), told(hass)) == ("not_plugged", False)
+
+
+async def test_no_reminder_while_the_plug_is_unknown_or_the_control_is_off(hass, charger: Charger, setup) -> None:
+    await setup(remind=10)
+    await arrive(charger)
+    charger.set("binary_sensor.plug", "unavailable")
+    await charger.pass_time(15)
+    assert not told(hass)
+    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.car_enabled"}, blocking=True)
+    charger.set("binary_sensor.plug", "off")
+    await charger.pass_time(15)
+    assert not told(hass)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_enabled"}, blocking=True)
+    await charger.pass_time(1)
+    assert told(hass)
