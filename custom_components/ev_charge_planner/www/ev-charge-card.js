@@ -2450,18 +2450,24 @@ var labelFits = (share, label) => Math.min(share, 1 - share) >= label.length * L
 var labelWithin = (share, label) => Math.min(Math.max(share, label.length * LABEL_SHARE), 1 - label.length * LABEL_SHARE);
 var labelsApart = (share, label, other, otherLabel) => Math.abs(share - other) >= (label.length + otherLabel.length + 1) * LABEL_SHARE;
 var numbersRoom = (numbers, unit) => numbers.map((number2) => `${number2} ${unit}`).join("\n");
-function fitLegend(legend, plot, scale, beside = false) {
+function drawnScale(card) {
+  const own = parseFloat(getComputedStyle(card).width) || card.offsetWidth;
+  return card.getBoundingClientRect().width / own || 1;
+}
+function fitLegend(legend, plot, scale) {
   if (!legend || !plot?.clientHeight) {
-    return { share: 0, reaches: false };
+    return { share: 0, covers: 0 };
   }
   const room = (plot.querySelector("[data-room]")?.offsetWidth ?? 0) + 2 * NUMBER_GAP;
   legend.style.width = "";
-  legend.style.maxWidth = beside ? `${plot.clientWidth - room - NUMBER_GAP}px` : "";
   const entries = [...legend.children].map((entry) => entry.getBoundingClientRect());
   const width = Math.max(...entries.map((entry) => entry.right)) - Math.min(...entries.map((entry) => entry.left));
   legend.style.width = `${Math.ceil(width / scale + 2 * LEGEND_PADDING)}px`;
-  const share = (legend.offsetHeight + 2 * NUMBER_GAP) / plot.clientHeight;
-  return { share: Math.min(Math.round(share * 100) / 100, 1), reaches: legend.offsetLeft < room };
+  const part = (height) => Math.min(Math.round(height / plot.clientHeight * 100) / 100, 1);
+  return {
+    share: part(legend.offsetHeight + 2 * NUMBER_GAP),
+    covers: legend.offsetLeft < room ? part(legend.offsetHeight) : 0
+  };
 }
 var plotStyles = i`
     .chart {
@@ -4473,6 +4479,7 @@ var EvChargeCard = class extends i4 {
     this.trends = /* @__PURE__ */ new Map();
     this.modeForm = "both";
     this.headroom = 0;
+    this.covered = 0;
     this.narrow = false;
     this.lineFit = { rest: "words", label: true };
     /** Counts the reads started, so an answer that a later read has overtaken is dropped. */
@@ -4818,9 +4825,11 @@ var EvChargeCard = class extends i4 {
       }
       return;
     }
-    const scale = card.getBoundingClientRect().width / card.offsetWidth;
+    const scale = drawnScale(card);
     const plot = card.querySelector(".curve .look-plot");
-    this.headroom = fitLegend(plot?.querySelector(".look-legend") ?? null, plot, scale, true).share;
+    const { share, covers } = fitLegend(plot?.querySelector(".look-legend") ?? null, plot, scale);
+    this.headroom = share;
+    this.covered = covers;
     for (const days of card.querySelectorAll(".days-plot")) {
       fitLegend(days.querySelector(".look-legend"), days, scale);
     }
@@ -5141,21 +5150,21 @@ var EvChargeCard = class extends i4 {
       )}
                 ${this.off() ? A : w`<path class="limit" d=${limitPath(list, width, place)} />`}`,
       // Zero goes without saying.
-      b2`${this.numbers(step ? ticks.filter((tick) => tick !== 0) : [], step, charger.price_unit ?? "", place)}
+      b2`${this.numbers(step ? ticks.filter((tick) => tick !== 0) : [], step, charger.price_unit ?? "", place, legend.length ? this.covered : 0)}
                 ${legend.length ? b2`<div class="look-plate look-legend">${legend}</div>` : A}`
     )}
             ${this.axis(list)}
         </div>`;
   }
-  /** A scale's numbers, each under its line, the first with the unit. */
-  numbers(ticks, step, unit, place) {
+  /** A scale's numbers, each under its line, the first with the unit. Those the legend covers are left out. */
+  numbers(ticks, step, unit, place, covered = 0) {
     const number2 = (tick) => this.number(tick, decimals(step));
     return b2`<div class="numbers" aria-hidden="true">
             <i class="look-plate" data-room=${numbersRoom(ticks.map(number2), unit)}></i>
-            ${ticks.map(
+            ${ticks.filter((tick) => !covered || place(tick) >= covered * 100).map(
       (tick, index) => b2`<span class="look-plate" style="top: ${`min(${place(tick)}%, 100% - ${NUMBER_HEIGHT + 2 * NUMBER_GAP}px)`}"
-                        >${number2(tick)}${index ? A : ` ${unit}`}</span
-                    >`
+                            >${number2(tick)}${index ? A : ` ${unit}`}</span
+                        >`
     )}
         </div>`;
   }
@@ -6030,6 +6039,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "headroom", 2);
+__decorateClass([
+  r5()
+], EvChargeCard.prototype, "covered", 2);
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "narrow", 2);

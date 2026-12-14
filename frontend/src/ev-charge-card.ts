@@ -29,7 +29,18 @@ import { gridRows, heightStyle, listHeight, rowsHeight, validHeight, validListRo
 import { browserLanguage, translate } from "./localize/localize";
 import { lineRest, markBar, measureLine, placeDialog, revealIn } from "./look";
 import type { LineFit, LinePart } from "./look";
-import { LEGEND_SHARE, NUMBER_GAP, NUMBER_HEIGHT, alongBars, fitLegend, labelFits, labelWithin, labelsApart, numbersRoom } from "./plot";
+import {
+    LEGEND_SHARE,
+    NUMBER_GAP,
+    NUMBER_HEIGHT,
+    alongBars,
+    drawnScale,
+    fitLegend,
+    labelFits,
+    labelWithin,
+    labelsApart,
+    numbersRoom,
+} from "./plot";
 import { chooser } from "./program-editor";
 import { TARGET_UNITS, outlook, ruleText, whenText } from "./programs";
 import type { Words } from "./programs";
@@ -134,6 +145,8 @@ export class EvChargeCard extends LitElement {
     @state() private modeForm: ModeForm = "both";
     /** How much of the chart's height its legend takes. */
     @state() private headroom = 0;
+    /** The part of the chart's height, from its top, where the legend covers the scale's numbers. */
+    @state() private covered = 0;
     @state() private narrow = false;
     @state() private lineFit: LineFit = { rest: "words", label: true };
 
@@ -449,10 +462,11 @@ export class EvChargeCard extends LitElement {
             }
             return;
         }
-        // Drawn sizes are unscaled, as a dialog slides in scaled.
-        const scale = card.getBoundingClientRect().width / card.offsetWidth;
+        const scale = drawnScale(card);
         const plot = card.querySelector<HTMLElement>(".curve .look-plot");
-        this.headroom = fitLegend(plot?.querySelector<HTMLElement>(".look-legend") ?? null, plot, scale, true).share;
+        const { share, covers } = fitLegend(plot?.querySelector<HTMLElement>(".look-legend") ?? null, plot, scale);
+        this.headroom = share;
+        this.covered = covers;
         for (const days of card.querySelectorAll<HTMLElement>(".days-plot")) {
             fitLegend(days.querySelector<HTMLElement>(".look-legend"), days, scale);
         }
@@ -890,24 +904,26 @@ export class EvChargeCard extends LitElement {
                 )}
                 ${this.off() ? nothing : svg`<path class="limit" d=${limitPath(list, width, place)} />`}`,
                 // Zero goes without saying.
-                html`${this.numbers(step ? ticks.filter((tick) => tick !== 0) : [], step, charger.price_unit ?? "", place)}
+                html`${this.numbers(step ? ticks.filter((tick) => tick !== 0) : [], step, charger.price_unit ?? "", place, legend.length ? this.covered : 0)}
                 ${legend.length ? html`<div class="look-plate look-legend">${legend}</div>` : nothing}`,
             )}
             ${this.axis(list)}
         </div>`;
     }
 
-    /** A scale's numbers, each under its line, the first with the unit. */
-    private numbers(ticks: number[], step: number, unit: string, place: (value: number) => number): TemplateResult {
+    /** A scale's numbers, each under its line, the first with the unit. Those the legend covers are left out. */
+    private numbers(ticks: number[], step: number, unit: string, place: (value: number) => number, covered = 0): TemplateResult {
         const number = (tick: number) => this.number(tick, decimals(step));
         return html`<div class="numbers" aria-hidden="true">
             <i class="look-plate" data-room=${numbersRoom(ticks.map(number), unit)}></i>
-            ${ticks.map(
-                (tick, index) =>
-                    html`<span class="look-plate" style="top: ${`min(${place(tick)}%, 100% - ${NUMBER_HEIGHT + 2 * NUMBER_GAP}px)`}"
-                        >${number(tick)}${index ? nothing : ` ${unit}`}</span
-                    >`,
-            )}
+            ${ticks
+                .filter((tick) => !covered || place(tick) >= covered * 100)
+                .map(
+                    (tick, index) =>
+                        html`<span class="look-plate" style="top: ${`min(${place(tick)}%, 100% - ${NUMBER_HEIGHT + 2 * NUMBER_GAP}px)`}"
+                            >${number(tick)}${index ? nothing : ` ${unit}`}</span
+                        >`,
+                )}
         </div>`;
     }
 

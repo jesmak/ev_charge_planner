@@ -241,6 +241,28 @@ describe("the card", () => {
         expect(numbers(card)).toEqual(["30 c/kWh", "20", "10", "-10"]);
     });
 
+    it("leaves out the numbers that the legend covers when it reaches them, and gives the unit to the first one left", async () => {
+        const mocks = [
+            vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(18),
+            vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(120),
+            vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(50),
+        ];
+        const left = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(100);
+        try {
+            const changes = { forecast: true, prices: quarterPrices(8.5, 9, 4, 2, 1) };
+            const all = ["10.0 c/kWh", "7.5", "5.0", "2.5"];
+            const { card } = await mount({}, {}, changes);
+            expect(numbers(card)).toEqual(all);
+            left.mockReturnValue(10);
+            const over = (await mount({}, {}, changes)).card;
+            await vi.waitFor(() => expect(numbers(over)).toEqual(["7.5 c/kWh", "5.0", "2.5"]));
+            // The measuring still has them all, or the legend and the numbers would take turns.
+            expect(find(over, ".numbers [data-room]")!.dataset.room).toContain("10.0 c/kWh");
+        } finally {
+            [...mocks, left].forEach((mock) => mock.mockRestore());
+        }
+    });
+
     it("leaves room for the legend over the bars and the limit, which without a legend end at the scale's top", async () => {
         const mocks = [
             vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(18),
