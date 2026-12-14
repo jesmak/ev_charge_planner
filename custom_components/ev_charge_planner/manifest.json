@@ -1,6 +1,9 @@
 {
   "domain": "ev_charge_planner",
   "name": "EV charge planner",
+  "categories": [
+    "energy.ev_charging"
+  ],
   "codeowners": [
     "@jesmak"
   ],
