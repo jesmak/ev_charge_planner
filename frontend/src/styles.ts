@@ -173,13 +173,13 @@ export const cardStyles = [
             inset: 0;
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 10px;
             padding: 0 12px;
             font-size: 12px;
             white-space: nowrap;
         }
+        /* Before the target's mark, or at the bar's end when the mark is too far left to reach it there. */
         .battery .figures span {
+            position: absolute;
             text-shadow: 0 0 3px var(--card-background-color, #fff);
         }
         .battery .figures b {
@@ -776,6 +776,8 @@ export const cardStyles = [
             inset: auto;
             margin: 0;
             box-sizing: border-box;
+            /* The browser's own keeps a dialog narrower than a card as wide as the window. */
+            max-width: none;
             max-height: calc(100dvh - 16px);
             padding: 0;
             overflow: hidden;
@@ -1170,6 +1172,7 @@ export const cardStyles = [
         }
         .hours span {
             position: absolute;
+            white-space: nowrap;
             transform: translateX(-50%);
         }
         .hours span:first-child {

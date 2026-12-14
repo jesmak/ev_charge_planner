@@ -5,6 +5,11 @@ with the charger and the car you already have in Home Assistant.
 
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-light.png#gh-light-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38, and a list of the days">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-dark.png#gh-dark-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38, and a list of the days">
+
+The data in the pictures is made up.
+
 ## What is it?
 
 EV charge planner starts and stops charging through a switch or through actions of your own, so it works with any
@@ -140,6 +145,11 @@ The Charging event entity has two events. `session_ended` comes when a charge ha
 
 ## EV charge card
 
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-waiting-light.png#gh-light-mode-only" width="400" alt="The card waiting to charge, with the battery at 42 % and a target of 90 %, a plan of 30.3 kWh for about €1.88, the price curve with the planned quarters in green, the price limit as a dashed line and the ready-by time, the three modes, the program Ready by morning, and the car's range and odometer with their charts">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-waiting-dark.png#gh-dark-mode-only" width="400" alt="The card waiting to charge, with the battery at 42 % and a target of 90 %, a plan of 30.3 kWh for about €1.88, the price curve with the planned quarters in green, the price limit as a dashed line and the ready-by time, the three modes, the program Ready by morning, and the car's range and odometer with their charts">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-charging-light.png#gh-light-mode-only" width="400" alt="The card charging at 7.4 kW on always on, with the battery at 61 %, 12.3 of 29.0 kWh charged, the charge on a timeline over a line of the prices from green to red, and the charge's power, energy, finish and average price">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-charging-dark.png#gh-dark-mode-only" width="400" alt="The card charging at 7.4 kW on always on, with the battery at 61 %, 12.3 of 29.0 kWh charged, the charge on a timeline over a line of the prices from green to red, and the charge's power, energy, finish and average price">
+
 The card shows what charging does and why, its plan, the modes, the programs, the car's figures and the history.
 The plan is drawn over the price curve, or on a low timeline with the prices as a line from green to red under it.
 Only what there is data for is shown. Without coming prices the plan is drawn on a timeline without them.
@@ -151,6 +161,9 @@ The line under the modes has the menu of the programs, and a button that tells w
 the program for changes, with its week as a picture. The arrow in its corner leads to the list of the programs, where a new
 one is made. Nothing changes before it is saved. With always on and blocked the line says what the mode does.
 
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-light.png#gh-light-mode-only" width="400" alt="The program Ready by morning open for changes, with the week as a picture, a period for every night that charges to 90 % by 7:00 AM under 20 c/kWh, a period for weekend afternoons that charges all the time, and a price limit of 10 c/kWh at other times">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-dark.png#gh-dark-mode-only" width="400" alt="The program Ready by morning open for changes, with the week as a picture, a period for every night that charges to 90 % by 7:00 AM under 20 c/kWh, a period for weekend afternoons that charges all the time, and a price limit of 10 c/kWh at other times">
+
 The car in the header has the choice of what to change to when the car leaves. It is lit when that is something else than
 what is in use, and the line under the title then tells what it is.
 
@@ -159,6 +172,9 @@ shows the day's energy, cost and average price. Below it, each day opens to its 
 
 `layout: line` is one row with the state, the battery level and what comes next. Pressing it opens the whole card in a
 dialog.
+
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-line-light.png#gh-light-mode-only" width="460" alt="The card as one row, waiting, with the battery at 42 % and charging starting at 1:45 AM">
+<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-line-dark.png#gh-dark-mode-only" width="460" alt="The card as one row, waiting, with the battery at 42 % and charging starting at 1:45 AM">
 
 The power button in the header turns charging control on and off. While it is off, the card shows what the charger does by
 itself, and the modes can't be chosen.

@@ -658,7 +658,13 @@ export class EvChargeCard extends LitElement {
             ${target === undefined ? nothing : html`<div class="mark" style="left: ${target}%"></div>`}
             <div class="figures">
                 <b>${soc === undefined ? DASH : `${this.number(soc, 0)} %`}</b>
-                ${target === undefined ? nothing : html`<span>${this.text("card.target", { value: `${this.number(target, 0)} %` })}</span>`}
+                ${
+                    target === undefined
+                        ? nothing
+                        : html`<span style="right: ${target < 60 ? "12px" : `max(12px, calc(${100 - target}% + 8px))`}"
+                              >${this.text("card.target", { value: `${this.number(target, 0)} %` })}</span
+                          >`
+                }
             </div>
         </div>`;
     }
