@@ -3008,21 +3008,28 @@ var cardStyles = [
             height: 14px;
             border-radius: 7px;
             overflow: hidden;
-            background: var(--charge-track);
+            box-sizing: border-box;
+            border: 1px solid var(--charge-border);
+            background: var(--charge-ground);
         }
         .strip-bar i {
             position: absolute;
             top: 0;
             height: 100%;
         }
+        .track.split {
+            height: 20px;
+        }
+        .track.split .slot {
+            height: 9px;
+        }
         .strip-prices {
-            height: 3px;
-            margin-top: 3px;
-            border-radius: 2px;
+            position: absolute;
+            inset: 10px 0 0;
         }
         .strip-bar .moment {
             top: -3px;
-            height: 20px;
+            height: calc(100% + 6px);
             width: 2px;
             margin-left: -1px;
             border-radius: 1px;
@@ -3079,7 +3086,7 @@ var cardStyles = [
             stroke-dasharray: 2 3;
         }
         .track .idle {
-            background: var(--past-color);
+            background: var(--charge-lit);
         }
         .pointed {
             fill: var(--primary-text-color);
@@ -5152,7 +5159,7 @@ var EvChargeCard = class extends i4 {
     )}
         </div>`;
   }
-  /** The plan as one bar, with a line under it that tells the prices by colour when they are known. */
+  /** The plan as one bar, whose lower half tells the prices by colour when they are known. */
   strip(charger, list) {
     const from = list[0].start;
     const to = list[list.length - 1].start + SLOT_MS;
@@ -5180,11 +5187,11 @@ var EvChargeCard = class extends i4 {
                     @pointermove=${(event) => this.point(event, list, 0)}
                     @pointerleave=${this.unpoint}
                 >
-                    <div class="track">
+                    <div class="track ${charger.forecast ? "split" : ""}">
                         ${runs2.map(({ state, start, end }) => b2`<i class="slot ${state}" style=${across(start, end)}></i>`)}
+                        ${charger.forecast ? b2`<div class="strip-prices" style="background: ${priceLine(list)}"></div>` : A}
                         ${pointed < 0 ? A : b2`<i class="pointed" style=${across(list[pointed].start, list[pointed].start + SLOT_MS)}></i>`}
                     </div>
-                    ${charger.forecast ? b2`<div class="strip-prices" style="background: ${priceLine(list)}"></div>` : A}
                     ${this.now - from > 2 * SLOT_MS && this.now < to ? b2`<i class="moment now" style=${left(this.now)}></i>` : A}
                     ${deadline === void 0 ? A : b2`<i class="moment" style=${left(deadline)}></i>`}
                 </div>

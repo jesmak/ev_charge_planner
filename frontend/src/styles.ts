@@ -259,21 +259,28 @@ export const cardStyles = [
             height: 14px;
             border-radius: 7px;
             overflow: hidden;
-            background: var(--charge-track);
+            box-sizing: border-box;
+            border: 1px solid var(--charge-border);
+            background: var(--charge-ground);
         }
         .strip-bar i {
             position: absolute;
             top: 0;
             height: 100%;
         }
+        .track.split {
+            height: 20px;
+        }
+        .track.split .slot {
+            height: 9px;
+        }
         .strip-prices {
-            height: 3px;
-            margin-top: 3px;
-            border-radius: 2px;
+            position: absolute;
+            inset: 10px 0 0;
         }
         .strip-bar .moment {
             top: -3px;
-            height: 20px;
+            height: calc(100% + 6px);
             width: 2px;
             margin-left: -1px;
             border-radius: 1px;
@@ -330,7 +337,7 @@ export const cardStyles = [
             stroke-dasharray: 2 3;
         }
         .track .idle {
-            background: var(--past-color);
+            background: var(--charge-lit);
         }
         .pointed {
             fill: var(--primary-text-color);

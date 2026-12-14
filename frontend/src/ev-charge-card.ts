@@ -911,7 +911,7 @@ export class EvChargeCard extends LitElement {
         </div>`;
     }
 
-    /** The plan as one bar, with a line under it that tells the prices by colour when they are known. */
+    /** The plan as one bar, whose lower half tells the prices by colour when they are known. */
     private strip(charger: Charger, list: Slot[]): TemplateResult {
         const from = list[0].start;
         const to = list[list.length - 1].start + SLOT_MS;
@@ -939,11 +939,11 @@ export class EvChargeCard extends LitElement {
                     @pointermove=${(event: PointerEvent) => this.point(event, list, 0)}
                     @pointerleave=${this.unpoint}
                 >
-                    <div class="track">
+                    <div class="track ${charger.forecast ? "split" : ""}">
                         ${runs.map(({ state, start, end }) => html`<i class="slot ${state}" style=${across(start, end)}></i>`)}
+                        ${charger.forecast ? html`<div class="strip-prices" style="background: ${priceLine(list)}"></div>` : nothing}
                         ${pointed < 0 ? nothing : html`<i class="pointed" style=${across(list[pointed].start, list[pointed].start + SLOT_MS)}></i>`}
                     </div>
-                    ${charger.forecast ? html`<div class="strip-prices" style="background: ${priceLine(list)}"></div>` : nothing}
                     ${this.now - from > 2 * SLOT_MS && this.now < to ? html`<i class="moment now" style=${left(this.now)}></i>` : nothing}
                     ${deadline === undefined ? nothing : html`<i class="moment" style=${left(deadline)}></i>`}
                 </div>

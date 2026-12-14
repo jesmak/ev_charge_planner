@@ -21,7 +21,7 @@ const BATTERY = 36;
 const PLAN = 18;
 /** The progress line under the plan, with the gap over it. */
 const PROGRESS = 10;
-/** The timeline's bar with its axis, and what the line of prices under the bar takes. */
+/** The timeline's bar with its axis, and what the prices in the bar's lower half add to it. */
 const STRIP = 32;
 const STRIP_PRICES = 6;
 const MODES = 42;
