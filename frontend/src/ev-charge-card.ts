@@ -31,7 +31,7 @@ import { lineRest, markBar, measureLine, placeDialog, revealIn } from "./look";
 import type { LineFit, LinePart } from "./look";
 import { LEGEND_SHARE, NUMBER_GAP, NUMBER_HEIGHT, alongBars, fitLegend, labelFits, labelWithin, labelsApart, numbersRoom } from "./plot";
 import { chooser } from "./program-editor";
-import { TARGET_UNITS, ruleText, whenText } from "./programs";
+import { TARGET_UNITS, ruleAt, ruleText, whenText } from "./programs";
 import type { Words } from "./programs";
 import { decimals } from "./scale";
 import {
@@ -182,6 +182,7 @@ export class EvChargeCard extends LitElement {
             ...(known(config.chart, CHARTS) ? [] : ["chart"]),
             ...(known(config.chart_rows, CHART_ROWS) ? [] : ["chart_rows"]),
             ...(known(config.history, HISTORIES) ? [] : ["history"]),
+            ...(known(config.read_only, [true, false]) ? [] : ["read_only"]),
         ];
         if (strange.length) {
             throw fail("invalid_option", strange.join(", "));
@@ -216,6 +217,10 @@ export class EvChargeCard extends LitElement {
             this.pointedDay = undefined;
             this.openDays = new Set();
             this.hasBattery = true;
+        }
+        if (config.read_only) {
+            // Nothing could shut a day left open.
+            this.openDays = new Set();
         }
         this.config = config;
     }
@@ -550,9 +555,9 @@ export class EvChargeCard extends LitElement {
         </button>`;
     }
 
-    private header(charger: Charger): TemplateResult {
+    private buttons(charger: Charger): TemplateResult {
         const off = this.off();
-        const buttons = html`<span class="buttons">
+        return html`<span class="buttons">
             ${this.shows("show_settings") ? this.leavingMenu(charger) : nothing}
             ${
                 this.entity("enabled")
@@ -571,6 +576,10 @@ export class EvChargeCard extends LitElement {
                     : nothing
             }
         </span>`;
+    }
+
+    private header(charger: Charger): TemplateResult {
+        const buttons = this.config?.read_only ? nothing : this.buttons(charger);
         if (!this.shows("show_status")) {
             return html`<div class="look-header"><span class="look-title" title=${charger.name}>${charger.name}</span>${buttons}</div>`;
         }
@@ -1056,7 +1065,7 @@ export class EvChargeCard extends LitElement {
                 (mode: string) =>
                     html`<button
                         type="button"
-                        ?disabled=${off}
+                        ?disabled=${off || Boolean(this.config?.read_only)}
                         class=${mode === entity.state ? "on" : ""}
                         aria-pressed=${mode === entity.state}
                         title=${name(mode)}
@@ -1082,8 +1091,9 @@ export class EvChargeCard extends LitElement {
         if (MODE_ICONS[mode] === undefined || this.off()) {
             return html`<div class="setting"><span>${MODE_ICONS[mode] === undefined ? DASH : this.text("short.off")}</span></div>`;
         }
+        const program = this.config?.read_only ? this.programNow(charger) : this.following(charger);
         return html`<div class="setting">
-            ${mode === "program" ? this.following(charger) : html`<span title=${this.text(`short.${mode}`)}>${this.text(`short.${mode}`)}</span>`}
+            ${mode === "program" ? program : html`<span title=${this.text(`short.${mode}`)}>${this.text(`short.${mode}`)}</span>`}
         </div>`;
     }
 
@@ -1112,6 +1122,17 @@ export class EvChargeCard extends LitElement {
             </button>
             <div id="about" class="bubble" popover @toggle=${this.placeBubble}>${this.about(charger)}</div>
             ${this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")}`;
+    }
+
+    /** The program's name and the rule it follows now, where there is nothing to press. */
+    private programNow(charger: Charger): TemplateResult {
+        const program = this.program(charger);
+        if (!program) {
+            return html`<span>${DASH}</span>`;
+        }
+        const { rule, end } = ruleAt(program, this.now, this.zone());
+        const said = ruleText(rule, this.words(charger), end);
+        return html`<span class="rule" title="${program.name}, ${said}"><b>${program.name}</b>${said}</span>`;
     }
 
     private about(charger: Charger): TemplateResult | typeof nothing {
@@ -1510,17 +1531,21 @@ export class EvChargeCard extends LitElement {
                 ? nothing
                 : html`<span class="amount">${cost === null || cost === undefined ? DASH : this.money(cost)}</span>`;
         const energy = (value: number) => (counted ? html`<span class="amount">${this.number(value, 1)} kWh</span>` : nothing);
+        const line = html`<span class="date">${this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" })}</span>
+            <span class="day-bar"
+                >${
+                    counted && most > 0
+                        ? html`<i style="width: ${(day.energy / most) * 100}%; background-color: ${color(day.price)}"></i>`
+                        : nothing
+                }</span
+            >
+            ${energy(day.energy)} ${money(day.cost)}`;
+        if (this.config?.read_only) {
+            return html`<div class="day"><div class="day-line">${line}</div></div>`;
+        }
         return html`<div class="day ${open ? "open" : ""}">
-            <button type="button" aria-expanded=${open} @click=${(event: Event) => this.toggleDay(event, day.start)}>
-                <span class="date">${this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" })}</span>
-                <span class="day-bar"
-                    >${
-                        counted && most > 0
-                            ? html`<i style="width: ${(day.energy / most) * 100}%; background-color: ${color(day.price)}"></i>`
-                            : nothing
-                    }</span
-                >
-                ${energy(day.energy)} ${money(day.cost)}
+            <button type="button" class="day-line" aria-expanded=${open} @click=${(event: Event) => this.toggleDay(event, day.start)}>
+                ${line}
                 <span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
             </button>
             <div class="fold" ?inert=${!open} @transitionend=${this.slid}>

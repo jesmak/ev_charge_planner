@@ -1350,6 +1350,8 @@ var en_default = {
     chart_rows_helper: "Rows mean the rows of a sections view",
     list_rows: "Greatest height of the list of days, in rows",
     list_rows_helper: "Rows mean the rows of a sections view. A list longer than this scrolls.",
+    read_only: "Read only",
+    read_only_helper: "The card gets no buttons. Meant for a static dashboard, such as a kiosk screen without touch.",
     car_none: "No figures",
     car_add: "Add a figure",
     car_new: "New figure",
@@ -1550,6 +1552,8 @@ var fi_default = {
     chart_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4",
     list_rows: "P\xE4ivien luettelon suurin korkeus rivein\xE4",
     list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4. T\xE4t\xE4 pidempi luettelo vierii.",
+    read_only: "Vain luku",
+    read_only_helper: "Kortille ei lis\xE4t\xE4 painikkeita. Tarkoitettu staattiselle kojelaudalle, esim. kioskin\xE4yt\xF6lle, joka ei tue kosketusta.",
     car_none: "Ei auton tietoja",
     car_add: "Lis\xE4\xE4 tieto",
     car_new: "Uusi tieto",
@@ -1816,7 +1820,8 @@ var DEFAULTS = {
   chart: "prices",
   chart_rows: DEFAULT_CHART_ROWS,
   history: "card",
-  history_days: DEFAULT_HISTORY_DAYS
+  history_days: DEFAULT_HISTORY_DAYS,
+  read_only: false
 };
 var TYPED = ["chart_rows", "history_days", "list_rows"];
 var number = (name, min, max, unit) => ({
@@ -1854,10 +1859,11 @@ var EvChargeCardEditor = class extends i4 {
     const last = [
       ...shows("show_history") ? [dropdown("history", HISTORIES, text), number("history_days", 1, MAX_HISTORY_DAYS)] : [],
       ...historyPlace(config) === "card" ? listRowsField(heightStyle(config, "grid") !== "") : [],
+      { name: "read_only", selector: { boolean: {} } },
       ...shows("show_car") && this.figures().length ? [interactionsSection()] : []
     ];
     return b2`${this.form(first, this.data(), (value) => this.changed(value))} ${shows("show_car") ? this.car() : A}
-        ${last.length ? this.form(last, this.data(), (value) => this.changed(value)) : A}`;
+        ${this.form(last, this.data(), (value) => this.changed(value))}`;
   }
   form(schema, data, changed) {
     return b2`<ha-form
@@ -2568,6 +2574,7 @@ var l3 = e5(class extends i5 {
 var DAY2 = 24 * 60;
 var WEEK = 7 * DAY2;
 var MONDAY = Date.UTC(2024, 0, 1);
+var WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 var minutes2 = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 function dayName(day, words, weekday = "short") {
   return words.format(MONDAY + day * DAY2 * 6e4, { weekday, timeZone: "UTC" });
@@ -2576,6 +2583,14 @@ function spans(period) {
   const start = minutes2(period.start);
   const length = (minutes2(period.end) - start + DAY2) % DAY2 || DAY2;
   return period.days.map((day) => [day * DAY2 + start, day * DAY2 + start + length]);
+}
+function ruleAt(program, at, zone) {
+  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
+  const now = WEEKDAYS.indexOf(weekday) * DAY2 + minutes2(clock(at, zone));
+  const period = program.periods.find(
+    (each) => spans(each).some(([start, end]) => [now, now + WEEK].some((minute) => start <= minute && minute < end))
+  );
+  return period ? { rule: period.rule, end: period.end } : { rule: program.base };
 }
 function problem(program, others) {
   const name = program.name.trim();
@@ -3085,6 +3100,16 @@ var cardStyles = [
             text-overflow: ellipsis;
             white-space: nowrap;
         }
+        /* Smaller than its name, as the longest has to fit a section's width. */
+        .setting .rule {
+            font-size: 12px;
+        }
+        .setting b {
+            margin-inline-end: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--primary-text-color);
+        }
         .setting .select {
             flex: 0 1 auto;
             padding: 0;
@@ -3326,7 +3351,7 @@ var cardStyles = [
         .day + .day {
             border-top: 1px solid var(--divider-color);
         }
-        .day > button,
+        .day-line,
         .charge {
             width: 100%;
             display: flex;
@@ -3335,7 +3360,7 @@ var cardStyles = [
             text-align: start;
             font-variant-numeric: tabular-nums;
         }
-        .day > button {
+        .day-line {
             position: relative;
             height: 40px;
             font-size: 13px;
@@ -3630,6 +3655,9 @@ var cardStyles = [
             display: flex;
             flex-direction: column;
             gap: 10px;
+            /* It clips, and a text button's hover and focus ring start before the text. */
+            margin-inline-start: -12px;
+            padding-inline-start: 12px;
         }
         .body > * {
             flex: none;
@@ -4461,7 +4489,8 @@ var EvChargeCard = class extends i4 {
       ...known(config.layout, LAYOUTS) ? [] : ["layout"],
       ...known(config.chart, CHARTS) ? [] : ["chart"],
       ...known(config.chart_rows, CHART_ROWS) ? [] : ["chart_rows"],
-      ...known(config.history, HISTORIES) ? [] : ["history"]
+      ...known(config.history, HISTORIES) ? [] : ["history"],
+      ...known(config.read_only, [true, false]) ? [] : ["read_only"]
     ];
     if (strange.length) {
       throw fail("invalid_option", strange.join(", "));
@@ -4493,6 +4522,9 @@ var EvChargeCard = class extends i4 {
       this.pointedDay = void 0;
       this.openDays = /* @__PURE__ */ new Set();
       this.hasBattery = true;
+    }
+    if (config.read_only) {
+      this.openDays = /* @__PURE__ */ new Set();
     }
     this.config = config;
   }
@@ -4768,9 +4800,9 @@ var EvChargeCard = class extends i4 {
             <ha-icon .icon=${icon}></ha-icon>
         </button>`;
   }
-  header(charger) {
+  buttons(charger) {
     const off = this.off();
-    const buttons = b2`<span class="buttons">
+    return b2`<span class="buttons">
             ${this.shows("show_settings") ? this.leavingMenu(charger) : A}
             ${this.entity("enabled") ? this.iconButton(
       "mdi:power-standby",
@@ -4781,6 +4813,9 @@ var EvChargeCard = class extends i4 {
     ) : A}
             ${historyPlace(this.config) === "button" ? this.iconButton("mdi:history", this.text("card.history"), () => void this.openDialog("history")) : A}
         </span>`;
+  }
+  header(charger) {
+    const buttons = this.config?.read_only ? A : this.buttons(charger);
     if (!this.shows("show_status")) {
       return b2`<div class="look-header"><span class="look-title" title=${charger.name}>${charger.name}</span>${buttons}</div>`;
     }
@@ -5152,7 +5187,7 @@ var EvChargeCard = class extends i4 {
             ${options.map(
       (mode) => b2`<button
                         type="button"
-                        ?disabled=${off}
+                        ?disabled=${off || Boolean(this.config?.read_only)}
                         class=${mode === entity.state ? "on" : ""}
                         aria-pressed=${mode === entity.state}
                         title=${name(mode)}
@@ -5176,8 +5211,9 @@ var EvChargeCard = class extends i4 {
     if (MODE_ICONS[mode] === void 0 || this.off()) {
       return b2`<div class="setting"><span>${MODE_ICONS[mode] === void 0 ? DASH : this.text("short.off")}</span></div>`;
     }
+    const program = this.config?.read_only ? this.programNow(charger) : this.following(charger);
     return b2`<div class="setting">
-            ${mode === "program" ? this.following(charger) : b2`<span title=${this.text(`short.${mode}`)}>${this.text(`short.${mode}`)}</span>`}
+            ${mode === "program" ? program : b2`<span title=${this.text(`short.${mode}`)}>${this.text(`short.${mode}`)}</span>`}
         </div>`;
   }
   program(charger) {
@@ -5203,6 +5239,16 @@ var EvChargeCard = class extends i4 {
             </button>
             <div id="about" class="bubble" popover @toggle=${this.placeBubble}>${this.about(charger)}</div>
             ${this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")}`;
+  }
+  /** The program's name and the rule it follows now, where there is nothing to press. */
+  programNow(charger) {
+    const program = this.program(charger);
+    if (!program) {
+      return b2`<span>${DASH}</span>`;
+    }
+    const { rule, end } = ruleAt(program, this.now, this.zone());
+    const said = ruleText(rule, this.words(charger), end);
+    return b2`<span class="rule" title="${program.name}, ${said}"><b>${program.name}</b>${said}</span>`;
   }
   about(charger) {
     const program = this.program(charger);
@@ -5532,13 +5578,17 @@ var EvChargeCard = class extends i4 {
     const counted = charger.counts_energy;
     const money = (cost) => charger.price_kind === "none" ? A : b2`<span class="amount">${cost === null || cost === void 0 ? DASH : this.money(cost)}</span>`;
     const energy = (value) => counted ? b2`<span class="amount">${this.number(value, 1)} kWh</span>` : A;
+    const line = b2`<span class="date">${this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" })}</span>
+            <span class="day-bar"
+                >${counted && most > 0 ? b2`<i style="width: ${day.energy / most * 100}%; background-color: ${color(day.price)}"></i>` : A}</span
+            >
+            ${energy(day.energy)} ${money(day.cost)}`;
+    if (this.config?.read_only) {
+      return b2`<div class="day"><div class="day-line">${line}</div></div>`;
+    }
     return b2`<div class="day ${open ? "open" : ""}">
-            <button type="button" aria-expanded=${open} @click=${(event) => this.toggleDay(event, day.start)}>
-                <span class="date">${this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" })}</span>
-                <span class="day-bar"
-                    >${counted && most > 0 ? b2`<i style="width: ${day.energy / most * 100}%; background-color: ${color(day.price)}"></i>` : A}</span
-                >
-                ${energy(day.energy)} ${money(day.cost)}
+            <button type="button" class="day-line" aria-expanded=${open} @click=${(event) => this.toggleDay(event, day.start)}>
+                ${line}
                 <span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
             </button>
             <div class="fold" ?inert=${!open} @transitionend=${this.slid}>

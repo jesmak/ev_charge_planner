@@ -47,6 +47,8 @@ export interface EvChargeCardConfig extends LovelaceCardConfig, SizeConfig, Acti
     chart_rows?: number | null;
     history?: HistoryPlace;
     history_days?: number;
+    /** No buttons, for a dashboard nobody touches. */
+    read_only?: boolean;
     /** Any entities, shown as the car's figures. */
     car_entities?: (string | CarEntity)[];
 }

@@ -1,11 +1,12 @@
 /** The programs the charging follows: what they say, and what keeps one from being saved. */
-import { upper } from "./charging";
+import { clock, upper } from "./charging";
 import type { Period, Program, Rule } from "./types";
 
 const DAY = 24 * 60;
 const WEEK = 7 * DAY;
 /** 1 January 2024 was a Monday. */
 const MONDAY = Date.UTC(2024, 0, 1);
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** How the card writes things, in its language and the charger's unit. */
 export interface Words {
@@ -27,6 +28,17 @@ export function spans(period: Period): [number, number][] {
     const start = minutes(period.start);
     const length = (minutes(period.end) - start + DAY) % DAY || DAY;
     return period.days.map((day) => [day * DAY + start, day * DAY + start + length]);
+}
+
+/** The rule a program follows at a moment in the zone, and the end of its period when it is one's. */
+export function ruleAt(program: Program, at: number, zone: string | undefined): { rule: Rule; end?: string } {
+    const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
+    const now = WEEKDAYS.indexOf(weekday) * DAY + minutes(clock(at, zone));
+    // Sunday's period may reach into Monday, where the week's minutes start again.
+    const period = program.periods.find((each) =>
+        spans(each).some(([start, end]) => [now, now + WEEK].some((minute) => start <= minute && minute < end)),
+    );
+    return period ? { rule: period.rule, end: period.end } : { rule: program.base };
 }
 
 /** Why a program can't be saved, as the integration names it. */

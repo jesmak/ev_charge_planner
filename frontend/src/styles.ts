@@ -441,6 +441,16 @@ export const cardStyles = [
             text-overflow: ellipsis;
             white-space: nowrap;
         }
+        /* Smaller than its name, as the longest has to fit a section's width. */
+        .setting .rule {
+            font-size: 12px;
+        }
+        .setting b {
+            margin-inline-end: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--primary-text-color);
+        }
         .setting .select {
             flex: 0 1 auto;
             padding: 0;
@@ -682,7 +692,7 @@ export const cardStyles = [
         .day + .day {
             border-top: 1px solid var(--divider-color);
         }
-        .day > button,
+        .day-line,
         .charge {
             width: 100%;
             display: flex;
@@ -691,7 +701,7 @@ export const cardStyles = [
             text-align: start;
             font-variant-numeric: tabular-nums;
         }
-        .day > button {
+        .day-line {
             position: relative;
             height: 40px;
             font-size: 13px;
@@ -986,6 +996,9 @@ export const cardStyles = [
             display: flex;
             flex-direction: column;
             gap: 10px;
+            /* It clips, and a text button's hover and focus ring start before the text. */
+            margin-inline-start: -12px;
+            padding-inline-start: 12px;
         }
         .body > * {
             flex: none;

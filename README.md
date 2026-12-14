@@ -210,6 +210,7 @@ sections view. A row is a row of a sections view.
 | `history`           | string  | Where the history is. `button` opens it in a popup, `card` has it in the card                                                       | `card`      |
 | `history_days`      | number  | The days in the history, up to 60                                                                                                   | 14          |
 | `list_rows`         | number  | The greatest height of the history's days in the card, in rows, while the card follows its content. A longer list scrolls           | `4`         |
+| `read_only`         | boolean | No buttons, for a dashboard nobody touches, such as a kiosk. [What it changes](#read-only)                                          | false       |
 | `tap_action`        | action  | What a press on [a car's figure](#car-figures) does                                                                                 | `more-info` |
 | `hold_action`       | action  | What holding a figure does                                                                                                          | `none`      |
 | `double_tap_action` | action  | What a double press on a figure does                                                                                                | `none`      |
@@ -221,6 +222,13 @@ A card of nothing but the history is one with the other parts switched off.
 On automatic rows in a sections view, the card ends on whole rows, and the chart takes the room left over. The height goes
 by the options and what the charger has, and stays the same whatever the charging does. Held to a number of rows, the card
 scrolls the history's days, or draws the chart lower or higher.
+
+#### Read only
+
+With `read_only: true` the header has no buttons, the modes only show which one is on, and the program is a text with its
+name and the rule it follows at the moment. The history's days don't open to their charges, and `history: button` shows no
+history, as there is no button to open it with. The `line` layout still opens the whole card, read only too, and a car's
+figure still opens its entity.
 
 #### Car figures
 

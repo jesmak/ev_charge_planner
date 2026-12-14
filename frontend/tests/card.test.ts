@@ -121,6 +121,7 @@ describe("the configuration", () => {
         expect(set({ chart_rows: 5 })).toThrow("chart_rows");
         expect(set({ rows: 2 })).toThrow(/at least \d+, height at least \d{3},/);
         expect(set({ history: "off" })).toThrow();
+        expect(set({ read_only: "yes" })).toThrow("read_only");
         expect(set({ history_days: 0 })).toThrow();
         expect(set({ car_entities: "sensor.range" })).toThrow();
         expect(set({ car_entities: [{ entity: "sensor.range", chart_hours: 101 }] })).toThrow();
@@ -510,6 +511,17 @@ describe("the card", () => {
         expect(modes.map((button) => button.disabled)).toEqual([true, true, true]);
         modes[1].click();
         expect(callService).not.toHaveBeenCalled();
+    });
+
+    it("has nothing to press when read only, and tells the program and its rule in words", async () => {
+        const changes = { entities: { ...base.entities, enabled: "switch.enabled" } };
+        const config = { read_only: true, car_entities: [], show_session: false };
+        const { card } = await mount(config, { "select.program": "Price only", "switch.enabled": "on" }, changes);
+        await vi.waitFor(() => expect(find(card, ".day")).not.toBeNull());
+        const pressed = [...card.renderRoot.querySelectorAll<HTMLButtonElement>("button, select, [popover]")];
+        expect(pressed.filter((part) => !part.disabled)).toEqual([]);
+        expect(find(card, ".modes .on")?.textContent?.trim()).toBe("Program");
+        expect(find(card, ".setting span")?.title.replace(/\s+/g, " ")).toBe("Price only, Under 12 c/kWh");
     });
 
     it("chooses a mode, but not the one it has", async () => {

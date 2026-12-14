@@ -37,6 +37,7 @@ const DEFAULTS: FormData = {
     chart_rows: DEFAULT_CHART_ROWS,
     history: "card",
     history_days: DEFAULT_HISTORY_DAYS,
+    read_only: false,
 };
 
 /** The fields typed into, whose change waits for a pause. */
@@ -82,10 +83,11 @@ export class EvChargeCardEditor extends LitElement {
         const last = [
             ...(shows("show_history") ? [dropdown("history", HISTORIES, text), number("history_days", 1, MAX_HISTORY_DAYS)] : []),
             ...(historyPlace(config) === "card" ? listRowsField(heightStyle(config, "grid") !== "") : []),
+            { name: "read_only", selector: { boolean: {} } },
             ...(shows("show_car") && this.figures().length ? [interactionsSection()] : []),
         ];
         return html`${this.form(first, this.data(), (value) => this.changed(value))} ${shows("show_car") ? this.car() : nothing}
-        ${last.length ? this.form(last, this.data(), (value) => this.changed(value)) : nothing}`;
+        ${this.form(last, this.data(), (value) => this.changed(value))}`;
     }
 
     private form(schema: FormData[], data: FormData, changed: (value: FormData) => void): TemplateResult {

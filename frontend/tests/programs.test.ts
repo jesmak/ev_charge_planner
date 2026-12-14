@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysText, parts, problem, ruleText } from "../src/programs";
+import { daysText, parts, problem, ruleAt, ruleText } from "../src/programs";
 import type { Words } from "../src/programs";
 import type { Period, Program } from "../src/types";
 
@@ -32,6 +32,19 @@ describe("a program", () => {
         expect(wrong(period([6], "21:00", "07:00"), period([0], "06:00", "09:00"))).toBe("overlap");
         expect(wrong(period([0, 1, 2, 3, 4, 5, 6], "07:00", "07:00"))).toBeUndefined();
         expect(wrong(period([], "07:00", "09:00"))).toBe("no_days");
+    });
+
+    it("follows the period the zone's clock is in, over midnight and the week's end, and its base outside them", () => {
+        const own = program([period([6], "21:00", "07:00"), { ...period([2], "07:00", "07:00"), rule: { kind: "price", limit: 5 } }]);
+        // 5 January 2026 was a Monday. Helsinki is two hours ahead of UTC then.
+        const at = (day: number, hour: number, minute = 0) => ruleAt(own, Date.UTC(2026, 0, day, hour - 2, minute), "Europe/Helsinki");
+        const night = { rule: { kind: "always" }, end: "07:00" };
+        expect(at(4, 20, 59)).toEqual({ rule: { kind: "none" } });
+        expect(at(4, 21)).toEqual(night);
+        expect(at(5, 1)).toEqual(night);
+        expect(at(5, 6, 59)).toEqual(night);
+        expect(at(5, 7)).toEqual({ rule: { kind: "none" } });
+        expect(at(8, 6, 59)).toEqual({ rule: { kind: "price", limit: 5 }, end: "07:00" });
     });
 
     it("needs a name of its own", () => {
