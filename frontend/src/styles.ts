@@ -435,8 +435,6 @@ export const cardStyles = [
         .setting > span {
             flex: 1;
             min-width: 0;
-            /* From the modes' tray, whose corners would cut into a text at its edge. */
-            padding-inline-start: 10px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -453,7 +451,6 @@ export const cardStyles = [
         }
         .setting .select {
             flex: 0 1 auto;
-            padding: 0;
             overflow: visible;
         }
         .setting .about {
