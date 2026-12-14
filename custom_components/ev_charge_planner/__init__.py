@@ -1,4 +1,4 @@
-"""EV charge planner: charges an electric car by price, by schedule or always, with any charger."""
+"""EV charge planner: charges an electric car by programs of price limits and ready-by times, or always, with any charger."""
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -15,11 +15,9 @@ from .controller import Controller
 PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.EVENT,
-    Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
-    Platform.TIME,
 ]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)

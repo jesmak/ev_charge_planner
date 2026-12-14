@@ -34,6 +34,8 @@ function charger(changes: Partial<Charger> = {}): Charger {
         power: 0,
         capacity: null,
         counts_energy: true,
+        programs: [],
+        program: "",
         prices: [],
         planned: [],
         charged: [],
@@ -52,9 +54,9 @@ describe("slots", () => {
         const list = slotsIn(
             charger({
                 prices: [
-                    [iso("09:45"), 1],
-                    [iso("10:00"), 2],
-                    [iso("12:45"), 3],
+                    [iso("09:45"), 1, null],
+                    [iso("10:00"), 2, null],
+                    [iso("12:45"), 3, null],
                 ],
             }),
             at("10:20"),
@@ -72,7 +74,7 @@ describe("slots", () => {
     it("reach to the plan's end, and 12 hours when no coming prices are known", () => {
         const late = slotsIn(charger({ forecast: false, planned: ["2026-06-02T02:00:00Z"] }), at("10:20"));
         expect(late[late.length - 1].start).toBe(Date.parse("2026-06-02T02:00:00Z"));
-        expect(slotsIn(charger({ forecast: false, prices: [[iso("10:15"), 5]] }), at("10:20"))).toHaveLength(48);
+        expect(slotsIn(charger({ forecast: false, prices: [[iso("10:15"), 5, null]] }), at("10:20"))).toHaveLength(48);
     });
 
     it("leave out what an earlier session charged and what the plan has behind it", () => {
@@ -104,7 +106,7 @@ describe("runs", () => {
 describe("sentence", () => {
     const say = (said: Partial<Said>, changes: Partial<Charger> = {}) =>
         sentence(
-            { status: "charging", mode: "price", schedule: "ready_by", ...said },
+            { status: "charging", mode: "Night", ...said },
             charger(changes),
             at("10:20"),
             (key, values) => [key, ...Object.values(values ?? {})].join(" "),
@@ -116,28 +118,28 @@ describe("sentence", () => {
         const planned = [iso("10:15"), iso("12:00")];
         expect(say({}, { power: 3.52, planned })).toMatchObject({
             title: "status.charging",
-            detail: "sentence.power_pause 3.5 12:15 10:30",
+            detail: "Sentence.power_pause 3.5 12:15 10:30",
             brief: { text: "sentence.finish 3.5 12:15", short: "12:15" },
         });
-        expect(say({}, { power: 3.52 }).detail).toBe("sentence.power 3.5");
-        expect(say({}, { power: null, planned }).detail).toBe("sentence.pause  12:15 10:30");
+        expect(say({}, { power: 3.52 }).detail).toBe("Sentence.power 3.5");
+        expect(say({}, { power: null, planned }).detail).toBe("Sentence.pause  12:15 10:30");
         expect(say({}, { power: null })).toMatchObject({ title: "status.charging", detail: undefined });
     });
 
     it("tells when it starts, or the limit when nothing is planned", () => {
-        expect(say({ status: "price_too_high", limit: 8 }, { planned: [iso("12:00")] }).detail).toBe("sentence.starts 12:00");
-        expect(say({ status: "price_too_high", limit: 8 }).detail).toBe("sentence.limit 8.00 c/kWh");
+        expect(say({ status: "price_too_high", limit: 8 }, { planned: [iso("12:00")] }).detail).toBe("Sentence.starts 12:00");
+        expect(say({ status: "price_too_high", limit: 8 }).detail).toBe("Sentence.limit 8.00 c/kWh");
     });
 
     it("tells what the charger does by itself while off, and never that a target is out of reach", () => {
-        expect(say({ status: "off", charger: "charging" }, { power: 3.42 }).detail).toBe("charger.charging_power 3.4");
-        expect(say({ status: "off", charger: "charging" }, { power: null }).detail).toBe("charger.charging");
-        expect(say({ status: "off", charger: "paused", mode: "scheduled", reachable: false }).detail).toBe("charger.paused");
+        expect(say({ status: "off", charger: "charging" }, { power: 3.42 }).detail).toBe("Charger.charging_power 3.4");
+        expect(say({ status: "off", charger: "charging" }, { power: null }).detail).toBe("Charger.charging");
+        expect(say({ status: "off", charger: "paused", reachable: false }).detail).toBe("Charger.paused");
     });
 
     it("has the start's moment alone for where the words don't fit, but not once the target is out of reach", () => {
         const planned = [iso("12:00")];
-        const waiting = { status: "waiting_for_slot", mode: "scheduled" };
+        const waiting = { status: "waiting_for_slot" };
         expect(say(waiting, { planned }).brief).toEqual({ text: "sentence.starts 12:00", short: "12:00" });
         expect(say({ ...waiting, status: "waiting_for_prices" }, { planned }).brief).toEqual({
             text: "sentence.latest 12:00",
@@ -148,21 +150,21 @@ describe("sentence", () => {
     });
 
     it("names the target that was reached", () => {
-        expect(say({ status: "target_reached", target: "80 %" }).detail).toBe("sentence.target_reached 80 %");
+        expect(say({ status: "target_reached", target: "80 %" }).detail).toBe("Sentence.target_reached 80 %");
         expect(say({ status: "target_reached" }).detail).toBeUndefined();
     });
 
-    it("tells that blocking ends only when it does", () => {
-        expect(say({ status: "blocked", afterBlocked: "price" }).detail).toBe("sentence.until_leaves");
-        expect(say({ status: "blocked", afterBlocked: "stay" }).detail).toBeUndefined();
+    it("tells what is changed to when the car leaves, after what comes before it", () => {
+        expect(say({ status: "blocked", leaving: "Night" })).toMatchObject({ detail: "Sentence.leaving Night", brief: undefined });
+        const both = say({ status: "price_too_high", leaving: "Night" }, { planned: [iso("12:00")] });
+        expect(both.detail).toBe("Sentence.starts 12:00, sentence.leaving Night");
+        expect(both.brief?.text).toBe("sentence.starts 12:00");
         expect(say({ status: "blocked" }).detail).toBeUndefined();
     });
 
-    it("warns of a target out of reach only when a ready-by time is in use", () => {
-        expect(say({ mode: "scheduled", reachable: false }).detail).toBe("sentence.unreachable");
-        expect(say({ mode: "scheduled", schedule: "window", reachable: false }).detail).toBeUndefined();
-        expect(say({ mode: "price", reachable: false }).detail).toBeUndefined();
-        expect(say({ status: "not_plugged", mode: "scheduled", reachable: false }).detail).toBe("mode.scheduled");
+    it("warns of a target out of reach, but names the mode of a car not plugged in", () => {
+        expect(say({ reachable: false }).detail).toBe("Sentence.unreachable");
+        expect(say({ status: "not_plugged", reachable: false }).detail).toBe("Night");
     });
 });
 

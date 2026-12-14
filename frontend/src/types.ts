@@ -84,6 +84,31 @@ export interface Session {
     full: boolean;
 }
 
+export type Target = "percent" | "energy" | "time";
+
+/** Whether to charge, and how. A limit is a price to stay under. */
+export type Rule =
+    | { kind: "ready"; limit?: number | null; target: Target; amount: number }
+    | { kind: "price"; limit: number }
+    | { kind: "always" | "none" };
+
+/** A rule on some weekdays, Monday 0. Past midnight when it ends before it starts, and a whole day when at the same time. */
+export interface Period {
+    days: number[];
+    start: string;
+    end: string;
+    rule: Rule;
+}
+
+export interface Program {
+    /** Empty for one not saved yet. */
+    id: string;
+    name: string;
+    /** What is followed outside the periods. */
+    base: Rule;
+    periods: Period[];
+}
+
 /** What the integration's `ev_charge_planner/charger` command hands over. */
 export interface Charger {
     name: string;
@@ -99,8 +124,11 @@ export interface Charger {
     power: number | null;
     capacity: number | null;
     counts_energy: boolean;
-    /** Prices by the starts of their quarters. */
-    prices: [string, number][];
+    /** The quarters' starts, prices and the limits in force. */
+    prices: [string, number, number | null][];
+    programs: Program[];
+    /** The id of the program in use. */
+    program: string;
     planned: string[];
     charged: string[];
     session: Session | null;

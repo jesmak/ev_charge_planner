@@ -21,9 +21,9 @@ const BATTERY = 36;
 const PLAN = 18;
 /** The progress line under the plan, with the gap over it. */
 const PROGRESS = 10;
-/** The timeline's bar and its axis, and its legend under them. */
-export const STRIP = 58;
-const STRIP_LEGEND = 18;
+/** The timeline's bar with its axis, and what the line of prices under the bar takes. */
+const STRIP = 32;
+const STRIP_PRICES = 6;
 const MODES = 42;
 /** The mode's line is 32 px high, 4 px nearer to the modes than parts are to each other. */
 const SETTINGS = 28;
@@ -59,7 +59,7 @@ export interface Traits {
 }
 
 /** A charger that needs the least room, which the least a card can be held to is counted with. */
-export const LEAST_TRAITS: Traits = { battery: false, forecast: true, counted: false, priced: false };
+export const LEAST_TRAITS: Traits = { battery: false, forecast: false, counted: false, priced: false };
 
 type Fill = "least" | "preferred";
 
@@ -90,7 +90,7 @@ export function partHeights(config: EvChargeCardConfig, traits: Traits, empty: b
         ...(shows("show_chart")
             ? curve
                 ? [chartHeight(fill === "least" ? CHART_ROWS[0] : (config.chart_rows ?? DEFAULT_CHART_ROWS))]
-                : [STRIP, ...(shows("show_legend") ? [STRIP_LEGEND] : [])]
+                : [STRIP + (traits.forecast ? STRIP_PRICES : 0)]
             : []),
         ...(shows("show_modes") ? [MODES] : []),
         ...(shows("show_settings") ? [SETTINGS] : []),

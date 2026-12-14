@@ -1,15 +1,17 @@
 """Decides what charging should do and why, and keeps what has been charged."""
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, time, timedelta
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfPower
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
 
@@ -58,7 +60,6 @@ from .const import (
     STAY,
     UNIT_HUNDREDTHS,
     Mode,
-    Schedule,
     Status,
     Target,
 )
@@ -66,6 +67,7 @@ from .driver import Driver
 from .learning import Lesson, SocEstimate, learn, learned_power, learned_slow_extra
 from .planner import Plan, PlanState, Window, floor_slot, needed_time, plan_ready_by, price_allows, slots_between
 from .prices import SLOT, read_prices
+from .programs import Kind, Period, Program, Rule, Stretch, stretches
 from .sessions import Session, is_idle
 
 _LOGGER = logging.getLogger(__name__)
@@ -80,23 +82,15 @@ _IDLE_END = timedelta(hours=6)
 _LESSONS = 20
 _UNKNOWN = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
+# How far ahead the plan is told.
+_HORIZON = timedelta(hours=36)
+
 DEFAULTS: dict[str, Any] = {
     "enabled": True,
     "mode": Mode.ALWAYS,
-    "limit": 10.0,
-    "schedule": Schedule.READY_BY,
-    "schedule_limit": 30.0,
-    "schedule_limit_on": False,
-    "window_start": "22:00:00",
-    "window_end": "07:00:00",
-    "ready_by": "07:00:00",
-    "target": Target.TIME,
-    "target_percent": 80.0,
-    "target_energy": 10.0,
-    "target_time": 3.0,
-    "after_scheduled": STAY,
-    "after_always": STAY,
-    "after_blocked": STAY,
+    "program": "",
+    # What to change to when the car leaves: STAY, a mode or a program's id.
+    "leaving": STAY,
 }
 
 _PLAN_STATUS = {
@@ -122,6 +116,7 @@ class Controller:
         self._unsubscribe: list[CALLBACK_TYPE] = []
         self._price_timer: CALLBACK_TYPE | None = None
         self.settings = dict(DEFAULTS)
+        self.programs: list[Program] = []
         self.entity_keys: set[str] = set()
         self.sessions: list[Session] = []
         self.session: Session | None = None
@@ -145,14 +140,15 @@ class Controller:
         # What the charger last told, for when it can't be read.
         self._last_charging = False
         self._last_full = False
-        # What the current schedule has had so far, for targets in energy and time.
+        # What the current period has had so far, for targets in energy and time.
         self._cycle_energy = 0.0
         self._cycle_time = timedelta(0)
-        self._schedule_end: datetime | None = None
+        self._period: str | None = None
         self._told_unreachable = False
         self._held = False
         self._plan: Plan | None = None
         self._plan_key: Any = None
+        self._plans_ahead: dict[Any, list[datetime]] = {}
         self._running_slots: list[datetime] = []
         self._ready = False
         self._force = False
@@ -167,7 +163,8 @@ class Controller:
     async def async_load(self) -> None:
         """Load what was stored, and the user's actions."""
         if data := await self._store.async_load():
-            self.settings.update(data["settings"])
+            self.settings.update({key: value for key, value in data["settings"].items() if key in DEFAULTS})
+            self.programs = [Program.from_dict(program) for program in data.get("programs", [])]
             self.sessions = [Session.from_dict(row) for row in data["sessions"]]
             self.session = Session.from_dict(data["session"]) if data["session"] else None
             self.lessons = [
@@ -185,16 +182,27 @@ class Controller:
             self._energy = data["energy"]
             self._energy_at = datetime.fromisoformat(data["energy_at"]) if data["energy_at"] else None
             self._cycle_energy, self._cycle_time = data["cycle_energy"], timedelta(seconds=data["cycle_time"])
-            self._schedule_end = datetime.fromisoformat(data["schedule_end"]) if data["schedule_end"] else None
+            self._period = data.get("period")
             self.charged_slots = [datetime.fromisoformat(slot) for slot in data["charged_slots"]]
             if data["estimate"] is not None and self._estimates:
                 self._estimate = SocEstimate.restore(self.options[CONF_CAPACITY], self._has_full_state, data["estimate"])
-        else:
-            # The best of those that can be planned with now, which are in that order.
-            self.settings["target"] = next(target for target, state in self.targets.items() if state == "ok")
-        if self.settings["mode"] not in self.modes:
-            self.settings["mode"] = Mode.ALWAYS
+        if self.settings["mode"] not in list(Mode):
+            self.settings["mode"] = Mode.PROGRAM
+        if not self.programs:
+            self.programs = [await self._first_program()]
+        if self.settings["program"] not in [program.id for program in self.programs]:
+            self.settings["program"] = self.programs[0].id
         await self._driver.async_prepare()
+
+    async def _first_program(self) -> Program:
+        """Return a program to begin with: under a price limit, or by night when there is no price to follow."""
+        texts = await async_get_translations(self.hass, self.hass.config.language, "common", [DOMAIN])
+        by_price = self.options[CONF_PRICE_KIND] == PRICE_SENSOR
+        name = texts[f"component.{DOMAIN}.common.{'price_program' if by_price else 'night_program'}"]
+        if by_price:
+            return Program(uuid4().hex, name, Rule(Kind.PRICE, limit=0.1 / self.price_scale))
+        night = Period(tuple(range(7)), time(22), time(7), Rule(Kind.ALWAYS))
+        return Program(uuid4().hex, name, Rule(Kind.NONE), (night,))
 
     async def async_start(self) -> None:
         """Follow the entities and the clock."""
@@ -239,6 +247,7 @@ class Controller:
     def _data(self) -> dict[str, Any]:
         return {
             "settings": self.settings,
+            "programs": [program.as_dict() for program in self.programs],
             "sessions": [session.as_dict() for session in self.sessions],
             "session": self.session.as_dict(samples=True) if self.session else None,
             "lessons": [
@@ -258,16 +267,16 @@ class Controller:
             "energy_at": self._energy_at.isoformat() if self._energy_at else None,
             "cycle_energy": self._cycle_energy,
             "cycle_time": self._cycle_time.total_seconds(),
-            "schedule_end": self._schedule_end.isoformat() if self._schedule_end else None,
+            "period": self._period,
             "charged_slots": [slot.isoformat() for slot in self.charged_slots],
         }
 
     # The user's settings
 
     @property
-    def modes(self) -> list[Mode]:
-        """Return the modes that make sense with the price there is."""
-        return [mode for mode in Mode if mode is not Mode.PRICE or self.options[CONF_PRICE_KIND] == PRICE_SENSOR]
+    def program(self) -> Program:
+        """Return the program in use, which the program mode follows."""
+        return next(program for program in self.programs if program.id == self.settings["program"])
 
     @property
     def targets(self) -> dict[Target, str]:
@@ -304,23 +313,9 @@ class Controller:
         return bool(self.options.get(CONF_LOCATION_ENTITY))
 
     @property
-    def has_schedule_limit(self) -> bool:
-        """Tell whether the schedule can have a price limit, which needs a price sensor."""
-        return self.options[CONF_PRICE_KIND] == PRICE_SENSOR
-
-    @property
-    def schedule_limit(self) -> float | None:
-        """Return the price at or above which the scheduled mode doesn't charge, if there is one."""
-        return self.settings["schedule_limit"] if self.has_schedule_limit and self.settings["schedule_limit_on"] else None
-
-    @property
     def enabled(self) -> bool:
         """Tell whether the integration controls the charger at all."""
         return bool(self.settings["enabled"])
-
-    def _over_schedule_limit(self, moment: datetime) -> bool:
-        price, limit = self.price_at(moment), self.schedule_limit
-        return limit is not None and price is not None and price >= limit
 
     @callback
     def set(self, key: str, value: Any) -> None:
@@ -328,8 +323,42 @@ class Controller:
         if self.settings[key] == value:
             return
         self.settings[key] = value
-        if key in ("mode", "schedule", "window_end", "ready_by"):
-            self._start_cycle(dt_util.utcnow(), reset=key == "mode")
+        self._changed()
+
+    @callback
+    def save_program(self, data: Mapping[str, Any]) -> Program:
+        """Change a program, or add one without an id. Raises ValueError with the reason when it can't be followed."""
+        program = Program.from_dict({**data, "id": data.get("id") or uuid4().hex})
+        others = [other for other in self.programs if other.id != program.id]
+        if problem := program.problem():
+            raise ValueError(problem)
+        # The leaving select has the modes' keys beside the names.
+        if program.name in (STAY, *Mode) or program.name.casefold() in [other.name.casefold() for other in others]:
+            raise ValueError("name_taken")
+        if len(others) == len(self.programs):
+            self.programs = [*self.programs, program]
+        else:
+            self.programs = [program if other.id == program.id else other for other in self.programs]
+        self._changed()
+        return program
+
+    @callback
+    def delete_program(self, program_id: str) -> None:
+        """Remove a program. The last one stays, as there is always one to follow."""
+        programs = [program for program in self.programs if program.id != program_id]
+        if not programs:
+            raise ValueError("last_program")
+        self.programs = programs
+        if self.settings["leaving"] == program_id:
+            self.settings["leaving"] = STAY
+        if self.settings["program"] == program_id:
+            self.settings["program"] = programs[0].id
+        self._changed()
+
+    def _changed(self) -> None:
+        self._plan_key = None
+        self._plans_ahead = {}
+        self._told_unreachable = False
         self._save()
         self.async_evaluate()
 
@@ -565,10 +594,14 @@ class Controller:
         was_home, self._home = self._home, home
         if not self.enabled:
             return
-        mode = self.settings["mode"]
-        after = self.settings.get(f"after_{mode}", STAY) if mode in (Mode.ALWAYS, Mode.BLOCKED) else STAY
-        if was_home and not self._home and after != STAY and after in self.modes:
-            self._change_mode(after)
+        leaving = self.settings["leaving"]
+        if was_home and not self._home and leaving != STAY:
+            if leaving in (Mode.ALWAYS, Mode.BLOCKED):
+                self.settings["mode"] = Mode(leaving)
+            else:
+                self.settings.update(mode=Mode.PROGRAM, program=leaving)
+            self._plan_key = None
+            self._save()
 
     @callback
     def _async_tick(self, _: datetime) -> None:
@@ -599,16 +632,16 @@ class Controller:
         self._count(now)
         self._follow_plug(now)
         self._follow_session(now)
-        self._end_schedule(now)
+        self._follow_period(now)
         wanted, reason = self._decide(now) if self.enabled else (None, Status.OFF)
         if not self._ready and self._start_time and (self.allowed() is not None or now - self._start_time >= READY_WAIT):
             self._ready = True
         if self._ready:
             # A car that starts by itself, as one preconditioning on a full battery does, is stopped at once where the
-            # price or the user says no. The scheduled mode leaves it to the reassert, as stopping it there would take
+            # price or the user says no. A ready-by period leaves it to the reassert, as stopping it there would take
             # what the plan charged.
-            mode = self.settings["mode"]
-            started = self._was_charging and not was_charging and wanted is False and mode in (Mode.PRICE, Mode.BLOCKED)
+            stretch = self._stretch(now)
+            started = self._was_charging and not was_charging and wanted is False and not (stretch and stretch.rule.kind is Kind.READY)
             force = (self._force and bool(wanted)) or started
             # Kept while off, so a charger that starts only when told still starts once control is back.
             self._force = self._force and not self.enabled
@@ -617,11 +650,6 @@ class Controller:
         self._describe(now, wanted, reason)
         for listener in list(self._listeners):
             listener()
-
-    def _change_mode(self, mode: str) -> None:
-        self.settings["mode"] = Mode(mode)
-        self._start_cycle(dt_util.utcnow(), reset=True)
-        self._save()
 
     def _follow_plug(self, now: datetime) -> None:
         if not self.options.get(CONF_PLUG_ENTITY):
@@ -634,7 +662,7 @@ class Controller:
             # Whatever the charger told last was about another visit.
             self._last_charging, self._last_full = self.charging(), self.full()
         if self._plugged and not was:
-            self._start_cycle(now, reset=True)
+            self._start_cycle()
             self._held = False
             self._force = bool(self.options.get(CONF_START_ON_PLUG))
             self._read_soc(now)
@@ -738,44 +766,58 @@ class Controller:
             self._fire("session_ended", {**session.as_dict(), "energy": round(session.energy, 3)})
         self._save()
 
-    # The schedule
+    # The program
 
-    def _start_cycle(self, now: datetime, reset: bool) -> None:
-        self._schedule_end = None
+    def _ahead(self, now: datetime) -> list[Stretch]:
+        """Return what the program does from now on, as far as the plan is told. Nothing in the other modes."""
+        if self.settings["mode"] != Mode.PROGRAM:
+            return []
+        return stretches(self.program, now, now + _HORIZON, dt_util.get_default_time_zone())
+
+    def _stretch(self, now: datetime) -> Stretch | None:
+        return next(iter(self._ahead(now)), None)
+
+    def limits(self, slots: Sequence[datetime]) -> list[float | None]:
+        """Return the price limit in force in each of the consecutive quarters."""
+        if self.settings["mode"] != Mode.PROGRAM or not slots:
+            return [None] * len(slots)
+        parts = iter(stretches(self.program, slots[0], slots[-1] + SLOT, dt_util.get_default_time_zone()))
+        part, limits = next(parts), []
+        for slot in slots:
+            while slot >= part.end:
+                part = next(parts)
+            limits.append(part.rule.limit)
+        return limits
+
+    def _start_cycle(self) -> None:
         self._told_unreachable = False
         self._plan_key = None
-        if reset:
-            self._cycle_energy, self._cycle_time = 0.0, timedelta(0)
+        self._cycle_energy, self._cycle_time = 0.0, timedelta(0)
 
-    def _end_schedule(self, now: datetime) -> None:
-        if self.settings["mode"] != Mode.SCHEDULED:
-            return
-        if self._schedule_end and now >= self._schedule_end:
-            after = self.settings["after_scheduled"]
-            if after != STAY and after in self.modes and self.enabled:
-                self._change_mode(after)
-                return
-            self._start_cycle(now, reset=True)
-        if self._schedule_end is None:
-            key = "ready_by" if self.settings["schedule"] == Schedule.READY_BY else "window_end"
-            self._schedule_end = next_time(now, time.fromisoformat(self.settings[key]))
+    def _follow_period(self, now: datetime) -> None:
+        """Count a target's energy and time from the start of its period, whatever the mode is meanwhile."""
+        stretch = stretches(self.program, now, now + SLOT, dt_util.get_default_time_zone())[0]
+        period = f"{self.program.id} {stretch.start.isoformat()}" if stretch.in_period else None
+        if period != self._period:
+            self._period = period
+            self._start_cycle()
             self._save()
 
-    def _needed(self) -> timedelta | None:
-        target = self.settings["target"]
-        if target == Target.TIME:
-            return max(timedelta(0), timedelta(hours=self.settings["target_time"]) - self._cycle_time)
-        if self.targets.get(target) != "ok":
+    def _needed(self, rule: Rule, soc: float | None, energy: float, spent: timedelta) -> timedelta | None:
+        """Return the charging time left to the rule's target, from a state of charge and what its period has had."""
+        if rule.target == Target.TIME:
+            return max(timedelta(0), timedelta(hours=rule.amount) - spent)
+        if self.targets.get(rule.target) != "ok":
             return None
-        capacity, soc = self.options.get(CONF_CAPACITY), self.soc
-        if target == Target.PERCENT:
+        capacity = self.options.get(CONF_CAPACITY)
+        if rule.target == Target.PERCENT:
             # A state of charge never seen is taken as empty, as the promise is to reach the target.
             soc = soc or 0.0
-            energy = (self.settings["target_percent"] - soc) / 100 * capacity
+            left = (rule.amount - soc) / 100 * capacity
         else:
-            energy = self.settings["target_energy"] - self._cycle_energy
+            left = rule.amount - energy
         slow_extra = learned_slow_extra(self.lessons) if self.options.get(CONF_LEARN) else None
-        return needed_time(energy, self.power or 1.0, capacity, soc, slow_extra)
+        return needed_time(left, self.power or 1.0, capacity, soc, slow_extra)
 
     @property
     def safe_window(self) -> Window | None:
@@ -783,37 +825,53 @@ class Controller:
         start, end = self.options.get(CONF_SAFE_START), self.options.get(CONF_SAFE_END)
         return Window(time.fromisoformat(start), time.fromisoformat(end)) if start and end else None
 
-    def _ready_by_plan(self, now: datetime) -> Plan | None:
-        needed = self._needed()
-        if needed is None:
-            return None
-        if needed <= timedelta(0):
-            return Plan((), PlanState.REACHED)
+    def _plan_ready(self, start: datetime, stretch: Stretch, needed: timedelta, running: int = 0) -> Plan:
+        return plan_ready_by(
+            start,
+            stretch.end,
+            needed,
+            self.prices if self._forecast else {},
+            dt_util.get_default_time_zone(),
+            expects_prices=self._forecast,
+            margin=timedelta(minutes=self.options.get(CONF_MARGIN, DEFAULT_MARGIN)),
+            shortest_run=int(self.options.get(CONF_SHORTEST_RUN, DEFAULT_SHORTEST_RUN)) // 15,
+            running=running,
+            safe_window=self.safe_window,
+            limit=stretch.rule.limit,
+        )
+
+    def _ready_now(self, now: datetime, stretch: Stretch) -> Plan | None:
+        """Return the plan of the ready-by period under way."""
+        needed = self._needed(stretch.rule, self.soc, self._cycle_energy, self._cycle_time)
+        if not needed:
+            self._plan_key = None
+            return None if needed is None else Plan((), PlanState.REACHED)
         # Within a quarter the plan stays, as the need shrinking by a quarter must not end the one being charged.
-        key = (floor_slot(now), self._plugged, tuple(self.settings.items()))
+        key = (floor_slot(now), self._plugged, self._period)
         if key != self._plan_key or self._plan is None:
             slot = floor_slot(now)
             running = 0
             while slot - SLOT * (running + 1) in self._running_slots:
                 running += 1
-            self._plan = plan_ready_by(
-                now,
-                self._schedule_end or now,
-                needed,
-                self.prices if self._forecast else {},
-                dt_util.get_default_time_zone(),
-                expects_prices=self._forecast,
-                margin=timedelta(minutes=self.options.get(CONF_MARGIN, DEFAULT_MARGIN)),
-                shortest_run=int(self.options.get(CONF_SHORTEST_RUN, DEFAULT_SHORTEST_RUN)) // 15,
-                running=running,
-                safe_window=self.safe_window,
-                limit=self.schedule_limit,
-            )
+            self._plan = self._plan_ready(now, stretch, needed, running)
             self._plan_key = key
             if not self._plan.reachable and not self._told_unreachable and self._plugged:
                 self._told_unreachable = True
-                self._fire("target_unreachable", {"ready_by": self._schedule_end.isoformat() if self._schedule_end else None})
+                self._fire("target_unreachable", {"ready_by": stretch.end.isoformat()})
         return self._plan
+
+    def _ready_ahead(self, now: datetime, stretch: Stretch, charged: int) -> list[datetime]:
+        """Return the quarters of a ready-by period to come, after as many charged before it."""
+        soc, capacity = self.soc, self.options.get(CONF_CAPACITY)
+        if soc is not None and self.power and capacity:
+            soc = min(100.0, soc + charged * self.power / 4 / capacity * 100)
+        # The level rises all the time while charging, and a percentage is enough for a plan still to come.
+        key = (floor_slot(now), stretch.start, None if soc is None else round(soc), self.power, len(self.prices))
+        if key not in self._plans_ahead:
+            needed = self._needed(stretch.rule, soc, 0.0, timedelta(0))
+            self._plans_ahead = {kept: plan for kept, plan in self._plans_ahead.items() if kept[0] == key[0]}
+            self._plans_ahead[key] = list(self._plan_ready(stretch.start, stretch, needed).slots) if needed else []
+        return self._plans_ahead[key]
 
     def _decide(self, now: datetime) -> tuple[bool | None, Status | None]:
         """Return whether to charge, and the reason when not. None leaves the charger alone."""
@@ -824,23 +882,23 @@ class Controller:
             return True, None
         if mode == Mode.BLOCKED:
             return False, Status.BLOCKED
-        zone = dt_util.get_default_time_zone()
-        if mode == Mode.PRICE:
-            price = self.price_at(now)
-            safe = self.safe_window is not None and self.safe_window.contains(now, zone)
-            if not price_allows(price, self.settings["limit"], safe):
+        stretch = self._stretch(now)
+        rule, price = stretch.rule, self.price_at(now)
+        if rule.kind is Kind.ALWAYS:
+            return True, None
+        if rule.kind is Kind.NONE:
+            return False, Status.WAITING_FOR_PERIOD
+        if rule.kind is Kind.PRICE:
+            safe = self.safe_window is not None and self.safe_window.contains(now, dt_util.get_default_time_zone())
+            if not price_allows(price, rule.limit, safe):
                 return False, Status.NO_PRICE if price is None else Status.PRICE_TOO_HIGH
             return True, None
-        if self.settings["schedule"] == Schedule.WINDOW:
-            if not self._window.contains(now, zone):
-                return False, Status.WAITING_FOR_WINDOW
-            return (False, Status.PRICE_TOO_HIGH) if self._over_schedule_limit(now) else (True, None)
-        plan = self._ready_by_plan(now)
+        plan = self._ready_now(now, stretch)
         if plan is None:
             return False, Status.TARGET_UNAVAILABLE
         slot = floor_slot(now)
         # The plan knows only the prices it was given, and a sensor without coming prices gives none.
-        too_high = slot in plan.slots and self._over_schedule_limit(now)
+        too_high = slot in plan.slots and price is not None and rule.limit is not None and price >= rule.limit
         wanted = slot in plan.slots and not too_high
         self._running_slots = [kept for kept in self._running_slots if kept > slot - timedelta(hours=12) and kept != slot]
         if wanted:
@@ -849,33 +907,40 @@ class Controller:
             return False, Status.PRICE_TOO_HIGH
         return wanted, None if wanted else _PLAN_STATUS[plan.state]
 
-    @property
-    def _window(self) -> Window:
-        return Window(time.fromisoformat(self.settings["window_start"]), time.fromisoformat(self.settings["window_end"]))
-
     # What the card shows
 
     def planned_slots(self, now: datetime) -> list[datetime]:
         """Return the quarters charging is expected in, as far as they can be told."""
         mode = self.settings["mode"]
-        slots = slots_between(now, now + timedelta(hours=36))
-        zone = dt_util.get_default_time_zone()
         if not self._plugged or self._full_or_last() or mode == Mode.BLOCKED or not self.enabled:
             return []
-        if mode == Mode.SCHEDULED and self.settings["schedule"] == Schedule.READY_BY:
-            return [slot for slot in self._plan.slots if slot >= floor_slot(now)] if self._plan and self._plan_key else []
-        if mode == Mode.SCHEDULED:
-            slots = [slot for slot in slots_between(now, self._schedule_end or now) if self._window.contains(slot, zone)]
-            slots = [slot for slot in slots if not self._over_schedule_limit(slot)]
-        elif mode == Mode.PRICE:
-            prices = {slot: self.price_at(slot) for slot in slots}
-            slots = [slot for slot in slots if prices[slot] is not None and prices[slot] < self.settings["limit"]]
+        left = None
         if self.power and self.soc is not None and (capacity := self.options.get(CONF_CAPACITY)):
             extra = learned_slow_extra(self.lessons) if self.options.get(CONF_LEARN) else None
-            left = needed_time((100 - self.soc) / 100 * capacity, self.power, capacity, self.soc, extra)
-            return slots[: -(-left // SLOT)]
-        # How much the car takes isn't known, so always on has no end to show.
-        return [] if mode == Mode.ALWAYS else slots
+            left = -(-needed_time((100 - self.soc) / 100 * capacity, self.power, capacity, self.soc, extra) // SLOT)
+        if mode == Mode.ALWAYS:
+            # How much the car takes isn't known, so always on has no end to show.
+            return [] if left is None else slots_between(now, now + _HORIZON)[:left]
+        slots: list[datetime] = []
+        for index, stretch in enumerate(self._ahead(now)):
+            own = [slot for slot in slots_between(max(now, stretch.start), stretch.end + SLOT) if slot < stretch.end]
+            if stretch.rule.kind is Kind.READY and index == 0:
+                own = [slot for slot in self._plan.slots if slot >= floor_slot(now)] if self._plan and self._plan_key else []
+            elif stretch.rule.kind is Kind.READY:
+                if self._forecast and any(slot not in self.prices for slot in own):
+                    # Its quarters are chosen once its prices are out.
+                    break
+                own = self._ready_ahead(now, stretch, len(slots))
+            elif stretch.rule.kind is Kind.PRICE:
+                own = [slot for slot in own if (price := self.price_at(slot)) is not None and price < stretch.rule.limit]
+            elif stretch.rule.kind is Kind.NONE:
+                own = []
+            # A quarter that two rules share is the earlier one's.
+            slots += [slot for slot in own if not slots or slot > slots[-1]]
+            if own and stretch.rule.kind is Kind.READY:
+                # The plan is to its first target, and what comes after that is another plan's.
+                break
+        return slots[:left]
 
     def _describe(self, now: datetime, wanted: bool | None, reason: Status | None) -> None:
         if not self.enabled:
@@ -890,7 +955,8 @@ class Controller:
             self.status = Status.CHARGING
         else:
             self.status = reason or Status.WAITING_FOR_CAR
-        slots = self.planned_slots(now)
+        slots, ahead = self.planned_slots(now), self._ahead(now)
+        ready = next((stretch for stretch in ahead if stretch.rule.kind is Kind.READY), None)
         energy = len(slots) * self.power / 4 if self.power and slots else None
         prices = [self._cost_at(slot) for slot in slots]
         cost = sum(price * self.power / 4 for price in prices) if self.power and slots and None not in prices else None
@@ -903,6 +969,11 @@ class Controller:
             "state_of_charge": None if self.soc is None else round(self.soc, 1),
             "charging_power": None if self.power is None else round(self.power, 2),
             "reachable": self._plan.reachable if self._plan and self._plan_key else None,
+            # The limit in force, and the target under way or the next to come.
+            "limit": ahead[0].rule.limit if ahead else None,
+            "ready_by": ready.end.isoformat() if ready else None,
+            "target": str(ready.rule.target) if ready else None,
+            "target_amount": ready.rule.amount if ready else None,
             "targets": {str(target): state for target, state in self.targets.items()},
             # What the charger does by itself, for when the integration is off.
             "charger": None if self.enabled else self._charger_state(),
@@ -916,13 +987,3 @@ class Controller:
         if self._full_or_last():
             return "full"
         return "charging" if self._charging_or_last() else "paused"
-
-
-def next_time(now: datetime, local_time: time) -> datetime:
-    """Return the next moment, in UTC, that the local clock shows the time."""
-    local = dt_util.as_local(now)
-    for days in (0, 1):
-        moment = datetime.combine(local.date() + timedelta(days=days), local_time, local.tzinfo)
-        if dt_util.as_utc(moment) > now:
-            break
-    return dt_util.as_utc(moment)

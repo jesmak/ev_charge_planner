@@ -1,28 +1,22 @@
 # EV charge planner
 
-Home Assistant integration that decides when an electric car charges, by price, by a schedule or as you say, with the
-charger and the car you already have in Home Assistant.
+Home Assistant integration that decides when an electric car charges, by price, by the time of the week or as you say,
+with the charger and the car you already have in Home Assistant.
 
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
 ## What is it?
 
 EV charge planner starts and stops charging through a switch or through actions of your own, so it works with any
-charger or car that Home Assistant can control. It has four charging modes:
+charger or car that Home Assistant can control. It has three charging modes:
 
-- **By price** charges when electricity is under a limit you set
+- **Program** follows a program of yours, such as charging under a price limit by day and having the car full by morning
 - **Always on** charges whenever the car is plugged in
 - **Blocked** never charges
-- **Scheduled** has the car ready by a time at the lowest cost, or charges between two times
 
-Everything besides the charger is optional. With no electricity price the planner still follows a schedule, and with no
-data of the car it charges by energy or by time. When the car's battery level and the energy of a full charge are known,
-a target can be a battery level. Coming prices let it choose the cheapest quarter hours in advance.
-
-The schedule can have a price limit of its own, off unless you turn it on. At or above it the scheduled mode doesn't
-charge. That lets a ready-by plan stay on every night without a costly one getting through, while the limit of the by
-price mode stays low for daytime charging. A charge the car starts by itself is stopped at once in the by price and
-blocked modes. The scheduled mode stops it at its next check, as stopping it there would take what the plan charged.
+Everything besides the charger is optional. With no electricity price the planner still follows a program's times, and
+with no data of the car it charges by energy or by time. When the car's battery level and the energy of a full charge are
+known, a target can be a battery level. Coming prices let it choose the cheapest quarter hours in advance.
 
 Charging control can be turned off with a switch. The planner then sends no commands, changes no modes and leaves the
 charger as it is, until control is turned on again.
@@ -102,43 +96,63 @@ can be followed by a price limit, but the cheapest times can't be chosen in adva
 | ----------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- | ------- |
 | Car's charging power                | number  | The power the car really charges at, often less than the charger's maximum                                            |         |
 | Learn the charging power            | boolean | Calculated from earlier charges, needs the charger's power or energy                                                  |         |
-| Shortest continuous charge          | minutes | Keeps scheduled charging from being split into pieces shorter than this                                               | 15      |
+| Shortest continuous charge          | minutes | Keeps planned charging from being split into pieces shorter than this                                                 | 15      |
 | Spare time before the ready-by time | minutes | How long before the ready-by time charging should be done                                                             | 15      |
 | Charge without a price from, until  | time    | When the car may charge even if the price isn't known. Left empty, it never does. The same time in both means all day |         |
 
+## Programs
+
+There can be as many programs as you like, and one of them is in use. A program is made in the [card](#ev-charge-card). It
+has a rule for all times, and periods that replace it. A period has the weekdays it starts on, its start and its end, and
+one that ends before it starts goes on to the next day. Its rule is one of these:
+
+- **Ready by the end of the period** charges to a battery level, an amount of energy or a charging time, in the cheapest
+  quarters of the period. It can have a price limit, and then only quarters under it are used, also when the target is
+  missed because of it
+- **By price limit** charges when the price is under the limit
+- **All the time** charges whatever the price
+- **No charging**
+
+Outside the periods a program charges by a price limit or not at all.
+
+When the car leaves the home location, charging can change to always on, blocked or a chosen program, whatever was in use
+before. Nothing changes unless one is chosen. The choice needs the car's location in the options.
+
+A charge that the car starts by itself is stopped at once when it isn't wanted. In a ready-by period it is stopped at the
+next check of the charger, as stopping it there would take what the plan charged.
+
 ## Entities
 
-| Entity                                                     | What it is                                                                                               |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Charging mode                                              | By price, always on, blocked or scheduled. By price is there when there is a price                       |
-| Price limit                                                | The limit of the by price mode                                                                           |
-| Schedule's price limit                                     | The limit of the scheduled mode, with a price sensor. A ready-by plan uses only quarters under it        |
-| Schedule's price limit in use                              | Whether the scheduled mode has the limit                                                                 |
-| Charging control                                           | Off leaves the charger alone, with no commands, mode changes or events                                   |
-| Schedule type                                              | Ready by a time, or charge between times                                                                 |
-| Ready by, Charging starts, Charging ends                   | The schedule's times                                                                                     |
-| Charging target                                            | A battery level, charged energy or charging time, the ones that can be calculated                        |
-| Target battery level, Energy to charge, Charging time      | The target's amount                                                                                      |
-| Mode after the schedule                                    | What the mode changes to when the schedule is done                                                       |
-| Always on when the car leaves, Blocked when the car leaves | What the mode changes to when the car leaves the home location, when its location is known               |
-| Charging status                                            | What charging does and why, with the next start, the finish and the plan's energy and cost as attributes |
-| Charge energy, Charge cost                                 | The charge under way                                                                                     |
-| Energy this month, Cost this month                         | The month's charges                                                                                      |
-| Charger problem                                            | On when charging doesn't start or stop after the attempts, with the `reason` as an attribute             |
+| Entity                             | What it is                                                                                                                                          |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Charging mode                      | Program, always on or blocked                                                                                                                       |
+| Charging program                   | The program that the program mode follows. An automation can change it by its name                                                                  |
+| When the car leaves                | What charging changes to when the car leaves the home location, a mode or a program by its name. Made when the car's location is set                |
+| Charging control                   | Off leaves the charger alone, with no commands, mode changes or events                                                                              |
+| Charging status                    | What charging does and why, with the next start, the finish, the plan's energy and cost, the price limit in force and the next target as attributes |
+| Charge energy, Charge cost         | The charge under way                                                                                                                                |
+| Energy this month, Cost this month | The month's charges                                                                                                                                 |
+| Charger problem                    | On when charging doesn't start or stop after the attempts, with the `reason` as an attribute                                                        |
 
 ## Events
 
-The Charging event entity has two events. `session_ended` comes when a charge has ended, with its `energy` and `cost`. `target_unreachable` comes when the target can't be reached by the ready-by time, the schedule's price limit included, with `ready_by`.
+The Charging event entity has two events. `session_ended` comes when a charge has ended, with its `energy` and `cost`. `target_unreachable` comes when the target can't be reached by the end of a ready-by period, its price limit included, with `ready_by`.
 
 ## EV charge card
 
-The card shows what charging does and why, its plan, the modes with their settings, the car's figures and the history.
-The plan is drawn over the price curve, or on a timeline coloured by price.
+The card shows what charging does and why, its plan, the modes, the programs, the car's figures and the history.
+The plan is drawn over the price curve, or on a low timeline with the prices as a line from green to red under it.
 Only what there is data for is shown. Without coming prices the plan is drawn on a timeline without them.
 
 Pointing at the chart, or tapping it, shows the quarter's price and what the plan does in it. The modes stay on one line
-at every width, with an icon and a text, the text alone or the icon alone, whichever fits. The line under them says what
-the mode does as it is set.
+at every width, with an icon and a text, the text alone or the icon alone, whichever fits.
+
+The line under the modes has the menu of the programs, and a button that tells what the one in use does. The pencil opens
+the program for changes, with its week as a picture. The arrow in its corner leads to the list of the programs, where a new
+one is made. Nothing changes before it is saved. With always on and blocked the line says what the mode does.
+
+The car in the header has the choice of what to change to when the car leaves. It is lit when that is something else than
+what is in use, and the line under the title then tells what it is.
 
 The history has a bar for each day, as high as the day's energy and coloured by its average price. Pointing at a bar
 shows the day's energy, cost and average price. Below it, each day opens to its charges.
@@ -146,13 +160,11 @@ shows the day's energy, cost and average price. Below it, each day opens to its 
 `layout: line` is one row with the state, the battery level and what comes next. Pressing it opens the whole card in a
 dialog.
 
-The first button in the header turns charging control on and off. While it is off, the card shows what the charger does by
-itself, and the modes can't be chosen. Each mode's settings, its price limit included, are behind the cog on its line.
+The power button in the header turns charging control on and off. While it is off, the card shows what the charger does by
+itself, and the modes can't be chosen.
 
-The chart draws the price limit of the mode in use as a dashed line, and the bars at it or over it in faint red.
-
-Choosing the scheduled mode opens its settings first, and it is taken into use from there, so a schedule left from
-last time doesn't start before it has been checked.
+The chart draws the program's price limit as a dashed line that steps where the limit changes, and the bars at it or over
+it in faint red.
 
 ### Card options
 
@@ -173,9 +185,9 @@ sections view. A row is a row of a sections view.
 | `show_battery`      | boolean | A bar of the battery level with the target, when the level is known. Without it, the charge's progress is a thin bar under the plan | true        |
 | `show_plan`         | boolean | The plan's energy and cost, and while charging those of the charge so far and expected                                              | true        |
 | `show_chart`        | boolean | The chart or the timeline                                                                                                           | true        |
-| `show_legend`       | boolean | The chart's legend                                                                                                                  | true        |
+| `show_legend`       | boolean | The chart's legend. The timeline has none                                                                                           | true        |
 | `show_modes`        | boolean | The charging modes                                                                                                                  | true        |
-| `show_settings`     | boolean | The mode's settings                                                                                                                 | true        |
+| `show_settings`     | boolean | The line of the program or the mode, with its settings                                                                              | true        |
 | `show_car`          | boolean | The car's figures                                                                                                                   | true        |
 | `show_session`      | boolean | The figures of the charge under way, or of the last one and the month                                                               | true        |
 | `show_history`      | boolean | The history of charges                                                                                                              | true        |
@@ -267,12 +279,13 @@ python3.14 -m venv .venv
 | Path                                                 | What it contains                                           |
 | ---------------------------------------------------- | ---------------------------------------------------------- |
 | `custom_components/ev_charge_planner/planner.py`     | Choosing the quarters to charge in, free of Home Assistant |
-| `custom_components/ev_charge_planner/controller.py`  | A charger's modes, schedule, plan and storage              |
+| `custom_components/ev_charge_planner/programs.py`    | What a program does at each moment, free of Home Assistant |
+| `custom_components/ev_charge_planner/controller.py`  | A charger's modes, programs, plan and storage              |
 | `custom_components/ev_charge_planner/driver.py`      | Starting and stopping the charger, and checking it         |
 | `custom_components/ev_charge_planner/learning.py`    | The learned power and the calculated battery level         |
 | `custom_components/ev_charge_planner/prices.py`      | Reading a price sensor's coming prices                     |
 | `custom_components/ev_charge_planner/sessions.py`    | The charges                                                |
-| `custom_components/ev_charge_planner/websocket.py`   | A charger as the card reads it                             |
+| `custom_components/ev_charge_planner/websocket.py`   | A charger as the card reads it, and the programs' changes  |
 | `custom_components/ev_charge_planner/config_flow.py` | The settings                                               |
 | `custom_components/ev_charge_planner/card.py`        | Serving the card and its dashboard resource                |
 | `custom_components/ev_charge_planner/www/`           | The built card, committed                                  |

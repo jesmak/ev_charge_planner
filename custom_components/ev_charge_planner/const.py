@@ -69,21 +69,13 @@ READY_WAIT = timedelta(minutes=5)
 class Mode(StrEnum):
     """What decides about charging."""
 
-    PRICE = "price"
+    PROGRAM = "program"
     ALWAYS = "always"
     BLOCKED = "blocked"
-    SCHEDULED = "scheduled"
-
-
-class Schedule(StrEnum):
-    """What the scheduled mode follows."""
-
-    READY_BY = "ready_by"
-    WINDOW = "window"
 
 
 class Target(StrEnum):
-    """What ready-by's target is given in."""
+    """What a ready-by target is given in."""
 
     PERCENT = "percent"
     ENERGY = "energy"
@@ -105,7 +97,7 @@ class Status(StrEnum):
     BLOCKED = "blocked"
     PRICE_TOO_HIGH = "price_too_high"
     NO_PRICE = "no_price"
-    WAITING_FOR_WINDOW = "waiting_for_window"
+    WAITING_FOR_PERIOD = "waiting_for_period"
     WAITING_FOR_SLOT = "waiting_for_slot"
     WAITING_FOR_PRICES = "waiting_for_prices"
     TARGET_REACHED = "target_reached"

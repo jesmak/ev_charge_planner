@@ -1,4 +1,8 @@
 {
+  "common": {
+    "price_program": "Hinnan mukaan",
+    "night_program": "Öisin"
+  },
   "config": {
     "step": {
       "user": {
@@ -296,89 +300,26 @@
       "mode": {
         "name": "Lataustapa",
         "state": {
-          "price": "Hintaohjattu",
-          "always": "Aina päällä",
-          "blocked": "Estetty",
-          "scheduled": "Ajastettu"
-        }
-      },
-      "schedule": {
-        "name": "Ajastuksen tyyppi",
-        "state": {
-          "ready_by": "Valmis tiettyyn aikaan",
-          "window": "Lataus tiettynä aikana"
-        }
-      },
-      "target": {
-        "name": "Lataustavoite",
-        "state": {
-          "percent": "Varaustaso",
-          "energy": "Ladattu energia",
-          "time": "Latauksen kesto"
-        }
-      },
-      "after_scheduled": {
-        "name": "Lataustapa ajastuksen jälkeen",
-        "state": {
-          "stay": "Ajastettu",
-          "price": "Hintaohjattu",
+          "program": "Ohjelma",
           "always": "Aina päällä",
           "blocked": "Estetty"
         }
       },
-      "after_always": {
-        "name": "Aina päällä auton lähtiessä",
-        "state": {
-          "stay": "Aina päällä",
-          "price": "Hintaohjattu",
-          "blocked": "Estetty",
-          "scheduled": "Ajastettu"
-        }
+      "program": {
+        "name": "Latausohjelma"
       },
-      "after_blocked": {
-        "name": "Estetty auton lähtiessä",
+      "leaving": {
+        "name": "Auton lähtiessä",
         "state": {
-          "stay": "Estetty",
-          "price": "Hintaohjattu",
+          "stay": "Pidä nykyinen tila",
           "always": "Aina päällä",
-          "scheduled": "Ajastettu"
+          "blocked": "Estetty"
         }
-      }
-    },
-    "number": {
-      "limit": {
-        "name": "Hintaraja"
-      },
-      "schedule_limit": {
-        "name": "Ajastuksen hintaraja"
-      },
-      "target_percent": {
-        "name": "Tavoiteltu varaustaso"
-      },
-      "target_energy": {
-        "name": "Ladattava energia"
-      },
-      "target_time": {
-        "name": "Latauksen kesto"
       }
     },
     "switch": {
       "enabled": {
         "name": "Latauksen ohjaus"
-      },
-      "schedule_limit_on": {
-        "name": "Ajastuksen hintaraja käytössä"
-      }
-    },
-    "time": {
-      "window_start": {
-        "name": "Latauksen alku"
-      },
-      "window_end": {
-        "name": "Latauksen loppu"
-      },
-      "ready_by": {
-        "name": "Valmis klo"
       }
     },
     "binary_sensor": {
@@ -408,7 +349,7 @@
           "blocked": "Estetty",
           "price_too_high": "Liian kallista",
           "no_price": "Ei hintatietoa",
-          "waiting_for_window": "Odottaa",
+          "waiting_for_period": "Odottaa",
           "waiting_for_slot": "Odottaa",
           "waiting_for_prices": "Odottaa hintoja",
           "target_reached": "Valmis",

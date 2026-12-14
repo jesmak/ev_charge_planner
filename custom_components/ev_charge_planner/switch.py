@@ -1,4 +1,4 @@
-"""Control on or off, and whether the schedule has a price limit."""
+"""Control on or off."""
 
 from typing import Any
 
@@ -11,12 +11,8 @@ from .entity import PlannerEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PlannerConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    """Add the switches."""
-    controller = entry.runtime_data
-    entities = [PlannerSwitch(controller, "enabled")]
-    if controller.has_schedule_limit:
-        entities.append(PlannerSwitch(controller, "schedule_limit_on"))
-    async_add_entities(entities)
+    """Add the switch."""
+    async_add_entities([PlannerSwitch(entry.runtime_data, "enabled")])
 
 
 class PlannerSwitch(PlannerEntity, SwitchEntity):

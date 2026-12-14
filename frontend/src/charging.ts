@@ -44,13 +44,15 @@ export function nextTime(time: string, now: number, zone: string | undefined): n
 export interface Slot {
     start: number;
     price?: number;
+    /** The price limit in force then. */
+    limit?: number;
     planned: boolean;
     charged: boolean;
 }
 
 /** The quarters drawn: from this hour, or the session's start up to 12 hours back, to the end of what is known. */
 export function slots(charger: Charger, now: number, zone: string | undefined): Slot[] {
-    const prices = new Map(charger.prices.map(([start, price]) => [Date.parse(start), price]));
+    const prices = new Map(charger.prices.map(([start, price, limit]) => [Date.parse(start), { price, limit: limit ?? undefined }]));
     const planned = new Set(charger.planned.map((start) => Date.parse(start)));
     const charged = new Set(charger.charged.map((start) => Date.parse(start)));
     const hour = hourStart(now, zone);
@@ -63,7 +65,7 @@ export function slots(charger: Charger, now: number, zone: string | undefined): 
     for (let start = from; start < to; start += SLOT_MS) {
         found.push({
             start,
-            price: charger.forecast ? prices.get(start) : undefined,
+            ...(charger.forecast ? prices.get(start) : undefined),
             planned: planned.has(start) && start + SLOT_MS > now,
             charged: charged.has(start) && charger.session !== null && start >= session,
         });
@@ -101,19 +103,22 @@ export interface Sentence {
 
 export interface Said {
     status: string;
+    /** The mode, or the program it follows. */
     mode: string;
-    schedule: string;
-    /** The state a blocked mode changes to when the car leaves, if it can. */
-    afterBlocked?: string;
+    /** The mode or the program changed to when the car leaves, when it is another than the one in use. */
+    leaving?: string;
     reason?: string;
     reachable?: boolean;
-    /** The price limit of the mode in use. */
+    /** The price limit in force. */
     limit?: number;
     /** What ready-by charges to, with its unit. */
     target?: string;
     /** What the charger does by itself while the integration is off. */
     charger?: string;
 }
+
+/** A text with its first letter in upper case. */
+export const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const COLORS = {
     success: "var(--success-color, #43a047)",
@@ -182,7 +187,7 @@ export function sentence(
             detail = starts("latest");
             break;
         case "waiting_for_slot":
-        case "waiting_for_window":
+        case "waiting_for_period":
         case "no_price":
             detail = starts();
             break;
@@ -194,28 +199,26 @@ export function sentence(
         case "target_reached":
             detail = said.target && text("sentence.target_reached", { target: said.target });
             break;
-        case "blocked":
-            detail = said.afterBlocked && said.afterBlocked !== "stay" ? text("sentence.until_leaves") : undefined;
-            break;
         case "not_plugged":
-            detail = text(`mode.${said.mode}`);
+            detail = said.mode;
             break;
         case "not_responding":
             detail = said.reason ? text(`reason.${said.reason}`) : undefined;
             break;
     }
-    const readyBy = said.mode === "scheduled" && said.schedule === "ready_by";
-    if (said.reachable === false && readyBy && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
+    if (said.reachable === false && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
         detail = text("sentence.unreachable");
         brief = undefined;
     } else if (!brief && detail && next !== undefined && (detail === starts() || detail === starts("latest"))) {
         brief = { text: detail, short: time(next) };
     }
+    const leaving = said.leaving && text("sentence.leaving", { mode: said.leaving });
     return {
         icon,
         color: COLORS[color],
         title: text(`status.${said.status}`),
-        detail,
+        detail: upper([detail, leaving].filter(Boolean).join(", ")) || undefined,
+        // One row has no room for what happens later.
         brief: brief ?? (detail ? { text: detail } : undefined),
     };
 }
@@ -294,6 +297,14 @@ export function priceScale(high: number, low: number): { step: number; above: nu
 /** The colour of a price, from cheap to dear, in the theme's colours. */
 export function priceColor(share: number): string {
     return `color-mix(in oklab, var(--error-color, #db4437) ${Math.round(share * 100)}%, var(--success-color, #43a047))`;
+}
+
+/** The quarters' prices as a gradient from the cheapest one's colour to the dearest one's, clear where none is known. */
+export function priceLine(list: Slot[]): string {
+    const prices = list.map(({ price }) => price).filter((price) => price !== undefined);
+    const [low, high] = [Math.min(...prices), Math.max(...prices)];
+    const color = ({ price }: Slot) => (price === undefined ? "transparent" : priceColor(between(price, low, high)));
+    return `linear-gradient(to right, ${list.map((slot, index) => `${color(slot)} ${((index + 0.5) / list.length) * 100}%`).join(", ")})`;
 }
 
 /** The next value of a stepped number, on the step's multiples and within its limits. */

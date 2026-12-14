@@ -1,22 +1,50 @@
 """Driving a charger through Home Assistant: the modes, the retries, the sessions and what survives a restart."""
 
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ev_charge_planner.controller import next_time
+from custom_components.ev_charge_planner.planner import slots_between
 
 from .conftest import SWITCH, Charger
 
 
-async def choose(hass: HomeAssistant, entity_id: str, value: Any) -> None:
-    domain = entity_id.split(".")[0]
-    service, key = {"select": ("select_option", "option"), "number": ("set_value", "value"), "time": ("set_value", "time")}[domain]
-    await hass.services.async_call(domain, service, {"entity_id": entity_id, key: value}, blocking=True)
+async def choose(hass: HomeAssistant, entity_id: str, option: str) -> None:
+    await hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": option}, blocking=True)
     await hass.async_block_till_done()
+
+
+def under(limit: float) -> dict[str, Any]:
+    return {"kind": "price", "limit": limit}
+
+
+def ready(target: str, amount: float, limit: float | None = None) -> dict[str, Any]:
+    return {"kind": "ready", "target": target, "amount": amount, "limit": limit}
+
+
+NONE = {"kind": "none"}
+
+
+def period(start: str, end: str, rule: dict[str, Any], days: tuple[int, ...] = tuple(range(7))) -> dict[str, Any]:
+    return {"days": list(days), "start": start, "end": end, "rule": rule}
+
+
+async def follow(hass: HomeAssistant, entry: MockConfigEntry, base: dict[str, Any], *periods: dict[str, Any]) -> str:
+    """Put a program in place of the one in use, and follow it."""
+    controller = entry.runtime_data
+    program = {"id": controller.program.id, "name": "Own", "base": base, "periods": list(periods)}
+    controller.save_program(program)
+    await choose(hass, "select.car_mode", "program")
+    return controller.program.id
+
+
+def leaving(entry: MockConfigEntry) -> None:
+    """Have the program in use be changed to when the car leaves."""
+    entry.runtime_data.set("leaving", entry.runtime_data.program.id)
 
 
 def status(hass: HomeAssistant) -> str:
@@ -41,9 +69,8 @@ async def test_nothing_is_commanded_with_no_car(hass, charger: Charger, setup) -
 
 
 async def test_price_mode_follows_the_limit(hass, charger: Charger, setup) -> None:
-    await setup()
-    await choose(hass, "number.car_limit", 6)
-    await choose(hass, "select.car_mode", "price")
+    entry = await setup()
+    await follow(hass, entry, under(6))
     assert hass.states.get(SWITCH).state == "on"
     charger.set("sensor.price", 6)
     await charger.pass_time(1)
@@ -54,7 +81,7 @@ async def test_price_mode_follows_the_limit(hass, charger: Charger, setup) -> No
 async def test_a_missing_price_charges_only_in_the_safe_window(hass, charger: Charger, setup, safe, expected) -> None:
     charger.set("sensor.price", "unavailable")
     await setup(**safe)
-    await choose(hass, "select.car_mode", "price")
+    await choose(hass, "select.car_mode", "program")
     await charger.settle()
     assert hass.states.get(SWITCH).state == expected
 
@@ -114,53 +141,53 @@ async def test_a_start_is_sent_on_plug_in_though_charging_is_allowed(hass, charg
 
 
 async def test_a_mode_changes_when_the_car_leaves(hass, charger: Charger, setup) -> None:
-    await setup()
-    await choose(hass, "select.car_after_always", "price")
+    entry = await setup()
+    leaving(entry)
     charger.set("device_tracker.car", "unavailable")
     charger.set("device_tracker.car", "not_home")
     await charger.settle()
-    assert hass.states.get("select.car_mode").state == "price"
+    assert hass.states.get("select.car_mode").state == "program"
 
 
 async def test_a_car_that_left_during_a_restart_changes_the_mode(hass, charger: Charger, setup) -> None:
     entry = await setup()
-    await choose(hass, "select.car_after_always", "price")
+    leaving(entry)
     await hass.config_entries.async_unload(entry.entry_id)
     charger.set("device_tracker.car", "not_home")
     await hass.config_entries.async_setup(entry.entry_id)
     await charger.settle()
-    assert hass.states.get("select.car_mode").state == "price"
+    assert hass.states.get("select.car_mode").state == "program"
 
 
 async def test_the_home_location_may_be_another_zone(hass, charger: Charger, setup) -> None:
     charger.set("zone.cabin", 0, friendly_name="The cabin")
     charger.set("device_tracker.car", "not_home", in_zones=["zone.cabin"])
-    await setup(home_zone="zone.cabin")
-    await choose(hass, "select.car_after_always", "price")
+    entry = await setup(home_zone="zone.cabin")
+    leaving(entry)
     charger.set("device_tracker.car", "Pier", in_zones=["zone.pier", "zone.cabin"])
     await charger.settle()
     assert hass.states.get("select.car_mode").state == "always"
     charger.set("device_tracker.car", "Pier", in_zones=["zone.pier"])
     await charger.settle()
-    assert hass.states.get("select.car_mode").state == "price"
+    assert hass.states.get("select.car_mode").state == "program"
 
 
 async def test_a_tracker_without_its_zones_is_in_the_one_it_names(hass, charger: Charger, setup) -> None:
     charger.set("zone.cabin", 0, friendly_name="The cabin")
     charger.set("device_tracker.car", "The cabin")
-    await setup(home_zone="zone.cabin")
-    await choose(hass, "select.car_after_always", "price")
+    entry = await setup(home_zone="zone.cabin")
+    leaving(entry)
     charger.set("device_tracker.car", "home")
     await charger.settle()
-    assert hass.states.get("select.car_mode").state == "price"
+    assert hass.states.get("select.car_mode").state == "program"
 
 
 @pytest.mark.parametrize("attributes", [{}, {"in_zones": []}])
 async def test_a_removed_home_location_is_not_leaving(hass, charger: Charger, setup, attributes) -> None:
     charger.set("zone.cabin", 0, friendly_name="The cabin")
     charger.set("device_tracker.car", "The cabin")
-    await setup(home_zone="zone.cabin")
-    await choose(hass, "select.car_after_always", "price")
+    entry = await setup(home_zone="zone.cabin")
+    leaving(entry)
     hass.states.async_remove("zone.cabin")
     charger.set("device_tracker.car", "not_home", **attributes)
     await charger.settle()
@@ -170,35 +197,54 @@ async def test_a_removed_home_location_is_not_leaving(hass, charger: Charger, se
 async def test_choosing_another_home_location_is_not_leaving(hass, charger: Charger, setup) -> None:
     charger.set("zone.cabin", 0, friendly_name="The cabin")
     entry = await setup()
-    await choose(hass, "select.car_after_always", "price")
+    leaving(entry)
     hass.config_entries.async_update_entry(entry, options={**entry.options, "home_zone": "zone.cabin"})
     await hass.config_entries.async_reload(entry.entry_id)
     await charger.settle()
     assert hass.states.get("select.car_mode").state == "always"
 
 
-async def test_the_window_ends_in_the_chosen_mode(hass, charger: Charger, setup) -> None:
-    await setup()
-    await choose(hass, "time.car_window_start", "11:00:00")
-    await choose(hass, "time.car_window_end", "12:30:00")
-    await choose(hass, "select.car_schedule", "window")
-    await choose(hass, "select.car_after_scheduled", "blocked")
-    await choose(hass, "select.car_mode", "scheduled")
-    assert hass.states.get(SWITCH).state == "on"
+async def test_a_period_replaces_the_base_rule_for_its_time(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 20)
+    entry = await setup()
+    await follow(hass, entry, under(10), period("12:30", "13:00", {"kind": "always"}), period("13:00", "14:00", NONE))
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "price_too_high")
     await charger.pass_time(31)
-    assert hass.states.get("select.car_mode").state == "blocked"
-    assert hass.states.get(SWITCH).state == "off"
+    assert hass.states.get(SWITCH).state == "on"
+    charger.set("sensor.price", 5)
+    await charger.pass_time(30)
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "waiting_for_period")
+    await charger.pass_time(60)
+    assert hass.states.get(SWITCH).state == "on"
+
+
+async def test_a_night_is_planned_by_day_after_what_the_day_charges(hass, charger: Charger, setup) -> None:
+    # From noon local: expensive but for an hour at 15, then a night from 20 whose third hour is the cheapest.
+    charger.set("sensor.price", 30, **forecast(30, 30, 30, 8, 30, 30, 30, 30, 20, 20, 12, 20, 40))
+    entry = await setup()
+    # 10 kWh are missing, 2.5 hours at 4 kW, and the battery's slow end takes a quarter more.
+    await follow(hass, entry, under(10), period("20:00", "01:00", ready("percent", 100, 30)))
+    attributes = hass.states.get("sensor.car_status").attributes
+    assert (attributes["limit"], attributes["ready_by"], attributes["target_amount"]) == (10, "2026-01-10T23:00:00+00:00", 100)
+    planned = [slot.astimezone(UTC).strftime("%H:%M") for slot in entry.runtime_data.planned_slots(datetime(2026, 1, 10, 10, tzinfo=UTC))]
+    assert planned == ["13:00", "13:15", "13:30", "13:45", "18:00", "18:15", "18:30", "20:00", "20:15", "20:30", "20:45"]
+
+
+async def test_the_card_gets_the_limit_of_each_quarter(hass, charger: Charger, setup) -> None:
+    entry = await setup()
+    await follow(hass, entry, under(10), period("13:00", "14:00", ready("time", 1, 30)), period("14:00", "14:30", NONE))
+    controller = entry.runtime_data
+    slots = slots_between(datetime(2026, 1, 10, 10, 30, tzinfo=UTC), datetime(2026, 1, 10, 13, tzinfo=UTC))
+    assert controller.limits(slots) == [10, 10, 30, 30, 30, 30, None, None, 10, 10]
+    await choose(hass, "select.car_mode", "always")
+    assert controller.limits(slots) == [None] * 10
 
 
 async def test_ready_by_takes_the_cheapest_slots_and_stops_at_the_target(hass, charger: Charger, setup) -> None:
     # 12 to 16 local, an hour each: the second is the cheapest.
-    rows = [{"time": f"2026-01-10T{10 + h}:{m:02}:00+00:00", "price": p} for h, p in enumerate((9, 1, 5, 7)) for m in (0, 15, 30, 45)]
-    charger.set("sensor.price", 9, prices_today=rows, prices_tomorrow=[])
-    await setup()
-    await choose(hass, "time.car_ready_by", "16:00:00")
-    await choose(hass, "select.car_target", "time")
-    await choose(hass, "number.car_target_time", 1)
-    await choose(hass, "select.car_mode", "scheduled")
+    charger.set("sensor.price", 9, **forecast(9, 1, 5, 7))
+    entry = await setup()
+    await follow(hass, entry, NONE, period("12:00", "16:00", ready("time", 1)))
     assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "waiting_for_slot")
     attributes = hass.states.get("sensor.car_status").attributes
     assert (attributes["next_start"], attributes["planned_cost"]) == ("2026-01-10T11:00:00+00:00", 0.04)
@@ -253,7 +299,9 @@ async def test_the_card_gets_the_sessions_over_the_websocket(hass, charger: Char
 
 async def test_a_reload_keeps_the_session_and_the_settings(hass, charger: Charger, setup) -> None:
     entry = await setup()
-    await choose(hass, "select.car_mode", "price")
+    program = await follow(hass, entry, under(8), period("21:00", "07:00", ready("percent", 90, 30), days=(0, 6)))
+    saved = entry.runtime_data.program
+    entry.runtime_data.set("leaving", program)
     charger.set("binary_sensor.charging", "on")
     await charger.settle()
     charger.set("sensor.energy", 4, unit_of_measurement="kWh")
@@ -263,14 +311,15 @@ async def test_a_reload_keeps_the_session_and_the_settings(hass, charger: Charge
     await charger.pass_time(5)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await charger.settle()
-    assert hass.states.get("select.car_mode").state == "price"
+    assert hass.states.get("select.car_mode").state == "program"
+    assert entry.runtime_data.program == saved
+    assert entry.runtime_data.settings["leaving"] == program
     assert float(hass.states.get("sensor.car_session_energy").state) == 3
 
 
 async def test_targets_wait_for_the_learned_power(hass, charger: Charger, setup) -> None:
     await setup(charging_power=None, learn=True)
-    assert hass.states.get("select.car_target").attributes["options"] == ["time"]
-    assert hass.states.get("sensor.car_status").attributes["targets"]["percent"] == "learning"
+    assert hass.states.get("sensor.car_status").attributes["targets"] == {"percent": "learning", "energy": "learning", "time": "ok"}
     charger.set("binary_sensor.charging", "on")
     charger.set("sensor.power", 3500, unit_of_measurement="W")
     await charger.pass_time(60)
@@ -279,21 +328,7 @@ async def test_targets_wait_for_the_learned_power(hass, charger: Charger, setup)
     charger.set("binary_sensor.plug", "off")
     await charger.settle()
     assert hass.states.get("sensor.car_status").attributes["charging_power"] == pytest.approx(3.5, abs=0.05)
-    assert hass.states.get("select.car_target").attributes["options"] == ["percent", "energy", "time"]
-
-
-async def test_the_target_is_at_first_the_best_there_is(hass, charger: Charger, setup) -> None:
-    entry = await setup()
-    assert hass.states.get("select.car_target").state == "percent"
-    await choose(hass, "select.car_target", "energy")
-    await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-    assert hass.states.get("select.car_target").state == "energy"
-
-
-async def test_the_target_is_at_first_time_when_nothing_else_is_known(hass, charger: Charger, setup) -> None:
-    await setup(charging_power=None)
-    assert hass.states.get("select.car_target").state == "time"
+    assert hass.states.get("sensor.car_status").attributes["targets"] == {"percent": "ok", "energy": "ok", "time": "ok"}
 
 
 async def test_an_estimate_counts_up_from_the_settled_reading(hass, charger: Charger, setup) -> None:
@@ -316,11 +351,9 @@ async def test_a_charger_alone_has_only_what_it_can_do(hass, charger: Charger, s
         entity.unique_id.removeprefix(f"{entry.entry_id}_")
         for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     }
-    assert entities == {
-        "mode", "schedule", "target", "after_scheduled", "target_time", "window_start", "window_end", "ready_by",
-        "status", "problem", "event", "enabled",
-    }  # fmt: skip
-    assert hass.states.get("select.car_mode").attributes["options"] == ["always", "blocked", "scheduled"]
+    assert entities == {"mode", "program", "status", "problem", "event", "enabled"}
+    program = entry.runtime_data.program
+    assert (program.name, program.base.kind, [p.rule.kind for p in program.periods]) == ("At night", "none", ["always"])
     assert status(hass) == "charging"
 
 
@@ -334,17 +367,15 @@ async def test_own_actions_drive_the_charger(hass, charger: Charger, setup) -> N
 
 async def test_a_removed_setting_removes_its_entities(hass, charger: Charger, setup) -> None:
     entry = await setup()
-    assert hass.states.get("select.car_after_always")
-    hass.config_entries.async_update_entry(entry, options={key: v for key, v in entry.options.items() if key != "location_entity"})
+    assert hass.states.get("sensor.car_month_cost")
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "price_kind": "none"})
     await charger.settle()
-    assert er.async_get(hass).async_get("select.car_after_always") is None
+    assert er.async_get(hass).async_get("sensor.car_month_cost") is None
 
 
 async def test_ready_by_can_be_unreachable(hass, charger: Charger, setup) -> None:
-    await setup()
-    await choose(hass, "time.car_ready_by", "13:00:00")
-    await choose(hass, "number.car_target_time", 3)
-    await choose(hass, "select.car_mode", "scheduled")
+    entry = await setup()
+    await follow(hass, entry, NONE, period("12:00", "13:00", ready("time", 3)))
     assert hass.states.get("event.car_event").attributes["event_type"] == "target_unreachable"
     assert hass.states.get(SWITCH).state == "on"
 
@@ -370,13 +401,9 @@ async def test_energy_is_counted_from_power_alone(hass, charger: Charger, setup)
 
 
 async def test_a_ready_by_in_percent_stops_by_the_car(hass, charger: Charger, setup) -> None:
-    rows = [{"time": f"2026-01-10T{10 + h}:{m:02}:00+00:00", "price": 1 + h} for h in range(4) for m in (0, 15, 30, 45)]
-    charger.set("sensor.price", 1, prices_today=rows, prices_tomorrow=[])
-    await setup()
-    await choose(hass, "time.car_ready_by", "16:00:00")
-    await choose(hass, "select.car_target", "percent")
-    await choose(hass, "number.car_target_percent", 60)
-    await choose(hass, "select.car_mode", "scheduled")
+    charger.set("sensor.price", 1, **forecast(1, 2, 3, 4))
+    entry = await setup()
+    await follow(hass, entry, NONE, period("12:00", "16:00", ready("percent", 60)))
     assert hass.states.get(SWITCH).state == "on"
     charger.set("sensor.soc", 60)
     await charger.settle()
@@ -394,8 +421,8 @@ async def test_nothing_is_sent_on_plug_in_when_the_mode_does_not_allow(hass, cha
 
 async def test_moving_while_away_is_not_leaving(hass, charger: Charger, setup) -> None:
     charger.set("device_tracker.car", "not_home")
-    await setup()
-    await choose(hass, "select.car_after_always", "price")
+    entry = await setup()
+    leaving(entry)
     charger.set("device_tracker.car", "Work")
     await charger.settle()
     assert hass.states.get("select.car_mode").state == "always"
@@ -411,9 +438,8 @@ async def test_the_energy_counter_may_start_over(hass, charger: Charger, setup) 
 
 
 async def test_a_session_tells_that_price_held_it_back(hass, charger: Charger, setup) -> None:
-    await setup()
-    await choose(hass, "number.car_limit", 5)
-    await choose(hass, "select.car_mode", "price")
+    entry = await setup()
+    await follow(hass, entry, under(5))
     charger.set("sensor.price", 4)
     await charger.pass_time(1)
     charger.set("binary_sensor.charging", "on")
@@ -424,21 +450,35 @@ async def test_a_session_tells_that_price_held_it_back(hass, charger: Charger, s
     assert hass.states.get("event.car_event").attributes["held"] is True
 
 
-async def test_a_new_plug_in_starts_the_target_over(hass, charger: Charger, setup) -> None:
-    await setup()
-    await choose(hass, "select.car_target", "time")
-    await choose(hass, "number.car_target_time", 0.25)
-    await choose(hass, "select.car_mode", "scheduled")
-    charger.set("binary_sensor.charging", "on")
-    await charger.pass_time(16)
-    charger.set("binary_sensor.charging", "off")
-    await charger.settle()
-    assert status(hass) == "target_reached"
+async def test_a_new_period_and_a_new_plug_in_start_the_target_over(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 1, **forecast(1, 1, 1))
+    entry = await setup()
+    target = ready("time", 0.25)
+    await follow(hass, entry, NONE, period("12:00", "13:00", target), period("13:00", "14:00", target))
+
+    async def charge() -> None:
+        charger.set("binary_sensor.charging", "on")
+        await charger.pass_time(16)
+        charger.set("binary_sensor.charging", "off")
+        await charger.settle()
+        assert status(hass) == "target_reached"
+
+    await charge()
+    await charger.pass_time(45)
+    assert status(hass) == "waiting_for_car"
+    await charge()
     charger.set("binary_sensor.plug", "off")
     await charger.settle()
     charger.set("binary_sensor.plug", "on")
     await charger.settle()
     assert status(hass) != "target_reached"
+
+
+async def test_a_night_without_its_prices_yet_tells_no_start(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 30, **forecast(30, 30, 30, 30))
+    entry = await setup()
+    await follow(hass, entry, under(10), period("21:00", "07:00", ready("time", 2)))
+    assert hass.states.get("sensor.car_status").attributes["next_start"] is None
 
 
 def forecast(*prices: float) -> dict[str, Any]:
@@ -448,9 +488,8 @@ def forecast(*prices: float) -> dict[str, Any]:
 
 async def test_a_forecast_outlasts_the_sensor(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 9, **forecast(9, 1))
-    await setup()
-    await choose(hass, "number.car_limit", 5)
-    await choose(hass, "select.car_mode", "price")
+    entry = await setup()
+    await follow(hass, entry, under(5))
     charger.set("sensor.price", "unavailable")
     await charger.pass_time(62)
     assert hass.states.get(SWITCH).state == "on"
@@ -459,8 +498,7 @@ async def test_a_forecast_outlasts_the_sensor(hass, charger: Charger, setup) -> 
 async def test_another_price_sensor_starts_over(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 9, **forecast(9, 9))
     entry = await setup()
-    await choose(hass, "number.car_limit", 5)
-    await choose(hass, "select.car_mode", "price")
+    await follow(hass, entry, under(5))
     assert hass.states.get(SWITCH).state == "off"
     charger.set("sensor.other", 2)
     hass.config_entries.async_update_entry(entry, options={**entry.options, "price_entity": "sensor.other"})
@@ -468,29 +506,45 @@ async def test_another_price_sensor_starts_over(hass, charger: Charger, setup) -
     assert hass.states.get(SWITCH).state == "on"
 
 
-async def test_a_schedule_that_ended_during_a_restart_changes_the_mode(hass, charger: Charger, setup) -> None:
-    entry = await setup()
-    await choose(hass, "time.car_ready_by", "13:00:00")
-    await choose(hass, "select.car_after_scheduled", "blocked")
-    await choose(hass, "select.car_mode", "scheduled")
-    await hass.config_entries.async_unload(entry.entry_id)
-    await charger.pass_time(90, step=30)
-    await hass.config_entries.async_setup(entry.entry_id)
-    await charger.settle()
-    assert hass.states.get("select.car_mode").state == "blocked"
-
-
-async def test_a_target_in_energy_stops_when_it_is_charged(hass, charger: Charger, setup) -> None:
+async def test_a_target_in_energy_counts_from_its_period(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 1, **forecast(1, 2, 3, 4))
-    await setup()
-    await choose(hass, "time.car_ready_by", "16:00:00")
-    await choose(hass, "select.car_target", "energy")
-    await choose(hass, "number.car_target_energy", 2)
-    await choose(hass, "select.car_mode", "scheduled")
+    entry = await setup()
+    charger.set("sensor.energy", 4, unit_of_measurement="kWh")
+    await charger.settle()
+    await follow(hass, entry, {"kind": "price", "limit": 10}, period("12:30", "16:00", ready("energy", 2)))
+    charger.set("sensor.energy", 8, unit_of_measurement="kWh")
+    await charger.pass_time(31)
     assert hass.states.get(SWITCH).state == "on"
-    charger.set("sensor.energy", 5, unit_of_measurement="kWh")
+    charger.set("sensor.energy", 10, unit_of_measurement="kWh")
     await charger.settle()
     assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "target_reached")
+
+
+@pytest.mark.parametrize("mode", ["always", "blocked"])
+async def test_a_target_remembers_its_period_through_another_mode(hass, charger: Charger, setup, mode) -> None:
+    charger.set("sensor.price", 1, **forecast(1, 2, 3, 4))
+    entry = await setup()
+    charger.set("sensor.energy", 4, unit_of_measurement="kWh")
+    await charger.settle()
+    await follow(hass, entry, NONE, period("12:00", "16:00", ready("energy", 5)))
+    charger.set("sensor.energy", 7, unit_of_measurement="kWh")
+    await charger.settle()
+    await choose(hass, "select.car_mode", mode)
+    charger.set("sensor.energy", 9, unit_of_measurement="kWh")
+    await charger.settle()
+    await choose(hass, "select.car_mode", "program")
+    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "target_reached")
+
+
+async def test_a_reached_target_has_nothing_planned(hass, charger: Charger, setup) -> None:
+    charger.set("sensor.price", 1, **forecast(1, 2, 3, 4))
+    entry = await setup()
+    await follow(hass, entry, NONE, period("12:00", "16:00", ready("percent", 60)))
+    assert hass.states.get("sensor.car_status").attributes["planned_energy"]
+    charger.set("sensor.soc", 60)
+    await charger.settle()
+    told = hass.states.get("sensor.car_status")
+    assert (told.state, told.attributes["planned_energy"], told.attributes["finish"]) == ("target_reached", None, None)
 
 
 async def test_the_fallback_stop_runs_when_stopping_fails(hass, charger: Charger, setup) -> None:
@@ -519,9 +573,8 @@ async def test_a_price_in_whole_currency(hass, charger: Charger, setup) -> None:
 
 
 async def test_a_later_session_is_not_held_by_an_earlier_price(hass, charger: Charger, setup) -> None:
-    await setup()
-    await choose(hass, "number.car_limit", 5)
-    await choose(hass, "select.car_mode", "price")
+    entry = await setup()
+    await follow(hass, entry, under(5))
     await choose(hass, "select.car_mode", "always")
     for energy, expected in ((5, True), (7, False)):
         charger.set("binary_sensor.charging", "on")
@@ -532,24 +585,10 @@ async def test_a_later_session_is_not_held_by_an_earlier_price(hass, charger: Ch
         await charger.settle()
         assert hass.states.get("event.car_event").attributes["held"] is expected
         # A price too high for a full battery holds nothing back.
-        await choose(hass, "select.car_mode", "price")
+        await choose(hass, "select.car_mode", "program")
         await choose(hass, "select.car_mode", "always")
         charger.set("sensor.charger_status", "Ready")
         await charger.settle()
-
-
-@pytest.mark.parametrize(
-    ("now", "expected"),
-    [
-        # The clocks go forward on 29 March and back on 25 October.
-        (datetime(2026, 3, 28, 20, tzinfo=UTC), datetime(2026, 3, 29, 4, tzinfo=UTC)),
-        (datetime(2026, 10, 24, 20, tzinfo=UTC), datetime(2026, 10, 25, 5, tzinfo=UTC)),
-        (datetime(2026, 10, 25, 5, tzinfo=UTC), datetime(2026, 10, 26, 5, tzinfo=UTC)),
-    ],
-)
-async def test_the_next_seven_by_the_local_clock(hass, now, expected) -> None:
-    await hass.config.async_set_time_zone("Europe/Helsinki")
-    assert next_time(now, time(7)) == expected
 
 
 async def test_unreadable_prices_are_logged_once(hass, charger: Charger, setup, caplog) -> None:
@@ -581,9 +620,8 @@ async def test_a_charger_lost_while_charging_or_full_is_no_problem(hass, charger
 
 
 async def test_a_charger_lost_while_charging_cannot_be_stopped(hass, charger: Charger, setup) -> None:
-    await setup(**WALLBOX)
-    await choose(hass, "number.car_limit", 6)
-    await choose(hass, "select.car_mode", "price")
+    entry = await setup(**WALLBOX)
+    await follow(hass, entry, under(6))
     charger.set("sensor.charger_status", "Charging")
     await charger.pass_time(2)
     lose(charger)
@@ -635,45 +673,11 @@ async def test_a_charger_lost_for_a_moment_keeps_the_status(hass, charger: Charg
     assert status(hass) == shown
 
 
-async def limit_schedule(hass, limit: float) -> None:
-    """Give the schedule a price limit."""
-    await choose(hass, "number.car_schedule_limit", limit)
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_schedule_limit_on"}, blocking=True)
-
-
-async def test_the_schedules_limit_holds_its_window_only_when_on(hass, charger: Charger, setup) -> None:
-    charger.set("sensor.price", 40)
-    await setup()
-    await choose(hass, "time.car_window_start", "11:00:00")
-    await choose(hass, "time.car_window_end", "15:00:00")
-    await choose(hass, "select.car_schedule", "window")
-    await choose(hass, "select.car_mode", "scheduled")
-    assert hass.states.get(SWITCH).state == "on"
-    await limit_schedule(hass, 40)
-    await charger.settle()
-    assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "price_too_high")
-    charger.set("sensor.price", 39)
-    await charger.pass_time(1)
-    assert hass.states.get(SWITCH).state == "on"
-
-
-async def test_the_schedules_limit_holds_no_other_mode(hass, charger: Charger, setup) -> None:
-    charger.set("sensor.price", 40)
-    await setup()
-    await limit_schedule(hass, 8)
-    await charger.settle()
-    assert hass.states.get(SWITCH).state == "on"
-    await choose(hass, "number.car_limit", 50)
-    await choose(hass, "select.car_mode", "price")
-    await charger.settle()
-    assert hass.states.get(SWITCH).state == "on"
-
-
 async def test_off_touches_nothing_and_tells_what_the_charger_does(hass, charger: Charger, setup) -> None:
-    await setup()
+    entry = await setup()
     await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.car_enabled"}, blocking=True)
     await choose(hass, "select.car_mode", "blocked")
-    await choose(hass, "select.car_after_blocked", "price")
+    leaving(entry)
     charger.set("binary_sensor.charging", "on")
     charger.set("device_tracker.car", "not_home")
     await charger.pass_time(60)
@@ -692,15 +696,20 @@ async def test_turned_on_again_it_takes_over_at_once(hass, charger: Charger, set
     assert (charger.calls, status(hass)) == (["on", "off"], "blocked")
 
 
-@pytest.mark.parametrize(("mode", "calls"), [("price", ["off"]), ("blocked", ["off"]), ("scheduled", [])])
-async def test_a_charge_that_starts_by_itself_is_stopped_at_once_where_price_says_no(hass, charger: Charger, setup, mode, calls) -> None:
+@pytest.mark.parametrize(
+    ("mode", "rule", "calls"),
+    [
+        ("program", under(5), ["off"]),
+        ("program", NONE, ["off"]),
+        ("blocked", NONE, ["off"]),
+        # Stopping a car that preconditions would take what the plan charged.
+        ("program", ready("time", 0.25, 8), []),
+    ],
+)
+async def test_a_charge_that_starts_by_itself_is_stopped_at_once_outside_ready_by(hass, charger: Charger, setup, mode, rule, calls) -> None:
     charger.set("sensor.price", 9)
-    await setup()
-    await limit_schedule(hass, 8)
-    await choose(hass, "number.car_limit", 5)
-    await choose(hass, "select.car_target", "time")
-    await choose(hass, "number.car_target_time", 0.25)
-    await choose(hass, "time.car_ready_by", "11:30:00")
+    entry = await setup()
+    await follow(hass, entry, NONE, period("12:00", "13:30", rule))
     await choose(hass, "select.car_mode", mode)
     await charger.settle()
     # A charger that shows charging allowed and ignores the stop, as a full car's does, until the reassert.
@@ -715,22 +724,74 @@ async def test_a_charge_that_starts_by_itself_is_stopped_at_once_where_price_say
 
 async def test_ready_by_obeys_its_limit_without_coming_prices(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 9)
-    await setup(safe_start="00:00:00", safe_end="00:00:00")
-    await limit_schedule(hass, 8)
-    await choose(hass, "time.car_ready_by", "13:00:00")
-    await choose(hass, "number.car_target_time", 3)
-    await choose(hass, "select.car_mode", "scheduled")
+    entry = await setup(safe_start="00:00:00", safe_end="00:00:00")
+    await follow(hass, entry, under(50), period("12:00", "13:00", ready("time", 3, 8)))
     assert (hass.states.get(SWITCH).state, status(hass)) == ("off", "price_too_high")
 
 
-async def test_the_schedules_limit_alone_can_make_the_target_unreachable(hass, charger: Charger, setup) -> None:
+async def test_the_limit_alone_can_make_the_target_unreachable(hass, charger: Charger, setup) -> None:
     charger.set("sensor.price", 9, **forecast(9, 9, 1, 9))
-    await setup()
-    await limit_schedule(hass, 8)
-    await choose(hass, "time.car_ready_by", "13:00:00")
-    await choose(hass, "number.car_target_time", 1)
-    await choose(hass, "select.car_mode", "scheduled")
+    entry = await setup()
+    await follow(hass, entry, NONE, period("12:00", "14:00", ready("time", 1, 8)))
     assert hass.states.get("event.car_event").attributes["event_type"] == "target_unreachable"
+
+
+@pytest.mark.parametrize(
+    ("option", "expected"), [("Trip", ("program", "Trip")), ("blocked", ("blocked", "Own")), ("stay", ("always", "Own"))]
+)
+async def test_the_car_leaving_changes_to_what_is_chosen(hass, charger: Charger, setup, option, expected) -> None:
+    entry = await setup()
+    entry.runtime_data.save_program({"name": "Trip", "base": NONE, "periods": []})
+    await follow(hass, entry, NONE)
+    await choose(hass, "select.car_mode", "always")
+    await choose(hass, "select.car_leaving", option)
+    for _ in range(2):
+        charger.set("device_tracker.car", "not_home")
+        await charger.settle()
+        assert (hass.states.get("select.car_mode").state, hass.states.get("select.car_program").state) == expected
+        charger.set("device_tracker.car", "home")
+        await charger.settle()
+    assert hass.states.get("select.car_leaving").state == option
+
+
+async def test_programs_are_edited_over_the_websocket(hass, charger: Charger, setup, hass_ws_client) -> None:
+    entry = await setup()
+    client = await hass_ws_client(hass)
+
+    async def send(command: str, **message: Any) -> Any:
+        await client.send_json_auto_id({"type": f"ev_charge_planner/{command}", "entry_id": entry.entry_id, **message})
+        answer = await client.receive_json()
+        return answer["result"] if answer["success"] else answer["error"]["code"]
+
+    first = (await send("charger"))["programs"][0]
+    assert (first["name"], first["base"]["limit"], first["periods"]) == ("By price", 10, [])
+    assert await send("delete_program", program_id=first["id"]) == "last_program"
+    night = {"name": "Night", "base": NONE, "periods": [period("21:00", "07:00", ready("percent", 100, 30))]}
+    saved = await send("save_program", program=night)
+    assert saved["periods"][0]["rule"] == ready("percent", 100, 30)
+    # The card sends a program back as it got it.
+    assert await send("save_program", program=saved) == saved
+    assert await send("save_program", program=first) == first
+    assert hass.states.get("select.car_program").attributes["options"] == ["By price", "Night"]
+    assert await send("save_program", program={**night, "name": " night "}) == "name_taken"
+    assert await send("save_program", program={**night, "periods": [period("25:00", "07:00", NONE)]}) == "invalid_format"
+    assert await send("save_program", program={**night, "name": "blocked"}) == "name_taken"
+    await choose(hass, "select.car_leaving", "By price")
+    await choose(hass, "select.car_program", "By price")
+    await send("delete_program", program_id=first["id"])
+    assert hass.states.get("select.car_leaving").state == "stay"
+    assert hass.states.get("select.car_program").state == "Night"
+
+
+async def test_settings_of_an_earlier_version_load(hass, charger: Charger, setup, hass_storage) -> None:
+    entry = await setup()
+    await hass.config_entries.async_unload(entry.entry_id)
+    stored = hass_storage[f"ev_charge_planner.{entry.entry_id}"]["data"]
+    del stored["programs"], stored["period"]
+    stored["settings"] = {"enabled": True, "mode": "scheduled", "limit": 17, "hard_limit": 30}
+    await hass.config_entries.async_setup(entry.entry_id)
+    await charger.settle()
+    assert (hass.states.get("select.car_mode").state, hass.states.get("select.car_program").state) == ("program", "By price")
 
 
 async def test_a_start_on_plug_waits_while_off(hass, charger: Charger, setup) -> None:

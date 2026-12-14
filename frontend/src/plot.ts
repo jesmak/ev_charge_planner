@@ -12,9 +12,9 @@ export const PLOT_SIDE = 4;
 const INSET = PLOT_SIDE + 1;
 
 /** Where a pointer is along a plot's bars, from 0 up to 1. Beside them it is on the nearest. */
-export function alongBars(event: PointerEvent): number {
+export function alongBars(event: PointerEvent, inset = INSET): number {
     const plot = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    return Math.min(Math.max((event.clientX - plot.left - INSET) / (plot.width - 2 * INSET), 0), 1 - 1e-6);
+    return Math.min(Math.max((event.clientX - plot.left - inset) / (plot.width - 2 * inset), 0), 1 - 1e-6);
 }
 
 /** Half a character of an axis label, as a share of the narrowest chart's width. */
@@ -22,6 +22,14 @@ const LABEL_SHARE = 0.013;
 
 /** Whether a label centred at a share of its chart's width stays within the chart, at the narrowest the card gets. */
 export const labelFits = (share: number, label: string) => Math.min(share, 1 - share) >= label.length * LABEL_SHARE;
+
+/** The nearest place for a label to a share of its chart's width that keeps it within the chart. */
+export const labelWithin = (share: number, label: string) =>
+    Math.min(Math.max(share, label.length * LABEL_SHARE), 1 - label.length * LABEL_SHARE);
+
+/** Whether two labels centred at shares of their chart's width have a gap between them. */
+export const labelsApart = (share: number, label: string, other: number, otherLabel: string) =>
+    Math.abs(share - other) >= (label.length + otherLabel.length + 1) * LABEL_SHARE;
 
 /** A scale's numbers for their unseen copy, which is as wide as the widest could be, the unit included. */
 export const numbersRoom = (numbers: string[], unit: string) => numbers.map((number) => `${number} ${unit}`).join("\n");

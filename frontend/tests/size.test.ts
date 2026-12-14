@@ -28,7 +28,8 @@ describe("the card's rows", () => {
     });
 
     it("have the timeline where the coming prices aren't known", () => {
-        expect(partHeights(card(), { ...ALL, forecast: false }, false)).toEqual(partHeights(card({ chart: "timeline" }), ALL, false));
+        const unknown = { ...ALL, forecast: false };
+        expect(partHeights(card(), unknown, false)).toEqual(partHeights(card({ chart: "timeline" }), unknown, false));
     });
 
     it("leave the history's charts out when there is nothing in it", () => {
@@ -44,7 +45,10 @@ describe("the card's rows", () => {
             card({ history: "card", show_session: true }),
         ]) {
             const sum = (parts: number[]) => parts.reduce((total, part) => total + part, 0);
-            expect(sum(partHeights(config, LEAST_TRAITS, false, "least"))).toBeLessThanOrEqual(sum(partHeights(config, ALL, false)));
+            for (const forecast of [true, false]) {
+                const least = sum(partHeights(config, { ...ALL, forecast }, false, "least"));
+                expect(sum(partHeights(config, LEAST_TRAITS, false, "least"))).toBeLessThanOrEqual(least);
+            }
         }
     });
 

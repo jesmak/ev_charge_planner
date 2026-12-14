@@ -3,23 +3,30 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/ev-charge-card";
 import type { EvChargeCard } from "../src/ev-charge-card";
 import type { HassEntity } from "../src/hass";
-import type { Charger, EvChargeCardConfig, Session } from "../src/types";
+import type { Charger, EvChargeCardConfig, Program, Session } from "../src/types";
 
 const session: Session = { start: new Date().toISOString(), end: new Date().toISOString(), energy: 5, cost: 0.5, held: false, full: true };
 
+const programs: Program[] = [
+    {
+        id: "night",
+        name: "Full by morning",
+        base: { kind: "price", limit: 8.5 },
+        periods: [
+            {
+                days: [0, 1, 2, 3, 6],
+                start: "21:00",
+                end: "07:00",
+                rule: { kind: "ready", limit: 30, target: "percent", amount: 80 },
+            },
+        ],
+    },
+    { id: "price", name: "Price only", base: { kind: "price", limit: 12 }, periods: [] },
+];
+
 const base: Charger = {
     name: "Car",
-    entities: {
-        mode: "select.mode",
-        schedule: "select.schedule",
-        target: "select.target",
-        after_scheduled: "select.after",
-        limit: "number.limit",
-        target_percent: "number.percent",
-        target_time: "number.time",
-        ready_by: "time.ready",
-        status: "sensor.status",
-    },
+    entities: { mode: "select.mode", program: "select.program", leaving: "select.leaving", status: "sensor.status" },
     currency: "EUR",
     price_kind: "sensor",
     price_scale: 0.01,
@@ -33,6 +40,8 @@ const base: Charger = {
     charged: [],
     session: null,
     last_session: session,
+    programs,
+    program: "night",
 };
 
 // 30 for five hours, then 70.
@@ -47,22 +56,24 @@ const history = {
 
 async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<string, string> = {}, changes: Partial<Charger> = {}) {
     const all: Record<string, string> = {
-        "select.mode": "price",
-        "select.schedule": "ready_by",
-        "select.target": "percent",
-        "select.after": "stay",
-        "number.limit": "8.5",
-        "number.percent": "80",
-        "number.time": "2",
-        "time.ready": "07:00:00",
+        "select.mode": "program",
+        "select.program": "Full by morning",
+        "select.leaving": "Full by morning",
         "sensor.status": "price_too_high",
         ...states,
     };
     const attributes: Record<string, Record<string, unknown>> = {
-        "select.mode": { options: ["price", "always", "blocked", "scheduled"] },
-        "select.after": { options: ["stay", "price"] },
-        "number.limit": { min: -1000, max: 1000 },
-        "sensor.status": { state_of_charge: 40, planned_energy: 3, targets: { percent: "learning", time: "ok" } },
+        "select.mode": { options: ["program", "always", "blocked"] },
+        "select.program": { options: ["Full by morning", "Price only"] },
+        "select.leaving": { options: ["stay", "always", "blocked", "Full by morning", "Price only"] },
+        "sensor.status": {
+            state_of_charge: 40,
+            planned_energy: 3,
+            targets: { percent: "learning", time: "ok" },
+            limit: 8.5,
+            target: "percent",
+            target_amount: 80,
+        },
     };
     const entities = Object.fromEntries(
         Object.entries(all).map(([id, state]): [string, HassEntity] => [id, { entity_id: id, state, attributes: attributes[id] ?? {} }]),
@@ -88,15 +99,18 @@ async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<st
 
 const find = (card: EvChargeCard, selector: string) => card.renderRoot.querySelector<HTMLElement>(selector);
 
-/** The schedule's price limit. */
-const limited = { schedule_limit: "number.cap", schedule_limit_on: "switch.cap" };
-
 async function openSettings(card: EvChargeCard) {
-    find(card, ".setting .gear")!.click();
+    find(card, ".setting .edit")!.click();
     await card.updateComplete;
+    const editor = card.renderRoot.querySelector("ev-charge-programs");
+    await editor?.updateComplete;
+    return editor!;
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+    document.body.replaceChildren();
+    vi.useRealTimers();
+});
 
 describe("the configuration", () => {
     it("refuses what it doesn't know", () => {
@@ -155,60 +169,75 @@ describe("the card", () => {
         expect(await height({ "sensor.status": "unavailable" })).toBe(idle);
     });
 
+    const quarterPrices = (limit: number | null, ...prices: number[]): Charger["prices"] => {
+        const start = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+        return prices.map((price, index) => [new Date(start + index * 900_000).toISOString(), price, limit]);
+    };
+
     it("tells the limits in the legend as numbers, and the charging only when some is planned", async () => {
         const quarter = 15 * 60_000;
         const planned = [new Date((Math.floor(Date.now() / quarter) + 2) * quarter).toISOString()];
-        const charted = (await mount({}, {}, { planned, forecast: true })).card;
+        const prices = [...quarterPrices(8.5, 9, 4), ...quarterPrices(30, 9, 9, 4).slice(2)];
+        const charted = (await mount({}, {}, { planned, forecast: true, prices })).card;
         const legend = (card: EvChargeCard) =>
             [...card.renderRoot.querySelectorAll(".look-legend > span")].map((entry) => entry.textContent);
-        expect(legend(charted)).toEqual(["Charges", "8.5 c/kWh"]);
-        expect(legend((await mount({}, {}, { forecast: true })).card)).toEqual(["8.5 c/kWh"]);
-        // The timeline's legend keeps its line, as its height is the card's.
-        const strip = (await mount()).card;
-        expect(find(strip, ".strip-legend")?.textContent?.trim()).toBe("");
-        const empty = (await mount({}, { "select.mode": "blocked" }, { forecast: true })).card;
+        expect(legend(charted)).toEqual(["Charges", "8.5 / 30 c/kWh"]);
+        expect(legend((await mount({}, {}, { forecast: true, prices })).card)).toEqual(["8.5 / 30 c/kWh"]);
+        const empty = (await mount({}, {}, { forecast: true, prices: quarterPrices(null, 9, 4) })).card;
         expect(find(empty, ".quarters")).not.toBeNull();
         expect(find(empty, ".look-legend")).toBeNull();
     });
 
-    it("draws the mode's own limit, and reddens the bars at it and over", async () => {
-        const quarter = 15 * 60_000;
-        const from = Math.floor(Date.now() / quarter) * quarter;
-        const prices = [5, 8.5, 20, 30, 40].map((price, index): [string, number] => [
-            new Date(from + index * quarter).toISOString(),
-            price,
-        ]);
-        const entities = { ...base.entities, ...limited };
-        const drawn = async (states: Record<string, string>) => {
-            const all = { "number.cap": "30", "switch.cap": "on", ...states };
-            const { card } = await mount({}, all, { forecast: true, prices, entities });
-            return [
-                [...card.renderRoot.querySelectorAll("line.limit")].map((line) => line.getAttribute("class")),
-                card.renderRoot.querySelectorAll(".slot.over").length,
-            ];
-        };
-        expect(await drawn({})).toEqual([["limit"], 4]);
-        expect(await drawn({ "select.mode": "scheduled" })).toEqual([["limit"], 2]);
-        expect(await drawn({ "select.mode": "scheduled", "switch.cap": "off" })).toEqual([[], 0]);
-        expect(await drawn({ "select.mode": "always" })).toEqual([[], 0]);
+    it("joins the timeline's quarters, has a line of prices when they are known, and marks the ready-by time", async () => {
+        // Forty minutes into an hour, as the line starts at the full hour with what is past.
+        const start = Math.floor(Date.now() / 3_600_000) * 3_600_000 + 1_800_000;
+        vi.useFakeTimers({ toFake: ["Date"], now: start + 600_000 });
+        const iso = (quarter: number) => new Date(start + quarter * 900_000).toISOString();
+        const prices = Array.from({ length: 48 }, (_, index): Charger["prices"][number] => [iso(index), index, 8]);
+        const planned = [4, 5, 6, 20].map(iso);
+        const { card } = await mount({ chart: "timeline" }, {}, { forecast: true, prices, planned });
+        expect([...card.renderRoot.querySelectorAll(".track .slot")].map((run) => run.className)).toEqual(
+            ["past", "idle", "planned", "idle", "planned", "idle"].map((state) => `slot ${state}`),
+        );
+        expect(find(card, ".strip-prices")).not.toBeNull();
+        expect(find(card, ".axis .marked")).toBeNull();
+        const status = card.hass!.states["sensor.status"]!;
+        const ready = { ...status, attributes: { ...status.attributes, ready_by: iso(22) } };
+        card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.status": ready } };
+        await card.updateComplete;
+        expect(find(card, ".axis .marked")).not.toBeNull();
+        expect(find(card, ".strip-bar .moment:not(.now)")).not.toBeNull();
+        expect(find(card, ".strip-legend, .look-legend")).toBeNull();
+        expect(find((await mount()).card, ".strip-prices")).toBeNull();
     });
 
-    const quarterPrices = (...prices: number[]): [string, number][] => {
-        const start = Math.floor(Date.now() / 3_600_000) * 3_600_000;
-        return prices.map((price, index) => [new Date(start + index * 900_000).toISOString(), price]);
-    };
+    it("draws the limit in steps with a gap where there is none, and reddens the bars at it and over", async () => {
+        const start = Math.floor(Date.now() / 900_000 + 4) * 900_000;
+        const row = (index: number, price: number, limit: number | null): Charger["prices"][number] => [
+            new Date(start + index * 900_000).toISOString(),
+            price,
+            limit,
+        ];
+        const prices = [row(0, 5, 8.5), row(1, 8.5, 8.5), row(2, 20, 30), row(3, 30, 30), row(4, 40, null), row(5, 9, 8.5)];
+        const { card } = await mount({}, {}, { forecast: true, prices });
+        expect(find(card, "path.limit")!.getAttribute("d")).toMatch(
+            /^M[\d. ]+H[\d.]+L[\d. ]+H[\d.]+L[\d. ]+H[\d.]+L[\d. ]+H[\d.]+M[\d. ]+H[\d.]+$/,
+        );
+        expect(card.renderRoot.querySelectorAll(".slot.over")).toHaveLength(3);
+    });
+
     const numbers = (card: EvChargeCard) =>
         [...card.renderRoot.querySelectorAll(".curve .numbers span")].map((number) => number.textContent?.trim());
 
     it("has the scale's numbers without zero, the unit on the first and the same decimals on all", async () => {
-        const { card } = await mount({}, {}, { forecast: true, prices: quarterPrices(9, 4, 2, 1) });
+        const { card } = await mount({}, {}, { forecast: true, prices: quarterPrices(8.5, 9, 4, 2, 1) });
         expect(numbers(card)).toEqual(["10.0 c/kWh", "7.5", "5.0", "2.5"]);
         // The measuring has them all, with the unit.
         expect(find(card, ".numbers [data-room]")!.dataset.room).toBe("10.0 c/kWh\n7.5 c/kWh\n5.0 c/kWh\n2.5 c/kWh");
     });
 
     it("has the scale's steps under zero, still without zero", async () => {
-        const { card } = await mount({}, {}, { forecast: true, prices: quarterPrices(30, -1) });
+        const { card } = await mount({}, {}, { forecast: true, prices: quarterPrices(8.5, 30, -1) });
         expect(numbers(card)).toEqual(["30 c/kWh", "20", "10", "-10"]);
     });
 
@@ -219,18 +248,17 @@ describe("the card", () => {
             vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300),
             vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300),
         ];
-        const limit = (card: EvChargeCard) => Number(find(card, "line.limit")?.getAttribute("y1"));
+        const limit = (card: EvChargeCard) => Number(find(card, "path.limit")?.getAttribute("d")?.split(/[ H]/)[1]);
         try {
-            const states = { "number.limit": "10" };
-            const changes = { forecast: true, prices: quarterPrices(9, 4) };
-            const { card } = await mount({}, states, changes);
+            const changes = { forecast: true, prices: quarterPrices(10, 9, 4) };
+            const { card } = await mount({}, {}, changes);
             // The legend takes 18 and its two gaps of 3 of the 120.
             await vi.waitFor(() => expect(limit(card)).toBeCloseTo(20));
             // A legend higher than 30 % of the chart is over the bars instead.
             mocks[0].mockReturnValue(80);
-            const high = (await mount({}, states, changes)).card;
+            const high = (await mount({}, {}, changes)).card;
             await vi.waitFor(() => expect(limit(high)).toBeCloseTo(30));
-            expect(limit((await mount({ show_legend: false }, states, changes)).card)).toBeCloseTo(0);
+            expect(limit((await mount({ show_legend: false }, {}, changes)).card)).toBeCloseTo(0);
         } finally {
             mocks.forEach((mock) => mock.mockRestore());
         }
@@ -339,24 +367,90 @@ describe("the card", () => {
         }
     });
 
-    it("sets each mode's price limit in its settings, the schedule's only when it has one", async () => {
-        const steppers = async (states: Record<string, string>) => {
-            const { card, callService } = await mount(
-                {},
-                { "number.cap": "30", ...states },
-                { entities: { ...base.entities, ...limited } },
-            );
-            await openSettings(card);
-            const rows = [...card.renderRoot.querySelectorAll("dialog .stepper b")].map((value) => value.textContent?.trim());
-            const on = [...card.renderRoot.querySelectorAll<HTMLElement>("dialog .segment")].find((segment) => segment.title === "On");
-            on?.click();
-            return [rows, callService.mock.calls];
+    it("changes a copy of the program in use, and sends it only when saved", async () => {
+        const { card, callWS } = await mount();
+        const editor = await openSettings(card);
+        const all = (selector: string) => [...editor.renderRoot.querySelectorAll<HTMLElement>(selector)];
+        const press = async (element: HTMLElement) => {
+            element.click();
+            await editor.updateComplete;
         };
-        expect(await steppers({})).toEqual([["8.5 c/kWh"], []]);
-        expect((await steppers({ "select.mode": "scheduled", "switch.cap": "on" }))[0]).toContain("30 c/kWh");
-        const [rows, calls] = await steppers({ "select.mode": "scheduled", "switch.cap": "off" });
-        expect(rows).not.toContain("30 c/kWh");
-        expect(calls).toEqual([["switch", "turn_on", {}, { entity_id: "switch.cap" }]]);
+        // Whether Escape and a phone's back would close the dialog.
+        const closing = () =>
+            [new KeyboardEvent("keydown", { key: "Escape", cancelable: true }), new Event("cancel", { cancelable: true })].map((event) =>
+                card.renderRoot.querySelector(".popup")!.dispatchEvent(event),
+            );
+        expect(closing()).toEqual([true, true]);
+        expect(all(".look-title")[0].textContent).toBe("Full by morning");
+        expect(all(".summary b, .summary small").map((line) => line.textContent)).toEqual([
+            "Sun–Thu 9:00 PM–7:00 AM",
+            "80\u00a0% by 7:00 AM, under 30\u00a0c/kWh",
+        ]);
+        await press(all(".summary")[0]);
+        expect((all('option[value="percent"]')[0] as HTMLOptionElement).disabled).toBe(true);
+        expect(all(".note")[0].textContent).toContain("one charge needed");
+        await press(all(".week-days button")[0]);
+        const [, limit] = all(".stepper input") as HTMLInputElement[];
+        limit.value = "25,5";
+        limit.dispatchEvent(new Event("change"));
+        await editor.updateComplete;
+        await press(all(".stepper")[1].querySelectorAll<HTMLElement>("button")[1]);
+        expect(editor.changed).toBe(true);
+        expect(closing()).toEqual([false, false]);
+        expect(callWS.mock.calls.filter(([message]) => String(message.type).endsWith("program"))).toEqual([]);
+        await press(all(".take")[0]);
+        const sent = callWS.mock.calls.map(([message]) => message).find(({ type }) => type === "ev_charge_planner/save_program");
+        expect(sent).toEqual({
+            type: "ev_charge_planner/save_program",
+            entry_id: "entry",
+            program: {
+                ...programs[0],
+                periods: [
+                    {
+                        ...programs[0].periods[0],
+                        days: [1, 2, 3, 6],
+                        rule: { kind: "ready", limit: 26, target: "percent", amount: 80 },
+                    },
+                ],
+            },
+        });
+    });
+
+    it("keeps the program open with what went wrong when it isn't saved", async () => {
+        const { card, callWS } = await mount();
+        const editor = await openSettings(card);
+        callWS.mockRejectedValueOnce({ code: "unknown_error" });
+        const save = editor.renderRoot.querySelector<HTMLButtonElement>(".take")!;
+        save.click();
+        await vi.waitFor(() => expect(editor.renderRoot.querySelector(".wrong")?.textContent).toContain("The change failed"));
+        expect(save.disabled).toBe(false);
+    });
+
+    it("adds a program from the list, and deletes one only when asked twice", async () => {
+        const { card, callWS } = await mount();
+        const editor = await openSettings(card);
+        const press = async (selector: string) => {
+            editor.renderRoot.querySelector<HTMLElement>(selector)!.click();
+            await editor.updateComplete;
+        };
+        const sent = (type: string) =>
+            callWS.mock.calls.map(([message]) => message).filter((message) => String(message.type).endsWith(type));
+        await press(".foot .remove");
+        expect(sent("delete_program")).toEqual([]);
+        await press(".foot .remove");
+        expect(sent("delete_program")).toMatchObject([{ program_id: "night" }]);
+        await press(".back");
+        expect([...editor.renderRoot.querySelectorAll(".listing b")].map((name) => name.textContent)).toEqual([
+            "Full by morning",
+            "Price only",
+        ]);
+        await press(".foot .link");
+        expect(editor.renderRoot.querySelector(".foot .remove")).toBeNull();
+        await press(".take");
+        expect(sent("save_program")).toMatchObject([
+            { program: { name: "New program", base: { kind: "price", limit: 8.5 }, periods: [] } },
+        ]);
+        expect((sent("save_program")[0].program as Program).id).toBeUndefined();
     });
 
     it("opens its dialogs over itself", async () => {
@@ -367,32 +461,53 @@ describe("the card", () => {
         expect([left, top, width]).toEqual(["200px", "100px", "400px"]);
     });
 
-    it("shows the schedule's settings before taking it into use, and keeps the mode when closed", async () => {
+    it("changes the program from its menu, and tells what the one in use does", async () => {
         const { card, callService } = await mount();
-        const scheduled = () => [...card.renderRoot.querySelectorAll<HTMLElement>(".modes button")].find((b) => b.title === "Scheduled")!;
-        scheduled().click();
-        await card.updateComplete;
-        expect(find(card, "dialog .look-title")?.textContent).toBe("Scheduled");
-        expect(callService).not.toHaveBeenCalled();
-        find(card, '[aria-label="Close"]')!.click();
-        await card.updateComplete;
-        expect(callService).not.toHaveBeenCalled();
-        scheduled().click();
-        await card.updateComplete;
-        find(card, ".take")!.click();
-        expect(callService.mock.calls).toEqual([["select", "select_option", { option: "scheduled" }, { entity_id: "select.mode" }]]);
+        expect(find(card, "#about")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+            "Full by morning Sun–Thu 9:00 PM–7:00 AM80 % by 7:00 AM, under 30 c/kWh At other timesUnder 8.5 c/kWh",
+        );
+        const menu = find(card, ".setting select") as HTMLSelectElement;
+        menu.value = "Price only";
+        menu.dispatchEvent(new Event("change"));
+        expect(callService.mock.calls).toEqual([["select", "select_option", { option: "Price only" }, { entity_id: "select.program" }]]);
+        const other = (await mount({}, { "select.program": "Price only" })).card;
+        expect(find(other, "#about")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Price only AlwaysUnder 12 c/kWh");
+    });
+
+    it("sets what is changed to when the car leaves, and tells it only when it is something else", async () => {
+        const seen = async (states: Record<string, string>) => {
+            const { card } = await mount({}, states);
+            const button = find(card, '[popovertarget="leaving"]')!;
+            return [button.classList.contains("on"), find(card, ".look-sub")?.textContent];
+        };
+        expect(await seen({})).toEqual([false, "The limit is 8.5 c/kWh"]);
+        expect(await seen({ "select.leaving": "stay", "select.mode": "blocked" })).toEqual([false, "The limit is 8.5 c/kWh"]);
+        const told = [true, "The limit is 8.5 c/kWh, Full by morning when the car leaves"];
+        expect(await seen({ "select.program": "Price only" })).toEqual(told);
+        expect(await seen({ "select.mode": "always" })).toEqual(told);
+        const { card, callService } = await mount();
+        const options = [...card.renderRoot.querySelectorAll<HTMLElement>("#leaving button")];
+        expect(options.map((option) => option.textContent?.trim())).toEqual([
+            "Keep the current mode",
+            "Always on",
+            "Blocked",
+            "Full by morning",
+            "Price only",
+        ]);
+        options[2].click();
+        expect(callService.mock.calls).toEqual([["select", "select_option", { option: "blocked" }, { entity_id: "select.leaving" }]]);
     });
 
     it("offers no modes or settings and draws no limit while control is off", async () => {
-        const changes = { entities: { ...base.entities, enabled: "switch.enabled" }, forecast: true, prices: quarterPrices(9, 4) };
+        const changes = { entities: { ...base.entities, enabled: "switch.enabled" }, forecast: true, prices: quarterPrices(8.5, 9, 4) };
         const on = await mount({}, { "switch.enabled": "on" }, changes);
-        expect(find(on.card, "line.limit")).not.toBeNull();
-        expect(find(on.card, ".setting .gear")).not.toBeNull();
+        expect(find(on.card, "path.limit")).not.toBeNull();
+        expect(find(on.card, ".setting .edit")).not.toBeNull();
         const { card, callService } = await mount({}, { "switch.enabled": "off", "sensor.status": "off" }, changes);
-        expect(find(card, "line.limit")).toBeNull();
-        expect(find(card, ".setting .gear")).toBeNull();
+        expect(find(card, "path.limit")).toBeNull();
+        expect(find(card, ".setting .edit")).toBeNull();
         const modes = [...card.renderRoot.querySelectorAll<HTMLButtonElement>(".modes button")];
-        expect(modes.map((button) => button.disabled)).toEqual([true, true, true, true]);
+        expect(modes.map((button) => button.disabled)).toEqual([true, true, true]);
         modes[1].click();
         expect(callService).not.toHaveBeenCalled();
     });
@@ -405,58 +520,13 @@ describe("the card", () => {
         expect(callService.mock.calls).toEqual([["select", "select_option", { option: "always" }, { entity_id: "select.mode" }]]);
     });
 
-    it("steps from the number just chosen, before its entity has it", async () => {
-        const { card, callService } = await mount();
-        await openSettings(card);
-        const plus = () => card.renderRoot.querySelectorAll<HTMLElement>(".stepper button")[1];
-        plus().click();
-        await card.updateComplete;
-        plus().click();
-        expect(callService.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ value: 9 }, { value: 9.5 }]);
-    });
-
-    it("greys out a target that waits for a charge and says why", async () => {
-        const { card } = await mount({}, { "select.mode": "scheduled" });
-        await openSettings(card);
-        expect(find(card, 'option[value="percent"]')?.hasAttribute("disabled")).toBe(true);
-        expect(find(card, 'option[value="time"]')?.hasAttribute("disabled")).toBe(false);
-        expect(find(card, ".note")?.textContent).toContain("one charge needed");
-    });
-
-    it("explains the mode as it is set", async () => {
-        const said = async (states: Record<string, string>, changes: Partial<Charger> = {}) =>
-            find((await mount({}, states, changes)).card, ".setting span")?.title;
-        expect(await said({})).toBe("The car charges when the price of electricity is under 8.5 c/kWh.");
-        expect(await said({ "select.mode": "always" })).toBe("Charging is always on, whatever the price of electricity.");
-        const ready = { "select.mode": "scheduled", "select.target": "time" };
-        expect(await said({ ...ready, "select.after": "price" }, { forecast: true })).toBe(
-            "The car is charged at the cheapest times for 2 h in all, so that charging is done by 7:00 AM, after which the mode changes to By price.",
-        );
-        expect(await said({ ...ready, "select.target": "percent" })).toBe(
-            "The car is charged so that the battery level is 80 % by 7:00 AM.",
-        );
-    });
-
-    it("says the mode in a few words", async () => {
-        const said = async (states: Record<string, string>, cap = false) => {
-            const entities = {
-                ...base.entities,
-                ...(cap ? limited : {}),
-                after_always: "select.always",
-            };
-            const all = { "number.cap": "30", "switch.cap": "on", "select.always": "stay", ...states };
-            return find((await mount({}, all, { entities })).card, ".setting span")?.textContent;
+    it("says what always on and blocked do, with nothing to edit", async () => {
+        const said = async (mode: string) => {
+            const { card } = await mount({}, { "select.mode": mode });
+            return [find(card, ".setting span")?.textContent, find(card, ".setting .edit")];
         };
-        expect(await said({})).toBe("Under 8.5 c/kWh");
-        expect(await said({ "select.mode": "always" })).toBe("Whatever the price");
-        expect(await said({ "select.mode": "always", "select.always": "price" }, true)).toBe("Whatever the price, until the car leaves");
-        expect(await said({ "select.mode": "blocked" })).toBe("Until further notice");
-        expect(await said({ "select.mode": "scheduled" }, true)).toBe("80 % by 7:00 AM, under 30 c/kWh");
-    });
-
-    it("has no settings to open in a mode without any", async () => {
-        const { card } = await mount({}, { "select.mode": "always" });
-        expect(find(card, ".gear")).toBeNull();
+        expect(await said("always")).toEqual(["Charges at any price", null]);
+        expect(await said("blocked")).toEqual(["The car isn't charged", null]);
     });
 
     it("keeps the plan's line when a mode plans nothing", async () => {
@@ -472,15 +542,9 @@ describe("the card", () => {
         expect(await line("not_plugged")).toBe("–");
     });
 
-    it("says that the scheduled mode stays", async () => {
-        const { card } = await mount({}, { "select.mode": "scheduled" });
-        await openSettings(card);
-        expect(find(card, 'option[value="stay"]')?.textContent?.trim()).toBe("Stays scheduled");
-    });
-
     it("shows no price anywhere without one", async () => {
         const last = { ...session, cost: null };
-        const { card } = await mount({ history: "card" }, {}, { price_kind: "none", price_unit: null, last_session: last });
+        const { card } = await mount({ history: "card" }, {}, { price_kind: "none", price_unit: null, last_session: last, programs: [] });
         await vi.waitFor(() => expect(find(card, ".day")).not.toBeNull());
         expect(find(card, "ha-card")?.textContent).not.toMatch(/€|price:|Average price|Cost|cost/);
     });

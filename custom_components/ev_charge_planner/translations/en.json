@@ -1,4 +1,8 @@
 {
+  "common": {
+    "price_program": "By price",
+    "night_program": "At night"
+  },
   "config": {
     "step": {
       "user": {
@@ -117,7 +121,7 @@
         "data_description": {
           "charging_power": "The power the car really charges at. It is often less than the charger's maximum.",
           "learn": "The charging power is calculated from earlier charges, and replaces the value above once there are some. Needs the charger's power or energy.",
-          "shortest_run": "Keeps scheduled charging from being split into pieces shorter than this",
+          "shortest_run": "Keeps planned charging from being split into pieces shorter than this",
           "margin": "How long before the ready-by time charging should be done",
           "safe_start": "The time when the car may charge even if the electricity price isn't known. If you leave the times empty, the car doesn't charge without a price. If the times are the same, it may charge all day."
         }
@@ -256,7 +260,7 @@
         "data_description": {
           "charging_power": "The power the car really charges at. It is often less than the charger's maximum.",
           "learn": "The charging power is calculated from earlier charges, and replaces the value above once there are some. Needs the charger's power or energy.",
-          "shortest_run": "Keeps scheduled charging from being split into pieces shorter than this",
+          "shortest_run": "Keeps planned charging from being split into pieces shorter than this",
           "margin": "How long before the ready-by time charging should be done",
           "safe_start": "The time when the car may charge even if the electricity price isn't known. If you leave the times empty, the car doesn't charge without a price. If the times are the same, it may charge all day."
         }
@@ -296,89 +300,26 @@
       "mode": {
         "name": "Charging mode",
         "state": {
-          "price": "By price",
-          "always": "Always on",
-          "blocked": "Blocked",
-          "scheduled": "Scheduled"
-        }
-      },
-      "schedule": {
-        "name": "Schedule type",
-        "state": {
-          "ready_by": "Ready by a time",
-          "window": "Charge between times"
-        }
-      },
-      "target": {
-        "name": "Charging target",
-        "state": {
-          "percent": "Battery level",
-          "energy": "Charged energy",
-          "time": "Charging time"
-        }
-      },
-      "after_scheduled": {
-        "name": "Mode after the schedule",
-        "state": {
-          "stay": "Scheduled",
-          "price": "By price",
+          "program": "Program",
           "always": "Always on",
           "blocked": "Blocked"
         }
       },
-      "after_always": {
-        "name": "Always on when the car leaves",
-        "state": {
-          "stay": "Always on",
-          "price": "By price",
-          "blocked": "Blocked",
-          "scheduled": "Scheduled"
-        }
+      "program": {
+        "name": "Charging program"
       },
-      "after_blocked": {
-        "name": "Blocked when the car leaves",
+      "leaving": {
+        "name": "When the car leaves",
         "state": {
-          "stay": "Blocked",
-          "price": "By price",
+          "stay": "Keep the current mode",
           "always": "Always on",
-          "scheduled": "Scheduled"
+          "blocked": "Blocked"
         }
-      }
-    },
-    "number": {
-      "limit": {
-        "name": "Price limit"
-      },
-      "schedule_limit": {
-        "name": "Schedule's price limit"
-      },
-      "target_percent": {
-        "name": "Target battery level"
-      },
-      "target_energy": {
-        "name": "Energy to charge"
-      },
-      "target_time": {
-        "name": "Charging time"
       }
     },
     "switch": {
       "enabled": {
         "name": "Charging control"
-      },
-      "schedule_limit_on": {
-        "name": "Schedule's price limit in use"
-      }
-    },
-    "time": {
-      "window_start": {
-        "name": "Charging starts"
-      },
-      "window_end": {
-        "name": "Charging ends"
-      },
-      "ready_by": {
-        "name": "Ready by"
       }
     },
     "binary_sensor": {
@@ -408,7 +349,7 @@
           "blocked": "Blocked",
           "price_too_high": "Too expensive",
           "no_price": "No price",
-          "waiting_for_window": "Waiting",
+          "waiting_for_period": "Waiting",
           "waiting_for_slot": "Waiting",
           "waiting_for_prices": "Awaiting prices",
           "target_reached": "Ready",

@@ -2,7 +2,7 @@ import { css } from "lit";
 
 import { lookDialog, lookHeader, lookLine, lookPlot, lookScroll, lookTip } from "./look";
 import { PLOT_SIDE, plotStyles } from "./plot";
-import { HISTORY_CHART, LIST_LEAST, MESSAGE, PART_GAP, STRIP, TILE, TILE_GAP } from "./size";
+import { HISTORY_CHART, LIST_LEAST, MESSAGE, PART_GAP, TILE, TILE_GAP } from "./size";
 
 export const cardStyles = [
     lookHeader,
@@ -222,7 +222,7 @@ export const cardStyles = [
             min-height: 52px;
         }
         .strip {
-            flex: 1 0 ${STRIP}px;
+            flex: none;
         }
         ha-card.listed > .chart {
             flex-grow: 0;
@@ -241,9 +241,52 @@ export const cardStyles = [
             display: block;
             overflow: visible;
         }
-        /* Side by side without seams. */
-        .strip rect {
-            shape-rendering: crispEdges;
+        .strip .frame {
+            display: block;
+            flex: none;
+        }
+        .strip .axis {
+            margin: 0;
+        }
+        .strip .marked {
+            font-weight: 600;
+            color: var(--primary-text-color);
+        }
+        .strip-bar {
+            position: relative;
+            cursor: crosshair;
+            touch-action: pan-y;
+        }
+        .track {
+            position: relative;
+            height: 14px;
+            border-radius: 7px;
+            overflow: hidden;
+            background: var(--charge-track);
+        }
+        .strip-bar i {
+            position: absolute;
+            top: 0;
+            height: 100%;
+        }
+        .strip-prices {
+            height: 3px;
+            margin-top: 3px;
+            border-radius: 2px;
+        }
+        .strip-bar .moment {
+            top: -3px;
+            height: 20px;
+            width: 2px;
+            margin-left: -1px;
+            border-radius: 1px;
+            background: var(--primary-text-color);
+        }
+        .strip-bar .now {
+            background: var(--primary-color);
+        }
+        .strip .look-tip {
+            bottom: calc(100% + 8px);
         }
         .look-plot line,
         .look-plot path {
@@ -254,9 +297,11 @@ export const cardStyles = [
         }
         .slot.planned {
             fill: var(--charge-color);
+            background: var(--charge-color);
         }
         .slot.charged {
             fill: var(--charged-color);
+            background: var(--charged-color);
         }
         .slot.idle {
             fill: var(--idle-color);
@@ -272,6 +317,8 @@ export const cardStyles = [
             opacity: 0.35;
         }
         .limit {
+            fill: none;
+            vector-effect: non-scaling-stroke;
             stroke: var(--warning-color, #ffa600);
             stroke-width: 1.5;
             stroke-dasharray: 4 4;
@@ -285,26 +332,15 @@ export const cardStyles = [
             stroke-width: 1.5;
             stroke-dasharray: 2 3;
         }
+        .track .idle {
+            background: var(--past-color);
+        }
         .pointed {
             fill: var(--primary-text-color);
+            background: var(--primary-text-color);
             opacity: 0.16;
         }
-        .strip-legend {
-            display: flex;
-            gap: 10px;
-            height: 18px;
-            overflow: hidden;
-            white-space: nowrap;
-            font-size: 11px;
-            line-height: 18px;
-            color: var(--secondary-text-color);
-        }
-        .strip-legend > span {
-            display: flex;
-            align-items: center;
-        }
-        .look-legend i,
-        .strip-legend i {
+        .look-legend i {
             flex: none;
             margin-inline-end: 5px;
         }
@@ -405,8 +441,51 @@ export const cardStyles = [
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .gear {
-            margin-inline-end: -6px;
+        .setting .select {
+            flex: 0 1 auto;
+            padding: 0;
+            overflow: visible;
+        }
+        .setting .about {
+            margin-inline-start: 4px;
+        }
+        .bubble {
+            position: fixed;
+            inset: auto;
+            margin: 0;
+            box-sizing: border-box;
+            overflow-y: auto;
+            padding: 10px 12px;
+            border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+            border-radius: 10px;
+            background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
+            color: var(--primary-text-color);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            font-size: 13px;
+            line-height: 18px;
+        }
+        .bubble div {
+            margin-top: 6px;
+        }
+        .bubble span {
+            display: block;
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .bubble > button {
+            display: block;
+            width: calc(100% + 12px);
+            margin-inline: -6px;
+            padding: 7px 6px;
+            border-radius: 6px;
+            text-align: start;
+        }
+        .bubble > span + button {
+            margin-top: 4px;
+        }
+        .bubble > button.on {
+            color: var(--primary-color);
         }
 
         /* The figures */
@@ -729,11 +808,6 @@ export const cardStyles = [
         .popup-content > .history {
             flex: 0 1 auto;
         }
-        .explanation {
-            font-size: 12px;
-            line-height: 16px;
-            color: var(--secondary-text-color);
-        }
         .row {
             display: flex;
             flex-wrap: wrap;
@@ -747,6 +821,10 @@ export const cardStyles = [
         .row > span:first-child {
             flex: 1;
             color: var(--secondary-text-color);
+        }
+        /* A control too wide to be beside its name is under it, still at the end. */
+        .row > :last-child {
+            margin-inline-start: auto;
         }
         .row + .row {
             border-top: 1px solid var(--charge-track);
@@ -792,7 +870,8 @@ export const cardStyles = [
             border-radius: 14px;
         }
         select,
-        input[type="time"] {
+        input[type="time"],
+        input[type="text"] {
             max-width: 100%;
             box-sizing: border-box;
             height: 32px;
@@ -838,9 +917,29 @@ export const cardStyles = [
             align-items: center;
             gap: 4px;
         }
-        .stepper b {
-            min-width: 64px;
-            text-align: center;
+        /* The number and its unit in one field, as wide as a price needs. */
+        .stepper label {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            box-sizing: border-box;
+            height: 32px;
+            padding: 0 8px;
+            border: 1px solid var(--divider-color);
+            border-radius: 8px;
+            cursor: text;
+        }
+        .stepper label:focus-within {
+            border-color: var(--primary-color);
+        }
+        .stepper input[type="text"] {
+            width: 38px;
+            height: auto;
+            padding: 0;
+            border: 0;
+            outline: none;
+            background: none;
+            text-align: end;
             font-variant-numeric: tabular-nums;
         }
         .stepper small {
@@ -861,13 +960,223 @@ export const cardStyles = [
             opacity: 0.4;
         }
         .take {
-            align-self: flex-end;
+            flex: none;
             height: 32px;
             padding: 0 16px;
             border-radius: 999px;
             background: var(--primary-color);
             color: var(--text-primary-color, #fff);
             font-size: 13px;
+        }
+        .take:disabled,
+        .link:disabled {
+            opacity: 0.4;
+        }
+
+        /* The programs. As high as the dialog lets them be, not as a card in its cell. */
+        ev-charge-programs {
+            height: auto;
+        }
+        .body {
+            --look-pad: 16px;
+            flex: 0 1 auto !important;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .body > * {
+            flex: none;
+        }
+        .body > .row {
+            padding: 0;
+            min-height: 36px;
+            border: 0;
+        }
+        .row input[type="text"] {
+            min-width: 0;
+        }
+        .row > input[type="text"] {
+            flex: 0 1 210px;
+        }
+        .back {
+            margin-inline: -6px 2px;
+        }
+        .link {
+            display: flex;
+            align-items: center;
+            align-self: flex-start;
+            gap: 4px;
+            height: 32px;
+            margin-inline-start: -8px;
+            padding: 0 10px 0 8px;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--primary-color);
+            --mdc-icon-size: 18px;
+        }
+        .link.remove {
+            padding-inline-start: 10px;
+            color: var(--error-color, #db4437);
+        }
+        .foot {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .wrong {
+            flex: 1;
+            min-width: 0;
+            text-align: end;
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--error-color, #db4437);
+        }
+        .listing {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 4px 0;
+            text-align: start;
+            font-size: 13px;
+            line-height: 18px;
+            --mdc-icon-size: 20px;
+        }
+        .listing + .listing {
+            padding-top: 12px;
+            border-top: 1px solid var(--charge-track);
+        }
+        .listing > span,
+        .summary > span {
+            flex: 1;
+            min-width: 0;
+        }
+        .listing small,
+        .summary small {
+            display: block;
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .listing em {
+            font-size: 12px;
+            font-style: normal;
+            color: var(--primary-color);
+        }
+        .listing ha-icon,
+        .summary ha-icon {
+            flex: none;
+            color: var(--secondary-text-color);
+        }
+        .period {
+            padding: 0 12px;
+            border: 1px solid var(--divider-color);
+            border-radius: 10px;
+        }
+        .summary {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 8px 0;
+            text-align: start;
+            font-size: 13px;
+            line-height: 18px;
+            --mdc-icon-size: 20px;
+        }
+        .summary i {
+            flex: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .fields {
+            border-top: 1px solid var(--charge-track);
+            padding-bottom: 6px;
+        }
+        .period > .row > b {
+            flex: 1;
+        }
+        /* As wide as its words, which differ in length. */
+        .period > .row .segments {
+            flex: 0 1 auto;
+        }
+        .period > .row .segment {
+            flex: 1 1 auto;
+            padding: 0 10px;
+        }
+        .clocks {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .week-days {
+            display: flex;
+            gap: 4px;
+        }
+        .week-days button {
+            box-sizing: border-box;
+            min-width: 30px;
+            height: 28px;
+            padding: 0 4px;
+            border: 1px solid var(--divider-color);
+            border-radius: 14px;
+            font-size: 12px;
+            color: var(--secondary-text-color);
+        }
+        .week-days .on {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+        }
+        .kind-ready {
+            background: var(--primary-color);
+        }
+        .kind-price {
+            background: var(--warning-color, #ffa600);
+        }
+        .kind-always {
+            background: var(--success-color, #43a047);
+        }
+        .kind-none {
+            background: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+        }
+        .week {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            align-items: center;
+            gap: 3px 8px;
+            font-size: 11px;
+            line-height: 14px;
+            color: var(--secondary-text-color);
+        }
+        .day-strip {
+            position: relative;
+            height: 12px;
+            border-radius: 4px;
+            overflow: hidden;
+            background: var(--charge-track);
+        }
+        .day-strip i {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+        }
+        .hours {
+            position: relative;
+            height: 14px;
+        }
+        .hours span {
+            position: absolute;
+            transform: translateX(-50%);
+        }
+        .hours span:first-child {
+            transform: none;
+        }
+        .hours span:last-child {
+            transform: translateX(-100%);
         }
 
         /* A tap would leave it on. */
@@ -892,7 +1201,17 @@ export const cardStyles = [
             input[type="time"]:hover {
                 border-color: var(--secondary-text-color);
             }
-            .take:hover {
+            .bubble > button:hover {
+                background: var(--charge-lit);
+            }
+            .link:not(:disabled):hover {
+                background: color-mix(in srgb, currentColor 12%, transparent);
+            }
+            .listing:hover b,
+            .summary:hover b {
+                color: var(--primary-color);
+            }
+            .take:not(:disabled):hover {
                 filter: brightness(1.1);
             }
         }

@@ -3,8 +3,8 @@ var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc(target, key) : target;
-  for (var i5 = decorators.length - 1, decorator; i5 >= 0; i5--)
-    if (decorator = decorators[i5])
+  for (var i6 = decorators.length - 1, decorator; i6 >= 0; i6--)
+    if (decorator = decorators[i6])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp(target, key, result);
   return result;
@@ -16,44 +16,44 @@ var e = t.ShadowRoot && (void 0 === t.ShadyCSS || t.ShadyCSS.nativeShadow) && "a
 var s = /* @__PURE__ */ Symbol();
 var o = /* @__PURE__ */ new WeakMap();
 var n = class {
-  constructor(t3, e5, o6) {
+  constructor(t5, e6, o6) {
     if (this._$cssResult$ = true, o6 !== s) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
-    this.cssText = t3, this.t = e5;
+    this.cssText = t5, this.t = e6;
   }
   get styleSheet() {
-    let t3 = this.o;
+    let t5 = this.o;
     const s4 = this.t;
-    if (e && void 0 === t3) {
-      const e5 = void 0 !== s4 && 1 === s4.length;
-      e5 && (t3 = o.get(s4)), void 0 === t3 && ((this.o = t3 = new CSSStyleSheet()).replaceSync(this.cssText), e5 && o.set(s4, t3));
+    if (e && void 0 === t5) {
+      const e6 = void 0 !== s4 && 1 === s4.length;
+      e6 && (t5 = o.get(s4)), void 0 === t5 && ((this.o = t5 = new CSSStyleSheet()).replaceSync(this.cssText), e6 && o.set(s4, t5));
     }
-    return t3;
+    return t5;
   }
   toString() {
     return this.cssText;
   }
 };
-var r = (t3) => new n("string" == typeof t3 ? t3 : t3 + "", void 0, s);
-var i = (t3, ...e5) => {
-  const o6 = 1 === t3.length ? t3[0] : e5.reduce((e6, s4, o7) => e6 + ((t4) => {
-    if (true === t4._$cssResult$) return t4.cssText;
-    if ("number" == typeof t4) return t4;
-    throw Error("Value passed to 'css' function must be a 'css' function result: " + t4 + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-  })(s4) + t3[o7 + 1], t3[0]);
-  return new n(o6, t3, s);
+var r = (t5) => new n("string" == typeof t5 ? t5 : t5 + "", void 0, s);
+var i = (t5, ...e6) => {
+  const o6 = 1 === t5.length ? t5[0] : e6.reduce((e7, s4, o7) => e7 + ((t6) => {
+    if (true === t6._$cssResult$) return t6.cssText;
+    if ("number" == typeof t6) return t6;
+    throw Error("Value passed to 'css' function must be a 'css' function result: " + t6 + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
+  })(s4) + t5[o7 + 1], t5[0]);
+  return new n(o6, t5, s);
 };
 var S = (s4, o6) => {
-  if (e) s4.adoptedStyleSheets = o6.map((t3) => t3 instanceof CSSStyleSheet ? t3 : t3.styleSheet);
-  else for (const e5 of o6) {
+  if (e) s4.adoptedStyleSheets = o6.map((t5) => t5 instanceof CSSStyleSheet ? t5 : t5.styleSheet);
+  else for (const e6 of o6) {
     const o7 = document.createElement("style"), n5 = t.litNonce;
-    void 0 !== n5 && o7.setAttribute("nonce", n5), o7.textContent = e5.cssText, s4.appendChild(o7);
+    void 0 !== n5 && o7.setAttribute("nonce", n5), o7.textContent = e6.cssText, s4.appendChild(o7);
   }
 };
-var c = e ? (t3) => t3 : (t3) => t3 instanceof CSSStyleSheet ? ((t4) => {
-  let e5 = "";
-  for (const s4 of t4.cssRules) e5 += s4.cssText;
-  return r(e5);
-})(t3) : t3;
+var c = e ? (t5) => t5 : (t5) => t5 instanceof CSSStyleSheet ? ((t6) => {
+  let e6 = "";
+  for (const s4 of t6.cssRules) e6 += s4.cssText;
+  return r(e6);
+})(t5) : t5;
 
 // node_modules/@lit/reactive-element/reactive-element.js
 var { is: i2, defineProperty: e2, getOwnPropertyDescriptor: h, getOwnPropertyNames: r2, getOwnPropertySymbols: o2, getPrototypeOf: n2 } = Object;
@@ -61,169 +61,169 @@ var a = globalThis;
 var c2 = a.trustedTypes;
 var l = c2 ? c2.emptyScript : "";
 var p = a.reactiveElementPolyfillSupport;
-var d = (t3, s4) => t3;
-var u = { toAttribute(t3, s4) {
+var d = (t5, s4) => t5;
+var u = { toAttribute(t5, s4) {
   switch (s4) {
     case Boolean:
-      t3 = t3 ? l : null;
+      t5 = t5 ? l : null;
       break;
     case Object:
     case Array:
-      t3 = null == t3 ? t3 : JSON.stringify(t3);
+      t5 = null == t5 ? t5 : JSON.stringify(t5);
   }
-  return t3;
-}, fromAttribute(t3, s4) {
-  let i5 = t3;
+  return t5;
+}, fromAttribute(t5, s4) {
+  let i6 = t5;
   switch (s4) {
     case Boolean:
-      i5 = null !== t3;
+      i6 = null !== t5;
       break;
     case Number:
-      i5 = null === t3 ? null : Number(t3);
+      i6 = null === t5 ? null : Number(t5);
       break;
     case Object:
     case Array:
       try {
-        i5 = JSON.parse(t3);
-      } catch (t4) {
-        i5 = null;
+        i6 = JSON.parse(t5);
+      } catch (t6) {
+        i6 = null;
       }
   }
-  return i5;
+  return i6;
 } };
-var f = (t3, s4) => !i2(t3, s4);
+var f = (t5, s4) => !i2(t5, s4);
 var b = { attribute: true, type: String, converter: u, reflect: false, useDefault: false, hasChanged: f };
 Symbol.metadata ?? (Symbol.metadata = /* @__PURE__ */ Symbol("metadata")), a.litPropertyMetadata ?? (a.litPropertyMetadata = /* @__PURE__ */ new WeakMap());
 var y = class extends HTMLElement {
-  static addInitializer(t3) {
-    this._$Ei(), (this.l ?? (this.l = [])).push(t3);
+  static addInitializer(t5) {
+    this._$Ei(), (this.l ?? (this.l = [])).push(t5);
   }
   static get observedAttributes() {
     return this.finalize(), this._$Eh && [...this._$Eh.keys()];
   }
-  static createProperty(t3, s4 = b) {
-    if (s4.state && (s4.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t3) && ((s4 = Object.create(s4)).wrapped = true), this.elementProperties.set(t3, s4), !s4.noAccessor) {
-      const i5 = /* @__PURE__ */ Symbol(), h3 = this.getPropertyDescriptor(t3, i5, s4);
-      void 0 !== h3 && e2(this.prototype, t3, h3);
+  static createProperty(t5, s4 = b) {
+    if (s4.state && (s4.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t5) && ((s4 = Object.create(s4)).wrapped = true), this.elementProperties.set(t5, s4), !s4.noAccessor) {
+      const i6 = /* @__PURE__ */ Symbol(), h3 = this.getPropertyDescriptor(t5, i6, s4);
+      void 0 !== h3 && e2(this.prototype, t5, h3);
     }
   }
-  static getPropertyDescriptor(t3, s4, i5) {
-    const { get: e5, set: r6 } = h(this.prototype, t3) ?? { get() {
+  static getPropertyDescriptor(t5, s4, i6) {
+    const { get: e6, set: r7 } = h(this.prototype, t5) ?? { get() {
       return this[s4];
-    }, set(t4) {
-      this[s4] = t4;
+    }, set(t6) {
+      this[s4] = t6;
     } };
-    return { get: e5, set(s5) {
-      const h3 = e5?.call(this);
-      r6?.call(this, s5), this.requestUpdate(t3, h3, i5);
+    return { get: e6, set(s5) {
+      const h3 = e6?.call(this);
+      r7?.call(this, s5), this.requestUpdate(t5, h3, i6);
     }, configurable: true, enumerable: true };
   }
-  static getPropertyOptions(t3) {
-    return this.elementProperties.get(t3) ?? b;
+  static getPropertyOptions(t5) {
+    return this.elementProperties.get(t5) ?? b;
   }
   static _$Ei() {
     if (this.hasOwnProperty(d("elementProperties"))) return;
-    const t3 = n2(this);
-    t3.finalize(), void 0 !== t3.l && (this.l = [...t3.l]), this.elementProperties = new Map(t3.elementProperties);
+    const t5 = n2(this);
+    t5.finalize(), void 0 !== t5.l && (this.l = [...t5.l]), this.elementProperties = new Map(t5.elementProperties);
   }
   static finalize() {
     if (this.hasOwnProperty(d("finalized"))) return;
     if (this.finalized = true, this._$Ei(), this.hasOwnProperty(d("properties"))) {
-      const t4 = this.properties, s4 = [...r2(t4), ...o2(t4)];
-      for (const i5 of s4) this.createProperty(i5, t4[i5]);
+      const t6 = this.properties, s4 = [...r2(t6), ...o2(t6)];
+      for (const i6 of s4) this.createProperty(i6, t6[i6]);
     }
-    const t3 = this[Symbol.metadata];
-    if (null !== t3) {
-      const s4 = litPropertyMetadata.get(t3);
-      if (void 0 !== s4) for (const [t4, i5] of s4) this.elementProperties.set(t4, i5);
+    const t5 = this[Symbol.metadata];
+    if (null !== t5) {
+      const s4 = litPropertyMetadata.get(t5);
+      if (void 0 !== s4) for (const [t6, i6] of s4) this.elementProperties.set(t6, i6);
     }
     this._$Eh = /* @__PURE__ */ new Map();
-    for (const [t4, s4] of this.elementProperties) {
-      const i5 = this._$Eu(t4, s4);
-      void 0 !== i5 && this._$Eh.set(i5, t4);
+    for (const [t6, s4] of this.elementProperties) {
+      const i6 = this._$Eu(t6, s4);
+      void 0 !== i6 && this._$Eh.set(i6, t6);
     }
     this.elementStyles = this.finalizeStyles(this.styles);
   }
   static finalizeStyles(s4) {
-    const i5 = [];
+    const i6 = [];
     if (Array.isArray(s4)) {
-      const e5 = new Set(s4.flat(1 / 0).reverse());
-      for (const s5 of e5) i5.unshift(c(s5));
-    } else void 0 !== s4 && i5.push(c(s4));
-    return i5;
+      const e6 = new Set(s4.flat(1 / 0).reverse());
+      for (const s5 of e6) i6.unshift(c(s5));
+    } else void 0 !== s4 && i6.push(c(s4));
+    return i6;
   }
-  static _$Eu(t3, s4) {
-    const i5 = s4.attribute;
-    return false === i5 ? void 0 : "string" == typeof i5 ? i5 : "string" == typeof t3 ? t3.toLowerCase() : void 0;
+  static _$Eu(t5, s4) {
+    const i6 = s4.attribute;
+    return false === i6 ? void 0 : "string" == typeof i6 ? i6 : "string" == typeof t5 ? t5.toLowerCase() : void 0;
   }
   constructor() {
     super(), this._$Ep = void 0, this.isUpdatePending = false, this.hasUpdated = false, this._$Em = null, this._$Ev();
   }
   _$Ev() {
-    this._$ES = new Promise((t3) => this.enableUpdating = t3), this._$AL = /* @__PURE__ */ new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach((t3) => t3(this));
+    this._$ES = new Promise((t5) => this.enableUpdating = t5), this._$AL = /* @__PURE__ */ new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach((t5) => t5(this));
   }
-  addController(t3) {
-    (this._$EO ?? (this._$EO = /* @__PURE__ */ new Set())).add(t3), void 0 !== this.renderRoot && this.isConnected && t3.hostConnected?.();
+  addController(t5) {
+    (this._$EO ?? (this._$EO = /* @__PURE__ */ new Set())).add(t5), void 0 !== this.renderRoot && this.isConnected && t5.hostConnected?.();
   }
-  removeController(t3) {
-    this._$EO?.delete(t3);
+  removeController(t5) {
+    this._$EO?.delete(t5);
   }
   _$E_() {
-    const t3 = /* @__PURE__ */ new Map(), s4 = this.constructor.elementProperties;
-    for (const i5 of s4.keys()) this.hasOwnProperty(i5) && (t3.set(i5, this[i5]), delete this[i5]);
-    t3.size > 0 && (this._$Ep = t3);
+    const t5 = /* @__PURE__ */ new Map(), s4 = this.constructor.elementProperties;
+    for (const i6 of s4.keys()) this.hasOwnProperty(i6) && (t5.set(i6, this[i6]), delete this[i6]);
+    t5.size > 0 && (this._$Ep = t5);
   }
   createRenderRoot() {
-    const t3 = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return S(t3, this.constructor.elementStyles), t3;
+    const t5 = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
+    return S(t5, this.constructor.elementStyles), t5;
   }
   connectedCallback() {
-    this.renderRoot ?? (this.renderRoot = this.createRenderRoot()), this.enableUpdating(true), this._$EO?.forEach((t3) => t3.hostConnected?.());
+    this.renderRoot ?? (this.renderRoot = this.createRenderRoot()), this.enableUpdating(true), this._$EO?.forEach((t5) => t5.hostConnected?.());
   }
-  enableUpdating(t3) {
+  enableUpdating(t5) {
   }
   disconnectedCallback() {
-    this._$EO?.forEach((t3) => t3.hostDisconnected?.());
+    this._$EO?.forEach((t5) => t5.hostDisconnected?.());
   }
-  attributeChangedCallback(t3, s4, i5) {
-    this._$AK(t3, i5);
+  attributeChangedCallback(t5, s4, i6) {
+    this._$AK(t5, i6);
   }
-  _$ET(t3, s4) {
-    const i5 = this.constructor.elementProperties.get(t3), e5 = this.constructor._$Eu(t3, i5);
-    if (void 0 !== e5 && true === i5.reflect) {
-      const h3 = (void 0 !== i5.converter?.toAttribute ? i5.converter : u).toAttribute(s4, i5.type);
-      this._$Em = t3, null == h3 ? this.removeAttribute(e5) : this.setAttribute(e5, h3), this._$Em = null;
+  _$ET(t5, s4) {
+    const i6 = this.constructor.elementProperties.get(t5), e6 = this.constructor._$Eu(t5, i6);
+    if (void 0 !== e6 && true === i6.reflect) {
+      const h3 = (void 0 !== i6.converter?.toAttribute ? i6.converter : u).toAttribute(s4, i6.type);
+      this._$Em = t5, null == h3 ? this.removeAttribute(e6) : this.setAttribute(e6, h3), this._$Em = null;
     }
   }
-  _$AK(t3, s4) {
-    const i5 = this.constructor, e5 = i5._$Eh.get(t3);
-    if (void 0 !== e5 && this._$Em !== e5) {
-      const t4 = i5.getPropertyOptions(e5), h3 = "function" == typeof t4.converter ? { fromAttribute: t4.converter } : void 0 !== t4.converter?.fromAttribute ? t4.converter : u;
-      this._$Em = e5;
-      const r6 = h3.fromAttribute(s4, t4.type);
-      this[e5] = r6 ?? this._$Ej?.get(e5) ?? r6, this._$Em = null;
+  _$AK(t5, s4) {
+    const i6 = this.constructor, e6 = i6._$Eh.get(t5);
+    if (void 0 !== e6 && this._$Em !== e6) {
+      const t6 = i6.getPropertyOptions(e6), h3 = "function" == typeof t6.converter ? { fromAttribute: t6.converter } : void 0 !== t6.converter?.fromAttribute ? t6.converter : u;
+      this._$Em = e6;
+      const r7 = h3.fromAttribute(s4, t6.type);
+      this[e6] = r7 ?? this._$Ej?.get(e6) ?? r7, this._$Em = null;
     }
   }
-  requestUpdate(t3, s4, i5, e5 = false, h3) {
-    if (void 0 !== t3) {
-      const r6 = this.constructor;
-      if (false === e5 && (h3 = this[t3]), i5 ?? (i5 = r6.getPropertyOptions(t3)), !((i5.hasChanged ?? f)(h3, s4) || i5.useDefault && i5.reflect && h3 === this._$Ej?.get(t3) && !this.hasAttribute(r6._$Eu(t3, i5)))) return;
-      this.C(t3, s4, i5);
+  requestUpdate(t5, s4, i6, e6 = false, h3) {
+    if (void 0 !== t5) {
+      const r7 = this.constructor;
+      if (false === e6 && (h3 = this[t5]), i6 ?? (i6 = r7.getPropertyOptions(t5)), !((i6.hasChanged ?? f)(h3, s4) || i6.useDefault && i6.reflect && h3 === this._$Ej?.get(t5) && !this.hasAttribute(r7._$Eu(t5, i6)))) return;
+      this.C(t5, s4, i6);
     }
     false === this.isUpdatePending && (this._$ES = this._$EP());
   }
-  C(t3, s4, { useDefault: i5, reflect: e5, wrapped: h3 }, r6) {
-    i5 && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(t3) && (this._$Ej.set(t3, r6 ?? s4 ?? this[t3]), true !== h3 || void 0 !== r6) || (this._$AL.has(t3) || (this.hasUpdated || i5 || (s4 = void 0), this._$AL.set(t3, s4)), true === e5 && this._$Em !== t3 && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(t3));
+  C(t5, s4, { useDefault: i6, reflect: e6, wrapped: h3 }, r7) {
+    i6 && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(t5) && (this._$Ej.set(t5, r7 ?? s4 ?? this[t5]), true !== h3 || void 0 !== r7) || (this._$AL.has(t5) || (this.hasUpdated || i6 || (s4 = void 0), this._$AL.set(t5, s4)), true === e6 && this._$Em !== t5 && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(t5));
   }
   async _$EP() {
     this.isUpdatePending = true;
     try {
       await this._$ES;
-    } catch (t4) {
-      Promise.reject(t4);
+    } catch (t6) {
+      Promise.reject(t6);
     }
-    const t3 = this.scheduleUpdate();
-    return null != t3 && await t3, !this.isUpdatePending;
+    const t5 = this.scheduleUpdate();
+    return null != t5 && await t5, !this.isUpdatePending;
   }
   scheduleUpdate() {
     return this.performUpdate();
@@ -232,28 +232,28 @@ var y = class extends HTMLElement {
     if (!this.isUpdatePending) return;
     if (!this.hasUpdated) {
       if (this.renderRoot ?? (this.renderRoot = this.createRenderRoot()), this._$Ep) {
-        for (const [t5, s5] of this._$Ep) this[t5] = s5;
+        for (const [t7, s5] of this._$Ep) this[t7] = s5;
         this._$Ep = void 0;
       }
-      const t4 = this.constructor.elementProperties;
-      if (t4.size > 0) for (const [s5, i5] of t4) {
-        const { wrapped: t5 } = i5, e5 = this[s5];
-        true !== t5 || this._$AL.has(s5) || void 0 === e5 || this.C(s5, void 0, i5, e5);
+      const t6 = this.constructor.elementProperties;
+      if (t6.size > 0) for (const [s5, i6] of t6) {
+        const { wrapped: t7 } = i6, e6 = this[s5];
+        true !== t7 || this._$AL.has(s5) || void 0 === e6 || this.C(s5, void 0, i6, e6);
       }
     }
-    let t3 = false;
+    let t5 = false;
     const s4 = this._$AL;
     try {
-      t3 = this.shouldUpdate(s4), t3 ? (this.willUpdate(s4), this._$EO?.forEach((t4) => t4.hostUpdate?.()), this.update(s4)) : this._$EM();
+      t5 = this.shouldUpdate(s4), t5 ? (this.willUpdate(s4), this._$EO?.forEach((t6) => t6.hostUpdate?.()), this.update(s4)) : this._$EM();
     } catch (s5) {
-      throw t3 = false, this._$EM(), s5;
+      throw t5 = false, this._$EM(), s5;
     }
-    t3 && this._$AE(s4);
+    t5 && this._$AE(s4);
   }
-  willUpdate(t3) {
+  willUpdate(t5) {
   }
-  _$AE(t3) {
-    this._$EO?.forEach((t4) => t4.hostUpdated?.()), this.hasUpdated || (this.hasUpdated = true, this.firstUpdated(t3)), this.updated(t3);
+  _$AE(t5) {
+    this._$EO?.forEach((t6) => t6.hostUpdated?.()), this.hasUpdated || (this.hasUpdated = true, this.firstUpdated(t5)), this.updated(t5);
   }
   _$EM() {
     this._$AL = /* @__PURE__ */ new Map(), this.isUpdatePending = false;
@@ -264,33 +264,33 @@ var y = class extends HTMLElement {
   getUpdateComplete() {
     return this._$ES;
   }
-  shouldUpdate(t3) {
+  shouldUpdate(t5) {
     return true;
   }
-  update(t3) {
-    this._$Eq && (this._$Eq = this._$Eq.forEach((t4) => this._$ET(t4, this[t4]))), this._$EM();
+  update(t5) {
+    this._$Eq && (this._$Eq = this._$Eq.forEach((t6) => this._$ET(t6, this[t6]))), this._$EM();
   }
-  updated(t3) {
+  updated(t5) {
   }
-  firstUpdated(t3) {
+  firstUpdated(t5) {
   }
 };
 y.elementStyles = [], y.shadowRootOptions = { mode: "open" }, y[d("elementProperties")] = /* @__PURE__ */ new Map(), y[d("finalized")] = /* @__PURE__ */ new Map(), p?.({ ReactiveElement: y }), (a.reactiveElementVersions ?? (a.reactiveElementVersions = [])).push("2.1.2");
 
 // node_modules/lit-html/lit-html.js
 var t2 = globalThis;
-var i3 = (t3) => t3;
+var i3 = (t5) => t5;
 var s2 = t2.trustedTypes;
-var e3 = s2 ? s2.createPolicy("lit-html", { createHTML: (t3) => t3 }) : void 0;
+var e3 = s2 ? s2.createPolicy("lit-html", { createHTML: (t5) => t5 }) : void 0;
 var h2 = "$lit$";
 var o3 = `lit$${Math.random().toFixed(9).slice(2)}$`;
 var n3 = "?" + o3;
 var r3 = `<${n3}>`;
 var l2 = document;
 var c3 = () => l2.createComment("");
-var a2 = (t3) => null === t3 || "object" != typeof t3 && "function" != typeof t3;
+var a2 = (t5) => null === t5 || "object" != typeof t5 && "function" != typeof t5;
 var u2 = Array.isArray;
-var d2 = (t3) => u2(t3) || "function" == typeof t3?.[Symbol.iterator];
+var d2 = (t5) => u2(t5) || "function" == typeof t5?.[Symbol.iterator];
 var f2 = "[ 	\n\f\r]";
 var v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g;
 var _ = /-->/g;
@@ -300,7 +300,7 @@ var p2 = RegExp(`>|${f2}(?:([^\\s"'>=/]+)(${f2}*=${f2}*(?:[^
 var g = /'/g;
 var $ = /"/g;
 var y2 = /^(?:script|style|textarea|title)$/i;
-var x = (t3) => (i5, ...s4) => ({ _$litType$: t3, strings: i5, values: s4 });
+var x = (t5) => (i6, ...s4) => ({ _$litType$: t5, strings: i6, values: s4 });
 var b2 = x(1);
 var w = x(2);
 var T = x(3);
@@ -308,68 +308,68 @@ var E = /* @__PURE__ */ Symbol.for("lit-noChange");
 var A = /* @__PURE__ */ Symbol.for("lit-nothing");
 var C = /* @__PURE__ */ new WeakMap();
 var P = l2.createTreeWalker(l2, 129);
-function V(t3, i5) {
-  if (!u2(t3) || !t3.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return void 0 !== e3 ? e3.createHTML(i5) : i5;
+function V(t5, i6) {
+  if (!u2(t5) || !t5.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return void 0 !== e3 ? e3.createHTML(i6) : i6;
 }
-var N = (t3, i5) => {
-  const s4 = t3.length - 1, e5 = [];
-  let n5, l3 = 2 === i5 ? "<svg>" : 3 === i5 ? "<math>" : "", c4 = v;
-  for (let i6 = 0; i6 < s4; i6++) {
-    const s5 = t3[i6];
+var N = (t5, i6) => {
+  const s4 = t5.length - 1, e6 = [];
+  let n5, l4 = 2 === i6 ? "<svg>" : 3 === i6 ? "<math>" : "", c4 = v;
+  for (let i7 = 0; i7 < s4; i7++) {
+    const s5 = t5[i7];
     let a3, u3, d3 = -1, f3 = 0;
     for (; f3 < s5.length && (c4.lastIndex = f3, u3 = c4.exec(s5), null !== u3); ) f3 = c4.lastIndex, c4 === v ? "!--" === u3[1] ? c4 = _ : void 0 !== u3[1] ? c4 = m : void 0 !== u3[2] ? (y2.test(u3[2]) && (n5 = RegExp("</" + u3[2], "g")), c4 = p2) : void 0 !== u3[3] && (c4 = p2) : c4 === p2 ? ">" === u3[0] ? (c4 = n5 ?? v, d3 = -1) : void 0 === u3[1] ? d3 = -2 : (d3 = c4.lastIndex - u3[2].length, a3 = u3[1], c4 = void 0 === u3[3] ? p2 : '"' === u3[3] ? $ : g) : c4 === $ || c4 === g ? c4 = p2 : c4 === _ || c4 === m ? c4 = v : (c4 = p2, n5 = void 0);
-    const x2 = c4 === p2 && t3[i6 + 1].startsWith("/>") ? " " : "";
-    l3 += c4 === v ? s5 + r3 : d3 >= 0 ? (e5.push(a3), s5.slice(0, d3) + h2 + s5.slice(d3) + o3 + x2) : s5 + o3 + (-2 === d3 ? i6 : x2);
+    const x2 = c4 === p2 && t5[i7 + 1].startsWith("/>") ? " " : "";
+    l4 += c4 === v ? s5 + r3 : d3 >= 0 ? (e6.push(a3), s5.slice(0, d3) + h2 + s5.slice(d3) + o3 + x2) : s5 + o3 + (-2 === d3 ? i7 : x2);
   }
-  return [V(t3, l3 + (t3[s4] || "<?>") + (2 === i5 ? "</svg>" : 3 === i5 ? "</math>" : "")), e5];
+  return [V(t5, l4 + (t5[s4] || "<?>") + (2 === i6 ? "</svg>" : 3 === i6 ? "</math>" : "")), e6];
 };
 var S2 = class _S {
-  constructor({ strings: t3, _$litType$: i5 }, e5) {
-    let r6;
+  constructor({ strings: t5, _$litType$: i6 }, e6) {
+    let r7;
     this.parts = [];
-    let l3 = 0, a3 = 0;
-    const u3 = t3.length - 1, d3 = this.parts, [f3, v2] = N(t3, i5);
-    if (this.el = _S.createElement(f3, e5), P.currentNode = this.el.content, 2 === i5 || 3 === i5) {
-      const t4 = this.el.content.firstChild;
-      t4.replaceWith(...t4.childNodes);
+    let l4 = 0, a3 = 0;
+    const u3 = t5.length - 1, d3 = this.parts, [f3, v2] = N(t5, i6);
+    if (this.el = _S.createElement(f3, e6), P.currentNode = this.el.content, 2 === i6 || 3 === i6) {
+      const t6 = this.el.content.firstChild;
+      t6.replaceWith(...t6.childNodes);
     }
-    for (; null !== (r6 = P.nextNode()) && d3.length < u3; ) {
-      if (1 === r6.nodeType) {
-        if (r6.hasAttributes()) for (const t4 of r6.getAttributeNames()) if (t4.endsWith(h2)) {
-          const i6 = v2[a3++], s4 = r6.getAttribute(t4).split(o3), e6 = /([.?@])?(.*)/.exec(i6);
-          d3.push({ type: 1, index: l3, name: e6[2], strings: s4, ctor: "." === e6[1] ? I : "?" === e6[1] ? L : "@" === e6[1] ? z : H }), r6.removeAttribute(t4);
-        } else t4.startsWith(o3) && (d3.push({ type: 6, index: l3 }), r6.removeAttribute(t4));
-        if (y2.test(r6.tagName)) {
-          const t4 = r6.textContent.split(o3), i6 = t4.length - 1;
-          if (i6 > 0) {
-            r6.textContent = s2 ? s2.emptyScript : "";
-            for (let s4 = 0; s4 < i6; s4++) r6.append(t4[s4], c3()), P.nextNode(), d3.push({ type: 2, index: ++l3 });
-            r6.append(t4[i6], c3());
+    for (; null !== (r7 = P.nextNode()) && d3.length < u3; ) {
+      if (1 === r7.nodeType) {
+        if (r7.hasAttributes()) for (const t6 of r7.getAttributeNames()) if (t6.endsWith(h2)) {
+          const i7 = v2[a3++], s4 = r7.getAttribute(t6).split(o3), e7 = /([.?@])?(.*)/.exec(i7);
+          d3.push({ type: 1, index: l4, name: e7[2], strings: s4, ctor: "." === e7[1] ? I : "?" === e7[1] ? L : "@" === e7[1] ? z : H }), r7.removeAttribute(t6);
+        } else t6.startsWith(o3) && (d3.push({ type: 6, index: l4 }), r7.removeAttribute(t6));
+        if (y2.test(r7.tagName)) {
+          const t6 = r7.textContent.split(o3), i7 = t6.length - 1;
+          if (i7 > 0) {
+            r7.textContent = s2 ? s2.emptyScript : "";
+            for (let s4 = 0; s4 < i7; s4++) r7.append(t6[s4], c3()), P.nextNode(), d3.push({ type: 2, index: ++l4 });
+            r7.append(t6[i7], c3());
           }
         }
-      } else if (8 === r6.nodeType) if (r6.data === n3) d3.push({ type: 2, index: l3 });
+      } else if (8 === r7.nodeType) if (r7.data === n3) d3.push({ type: 2, index: l4 });
       else {
-        let t4 = -1;
-        for (; -1 !== (t4 = r6.data.indexOf(o3, t4 + 1)); ) d3.push({ type: 7, index: l3 }), t4 += o3.length - 1;
+        let t6 = -1;
+        for (; -1 !== (t6 = r7.data.indexOf(o3, t6 + 1)); ) d3.push({ type: 7, index: l4 }), t6 += o3.length - 1;
       }
-      l3++;
+      l4++;
     }
   }
-  static createElement(t3, i5) {
+  static createElement(t5, i6) {
     const s4 = l2.createElement("template");
-    return s4.innerHTML = t3, s4;
+    return s4.innerHTML = t5, s4;
   }
 };
-function M(t3, i5, s4 = t3, e5) {
-  if (i5 === E) return i5;
-  let h3 = void 0 !== e5 ? s4._$Co?.[e5] : s4._$Cl;
-  const o6 = a2(i5) ? void 0 : i5._$litDirective$;
-  return h3?.constructor !== o6 && (h3?._$AO?.(false), void 0 === o6 ? h3 = void 0 : (h3 = new o6(t3), h3._$AT(t3, s4, e5)), void 0 !== e5 ? (s4._$Co ?? (s4._$Co = []))[e5] = h3 : s4._$Cl = h3), void 0 !== h3 && (i5 = M(t3, h3._$AS(t3, i5.values), h3, e5)), i5;
+function M(t5, i6, s4 = t5, e6) {
+  if (i6 === E) return i6;
+  let h3 = void 0 !== e6 ? s4._$Co?.[e6] : s4._$Cl;
+  const o6 = a2(i6) ? void 0 : i6._$litDirective$;
+  return h3?.constructor !== o6 && (h3?._$AO?.(false), void 0 === o6 ? h3 = void 0 : (h3 = new o6(t5), h3._$AT(t5, s4, e6)), void 0 !== e6 ? (s4._$Co ?? (s4._$Co = []))[e6] = h3 : s4._$Cl = h3), void 0 !== h3 && (i6 = M(t5, h3._$AS(t5, i6.values), h3, e6)), i6;
 }
 var R = class {
-  constructor(t3, i5) {
-    this._$AV = [], this._$AN = void 0, this._$AD = t3, this._$AM = i5;
+  constructor(t5, i6) {
+    this._$AV = [], this._$AN = void 0, this._$AD = t5, this._$AM = i6;
   }
   get parentNode() {
     return this._$AM.parentNode;
@@ -377,35 +377,35 @@ var R = class {
   get _$AU() {
     return this._$AM._$AU;
   }
-  u(t3) {
-    const { el: { content: i5 }, parts: s4 } = this._$AD, e5 = (t3?.creationScope ?? l2).importNode(i5, true);
-    P.currentNode = e5;
-    let h3 = P.nextNode(), o6 = 0, n5 = 0, r6 = s4[0];
-    for (; void 0 !== r6; ) {
-      if (o6 === r6.index) {
-        let i6;
-        2 === r6.type ? i6 = new k(h3, h3.nextSibling, this, t3) : 1 === r6.type ? i6 = new r6.ctor(h3, r6.name, r6.strings, this, t3) : 6 === r6.type && (i6 = new Z(h3, this, t3)), this._$AV.push(i6), r6 = s4[++n5];
+  u(t5) {
+    const { el: { content: i6 }, parts: s4 } = this._$AD, e6 = (t5?.creationScope ?? l2).importNode(i6, true);
+    P.currentNode = e6;
+    let h3 = P.nextNode(), o6 = 0, n5 = 0, r7 = s4[0];
+    for (; void 0 !== r7; ) {
+      if (o6 === r7.index) {
+        let i7;
+        2 === r7.type ? i7 = new k(h3, h3.nextSibling, this, t5) : 1 === r7.type ? i7 = new r7.ctor(h3, r7.name, r7.strings, this, t5) : 6 === r7.type && (i7 = new Z(h3, this, t5)), this._$AV.push(i7), r7 = s4[++n5];
       }
-      o6 !== r6?.index && (h3 = P.nextNode(), o6++);
+      o6 !== r7?.index && (h3 = P.nextNode(), o6++);
     }
-    return P.currentNode = l2, e5;
+    return P.currentNode = l2, e6;
   }
-  p(t3) {
-    let i5 = 0;
-    for (const s4 of this._$AV) void 0 !== s4 && (void 0 !== s4.strings ? (s4._$AI(t3, s4, i5), i5 += s4.strings.length - 2) : s4._$AI(t3[i5])), i5++;
+  p(t5) {
+    let i6 = 0;
+    for (const s4 of this._$AV) void 0 !== s4 && (void 0 !== s4.strings ? (s4._$AI(t5, s4, i6), i6 += s4.strings.length - 2) : s4._$AI(t5[i6])), i6++;
   }
 };
 var k = class _k {
   get _$AU() {
     return this._$AM?._$AU ?? this._$Cv;
   }
-  constructor(t3, i5, s4, e5) {
-    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t3, this._$AB = i5, this._$AM = s4, this.options = e5, this._$Cv = e5?.isConnected ?? true;
+  constructor(t5, i6, s4, e6) {
+    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t5, this._$AB = i6, this._$AM = s4, this.options = e6, this._$Cv = e6?.isConnected ?? true;
   }
   get parentNode() {
-    let t3 = this._$AA.parentNode;
-    const i5 = this._$AM;
-    return void 0 !== i5 && 11 === t3?.nodeType && (t3 = i5.parentNode), t3;
+    let t5 = this._$AA.parentNode;
+    const i6 = this._$AM;
+    return void 0 !== i6 && 11 === t5?.nodeType && (t5 = i6.parentNode), t5;
   }
   get startNode() {
     return this._$AA;
@@ -413,45 +413,45 @@ var k = class _k {
   get endNode() {
     return this._$AB;
   }
-  _$AI(t3, i5 = this) {
-    t3 = M(this, t3, i5), a2(t3) ? t3 === A || null == t3 || "" === t3 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t3 !== this._$AH && t3 !== E && this._(t3) : void 0 !== t3._$litType$ ? this.$(t3) : void 0 !== t3.nodeType ? this.T(t3) : d2(t3) ? this.k(t3) : this._(t3);
+  _$AI(t5, i6 = this) {
+    t5 = M(this, t5, i6), a2(t5) ? t5 === A || null == t5 || "" === t5 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t5 !== this._$AH && t5 !== E && this._(t5) : void 0 !== t5._$litType$ ? this.$(t5) : void 0 !== t5.nodeType ? this.T(t5) : d2(t5) ? this.k(t5) : this._(t5);
   }
-  O(t3) {
-    return this._$AA.parentNode.insertBefore(t3, this._$AB);
+  O(t5) {
+    return this._$AA.parentNode.insertBefore(t5, this._$AB);
   }
-  T(t3) {
-    this._$AH !== t3 && (this._$AR(), this._$AH = this.O(t3));
+  T(t5) {
+    this._$AH !== t5 && (this._$AR(), this._$AH = this.O(t5));
   }
-  _(t3) {
-    this._$AH !== A && a2(this._$AH) ? this._$AA.nextSibling.data = t3 : this.T(l2.createTextNode(t3)), this._$AH = t3;
+  _(t5) {
+    this._$AH !== A && a2(this._$AH) ? this._$AA.nextSibling.data = t5 : this.T(l2.createTextNode(t5)), this._$AH = t5;
   }
-  $(t3) {
-    const { values: i5, _$litType$: s4 } = t3, e5 = "number" == typeof s4 ? this._$AC(t3) : (void 0 === s4.el && (s4.el = S2.createElement(V(s4.h, s4.h[0]), this.options)), s4);
-    if (this._$AH?._$AD === e5) this._$AH.p(i5);
+  $(t5) {
+    const { values: i6, _$litType$: s4 } = t5, e6 = "number" == typeof s4 ? this._$AC(t5) : (void 0 === s4.el && (s4.el = S2.createElement(V(s4.h, s4.h[0]), this.options)), s4);
+    if (this._$AH?._$AD === e6) this._$AH.p(i6);
     else {
-      const t4 = new R(e5, this), s5 = t4.u(this.options);
-      t4.p(i5), this.T(s5), this._$AH = t4;
+      const t6 = new R(e6, this), s5 = t6.u(this.options);
+      t6.p(i6), this.T(s5), this._$AH = t6;
     }
   }
-  _$AC(t3) {
-    let i5 = C.get(t3.strings);
-    return void 0 === i5 && C.set(t3.strings, i5 = new S2(t3)), i5;
+  _$AC(t5) {
+    let i6 = C.get(t5.strings);
+    return void 0 === i6 && C.set(t5.strings, i6 = new S2(t5)), i6;
   }
-  k(t3) {
+  k(t5) {
     u2(this._$AH) || (this._$AH = [], this._$AR());
-    const i5 = this._$AH;
-    let s4, e5 = 0;
-    for (const h3 of t3) e5 === i5.length ? i5.push(s4 = new _k(this.O(c3()), this.O(c3()), this, this.options)) : s4 = i5[e5], s4._$AI(h3), e5++;
-    e5 < i5.length && (this._$AR(s4 && s4._$AB.nextSibling, e5), i5.length = e5);
+    const i6 = this._$AH;
+    let s4, e6 = 0;
+    for (const h3 of t5) e6 === i6.length ? i6.push(s4 = new _k(this.O(c3()), this.O(c3()), this, this.options)) : s4 = i6[e6], s4._$AI(h3), e6++;
+    e6 < i6.length && (this._$AR(s4 && s4._$AB.nextSibling, e6), i6.length = e6);
   }
-  _$AR(t3 = this._$AA.nextSibling, s4) {
-    for (this._$AP?.(false, true, s4); t3 !== this._$AB; ) {
-      const s5 = i3(t3).nextSibling;
-      i3(t3).remove(), t3 = s5;
+  _$AR(t5 = this._$AA.nextSibling, s4) {
+    for (this._$AP?.(false, true, s4); t5 !== this._$AB; ) {
+      const s5 = i3(t5).nextSibling;
+      i3(t5).remove(), t5 = s5;
     }
   }
-  setConnected(t3) {
-    void 0 === this._$AM && (this._$Cv = t3, this._$AP?.(t3));
+  setConnected(t5) {
+    void 0 === this._$AM && (this._$Cv = t5, this._$AP?.(t5));
   }
 };
 var H = class {
@@ -461,74 +461,75 @@ var H = class {
   get _$AU() {
     return this._$AM._$AU;
   }
-  constructor(t3, i5, s4, e5, h3) {
-    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t3, this.name = i5, this._$AM = e5, this.options = h3, s4.length > 2 || "" !== s4[0] || "" !== s4[1] ? (this._$AH = Array(s4.length - 1).fill(new String()), this.strings = s4) : this._$AH = A;
+  constructor(t5, i6, s4, e6, h3) {
+    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t5, this.name = i6, this._$AM = e6, this.options = h3, s4.length > 2 || "" !== s4[0] || "" !== s4[1] ? (this._$AH = Array(s4.length - 1).fill(new String()), this.strings = s4) : this._$AH = A;
   }
-  _$AI(t3, i5 = this, s4, e5) {
+  _$AI(t5, i6 = this, s4, e6) {
     const h3 = this.strings;
     let o6 = false;
-    if (void 0 === h3) t3 = M(this, t3, i5, 0), o6 = !a2(t3) || t3 !== this._$AH && t3 !== E, o6 && (this._$AH = t3);
+    if (void 0 === h3) t5 = M(this, t5, i6, 0), o6 = !a2(t5) || t5 !== this._$AH && t5 !== E, o6 && (this._$AH = t5);
     else {
-      const e6 = t3;
-      let n5, r6;
-      for (t3 = h3[0], n5 = 0; n5 < h3.length - 1; n5++) r6 = M(this, e6[s4 + n5], i5, n5), r6 === E && (r6 = this._$AH[n5]), o6 || (o6 = !a2(r6) || r6 !== this._$AH[n5]), r6 === A ? t3 = A : t3 !== A && (t3 += (r6 ?? "") + h3[n5 + 1]), this._$AH[n5] = r6;
+      const e7 = t5;
+      let n5, r7;
+      for (t5 = h3[0], n5 = 0; n5 < h3.length - 1; n5++) r7 = M(this, e7[s4 + n5], i6, n5), r7 === E && (r7 = this._$AH[n5]), o6 || (o6 = !a2(r7) || r7 !== this._$AH[n5]), r7 === A ? t5 = A : t5 !== A && (t5 += (r7 ?? "") + h3[n5 + 1]), this._$AH[n5] = r7;
     }
-    o6 && !e5 && this.j(t3);
+    o6 && !e6 && this.j(t5);
   }
-  j(t3) {
-    t3 === A ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t3 ?? "");
+  j(t5) {
+    t5 === A ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t5 ?? "");
   }
 };
 var I = class extends H {
   constructor() {
     super(...arguments), this.type = 3;
   }
-  j(t3) {
-    this.element[this.name] = t3 === A ? void 0 : t3;
+  j(t5) {
+    this.element[this.name] = t5 === A ? void 0 : t5;
   }
 };
 var L = class extends H {
   constructor() {
     super(...arguments), this.type = 4;
   }
-  j(t3) {
-    this.element.toggleAttribute(this.name, !!t3 && t3 !== A);
+  j(t5) {
+    this.element.toggleAttribute(this.name, !!t5 && t5 !== A);
   }
 };
 var z = class extends H {
-  constructor(t3, i5, s4, e5, h3) {
-    super(t3, i5, s4, e5, h3), this.type = 5;
+  constructor(t5, i6, s4, e6, h3) {
+    super(t5, i6, s4, e6, h3), this.type = 5;
   }
-  _$AI(t3, i5 = this) {
-    if ((t3 = M(this, t3, i5, 0) ?? A) === E) return;
-    const s4 = this._$AH, e5 = t3 === A && s4 !== A || t3.capture !== s4.capture || t3.once !== s4.once || t3.passive !== s4.passive, h3 = t3 !== A && (s4 === A || e5);
-    e5 && this.element.removeEventListener(this.name, this, s4), h3 && this.element.addEventListener(this.name, this, t3), this._$AH = t3;
+  _$AI(t5, i6 = this) {
+    if ((t5 = M(this, t5, i6, 0) ?? A) === E) return;
+    const s4 = this._$AH, e6 = t5 === A && s4 !== A || t5.capture !== s4.capture || t5.once !== s4.once || t5.passive !== s4.passive, h3 = t5 !== A && (s4 === A || e6);
+    e6 && this.element.removeEventListener(this.name, this, s4), h3 && this.element.addEventListener(this.name, this, t5), this._$AH = t5;
   }
-  handleEvent(t3) {
-    "function" == typeof this._$AH ? this._$AH.call(this.options?.host ?? this.element, t3) : this._$AH.handleEvent(t3);
+  handleEvent(t5) {
+    "function" == typeof this._$AH ? this._$AH.call(this.options?.host ?? this.element, t5) : this._$AH.handleEvent(t5);
   }
 };
 var Z = class {
-  constructor(t3, i5, s4) {
-    this.element = t3, this.type = 6, this._$AN = void 0, this._$AM = i5, this.options = s4;
+  constructor(t5, i6, s4) {
+    this.element = t5, this.type = 6, this._$AN = void 0, this._$AM = i6, this.options = s4;
   }
   get _$AU() {
     return this._$AM._$AU;
   }
-  _$AI(t3) {
-    M(this, t3);
+  _$AI(t5) {
+    M(this, t5);
   }
 };
+var j = { M: h2, P: o3, A: n3, C: 1, L: N, R, D: d2, V: M, I: k, H, N: L, U: z, B: I, F: Z };
 var B = t2.litHtmlPolyfillSupport;
 B?.(S2, k), (t2.litHtmlVersions ?? (t2.litHtmlVersions = [])).push("3.3.3");
-var D = (t3, i5, s4) => {
-  const e5 = s4?.renderBefore ?? i5;
-  let h3 = e5._$litPart$;
+var D = (t5, i6, s4) => {
+  const e6 = s4?.renderBefore ?? i6;
+  let h3 = e6._$litPart$;
   if (void 0 === h3) {
-    const t4 = s4?.renderBefore ?? null;
-    e5._$litPart$ = h3 = new k(i5.insertBefore(c3(), t4), t4, void 0, s4 ?? {});
+    const t6 = s4?.renderBefore ?? null;
+    e6._$litPart$ = h3 = new k(i6.insertBefore(c3(), t6), t6, void 0, s4 ?? {});
   }
-  return h3._$AI(t3), h3;
+  return h3._$AI(t5), h3;
 };
 
 // node_modules/lit-element/lit-element.js
@@ -539,12 +540,12 @@ var i4 = class extends y {
   }
   createRenderRoot() {
     var _a;
-    const t3 = super.createRenderRoot();
-    return (_a = this.renderOptions).renderBefore ?? (_a.renderBefore = t3.firstChild), t3;
+    const t5 = super.createRenderRoot();
+    return (_a = this.renderOptions).renderBefore ?? (_a.renderBefore = t5.firstChild), t5;
   }
-  update(t3) {
-    const r6 = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t3), this._$Do = D(r6, this.renderRoot, this.renderOptions);
+  update(t5) {
+    const r7 = this.render();
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t5), this._$Do = D(r7, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     super.connectedCallback(), this._$Do?.setConnected(true);
@@ -563,37 +564,37 @@ o4?.({ LitElement: i4 });
 
 // node_modules/@lit/reactive-element/decorators/property.js
 var o5 = { attribute: true, type: String, converter: u, reflect: false, hasChanged: f };
-var r4 = (t3 = o5, e5, r6) => {
-  const { kind: n5, metadata: i5 } = r6;
-  let s4 = globalThis.litPropertyMetadata.get(i5);
-  if (void 0 === s4 && globalThis.litPropertyMetadata.set(i5, s4 = /* @__PURE__ */ new Map()), "setter" === n5 && ((t3 = Object.create(t3)).wrapped = true), s4.set(r6.name, t3), "accessor" === n5) {
-    const { name: o6 } = r6;
-    return { set(r7) {
-      const n6 = e5.get.call(this);
-      e5.set.call(this, r7), this.requestUpdate(o6, n6, t3, true, r7);
-    }, init(e6) {
-      return void 0 !== e6 && this.C(o6, void 0, t3, e6), e6;
+var r4 = (t5 = o5, e6, r7) => {
+  const { kind: n5, metadata: i6 } = r7;
+  let s4 = globalThis.litPropertyMetadata.get(i6);
+  if (void 0 === s4 && globalThis.litPropertyMetadata.set(i6, s4 = /* @__PURE__ */ new Map()), "setter" === n5 && ((t5 = Object.create(t5)).wrapped = true), s4.set(r7.name, t5), "accessor" === n5) {
+    const { name: o6 } = r7;
+    return { set(r8) {
+      const n6 = e6.get.call(this);
+      e6.set.call(this, r8), this.requestUpdate(o6, n6, t5, true, r8);
+    }, init(e7) {
+      return void 0 !== e7 && this.C(o6, void 0, t5, e7), e7;
     } };
   }
   if ("setter" === n5) {
-    const { name: o6 } = r6;
-    return function(r7) {
+    const { name: o6 } = r7;
+    return function(r8) {
       const n6 = this[o6];
-      e5.call(this, r7), this.requestUpdate(o6, n6, t3, true, r7);
+      e6.call(this, r8), this.requestUpdate(o6, n6, t5, true, r8);
     };
   }
   throw Error("Unsupported decorator location: " + n5);
 };
-function n4(t3) {
-  return (e5, o6) => "object" == typeof o6 ? r4(t3, e5, o6) : ((t4, e6, o7) => {
-    const r6 = e6.hasOwnProperty(o7);
-    return e6.constructor.createProperty(o7, t4), r6 ? Object.getOwnPropertyDescriptor(e6, o7) : void 0;
-  })(t3, e5, o6);
+function n4(t5) {
+  return (e6, o6) => "object" == typeof o6 ? r4(t5, e6, o6) : ((t6, e7, o7) => {
+    const r7 = e7.hasOwnProperty(o7);
+    return e7.constructor.createProperty(o7, t6), r7 ? Object.getOwnPropertyDescriptor(e7, o7) : void 0;
+  })(t5, e6, o6);
 }
 
 // node_modules/@lit/reactive-element/decorators/state.js
-function r5(r6) {
-  return n4({ ...r6, state: true, attribute: false });
+function r5(r7) {
+  return n4({ ...r7, state: true, attribute: false });
 }
 
 // src/actions.ts
@@ -699,7 +700,7 @@ function nextTime(time, now, zone) {
   return at + (off - DAY_MINUTES / 2) * MINUTE_MS;
 }
 function slots(charger, now, zone) {
-  const prices = new Map(charger.prices.map(([start, price]) => [Date.parse(start), price]));
+  const prices = new Map(charger.prices.map(([start, price, limit]) => [Date.parse(start), { price, limit: limit ?? void 0 }]));
   const planned = new Set(charger.planned.map((start) => Date.parse(start)));
   const charged = new Set(charger.charged.map((start) => Date.parse(start)));
   const hour = hourStart(now, zone);
@@ -711,7 +712,7 @@ function slots(charger, now, zone) {
   for (let start = from; start < to; start += SLOT_MS) {
     found.push({
       start,
-      price: charger.forecast ? prices.get(start) : void 0,
+      ...charger.forecast ? prices.get(start) : void 0,
       planned: planned.has(start) && start + SLOT_MS > now,
       charged: charged.has(start) && charger.session !== null && start >= session
     });
@@ -730,6 +731,7 @@ function runs(charger, now) {
   const last = starts.findIndex((start, index) => starts[index + 1] !== start + SLOT_MS);
   return last === starts.length - 1 ? { finish } : { pause: starts[last] + SLOT_MS, next: starts[last + 1], finish };
 }
+var upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 var COLORS = {
   success: "var(--success-color, #43a047)",
   warning: "var(--warning-color, #ffa600)",
@@ -784,7 +786,7 @@ function sentence(said, charger, now, text, time, number2) {
       detail = starts("latest");
       break;
     case "waiting_for_slot":
-    case "waiting_for_window":
+    case "waiting_for_period":
     case "no_price":
       detail = starts();
       break;
@@ -796,34 +798,32 @@ function sentence(said, charger, now, text, time, number2) {
     case "target_reached":
       detail = said.target && text("sentence.target_reached", { target: said.target });
       break;
-    case "blocked":
-      detail = said.afterBlocked && said.afterBlocked !== "stay" ? text("sentence.until_leaves") : void 0;
-      break;
     case "not_plugged":
-      detail = text(`mode.${said.mode}`);
+      detail = said.mode;
       break;
     case "not_responding":
       detail = said.reason ? text(`reason.${said.reason}`) : void 0;
       break;
   }
-  const readyBy = said.mode === "scheduled" && said.schedule === "ready_by";
-  if (said.reachable === false && readyBy && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
+  if (said.reachable === false && !["off", "not_plugged", "full", "target_reached", "not_responding"].includes(said.status)) {
     detail = text("sentence.unreachable");
     brief = void 0;
   } else if (!brief && detail && next !== void 0 && (detail === starts() || detail === starts("latest"))) {
     brief = { text: detail, short: time(next) };
   }
+  const leaving = said.leaving && text("sentence.leaving", { mode: said.leaving });
   return {
     icon,
     color: COLORS[color],
     title: text(`status.${said.status}`),
-    detail,
+    detail: upper([detail, leaving].filter(Boolean).join(", ")) || void 0,
+    // One row has no room for what happens later.
     brief: brief ?? (detail ? { text: detail } : void 0)
   };
 }
 function dayNumber(at, zone) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-  return Math.round(Date.parse(`${parts}T00:00:00Z`) / DAY_MS);
+  const parts2 = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  return Math.round(Date.parse(`${parts2}T00:00:00Z`) / DAY_MS);
 }
 var sum = (values) => values.reduce((total, value) => total + value, 0);
 function totalCost(sessions) {
@@ -866,6 +866,12 @@ function priceScale(high, low) {
 }
 function priceColor(share) {
   return `color-mix(in oklab, var(--error-color, #db4437) ${Math.round(share * 100)}%, var(--success-color, #43a047))`;
+}
+function priceLine(list) {
+  const prices = list.map(({ price }) => price).filter((price) => price !== void 0);
+  const [low, high] = [Math.min(...prices), Math.max(...prices)];
+  const color = ({ price }) => price === void 0 ? "transparent" : priceColor(between(price, low, high));
+  return `linear-gradient(to right, ${list.map((slot, index) => `${color(slot)} ${(index + 0.5) / list.length * 100}%`).join(", ")})`;
 }
 function stepped(value, step, direction, min, max) {
   const places = Math.round(value / step * 1e6) / 1e6;
@@ -1183,10 +1189,9 @@ var en_default = {
     invalid_size: "Invalid height. rows must be a whole number of at least {options}, height at least {pixels}, and list_rows a positive whole number."
   },
   mode: {
-    price: "By price",
+    program: "Program",
     always: "Always on",
-    blocked: "Blocked",
-    scheduled: "Scheduled"
+    blocked: "Blocked"
   },
   status: {
     not_plugged: "Not plugged in",
@@ -1197,7 +1202,7 @@ var en_default = {
     blocked: "Blocked",
     price_too_high: "Too expensive",
     no_price: "No price",
-    waiting_for_window: "Waiting",
+    waiting_for_period: "Waiting",
     waiting_for_slot: "Waiting",
     waiting_for_prices: "Awaiting prices",
     target_reached: "Ready",
@@ -1224,7 +1229,6 @@ var en_default = {
     starts: "Charging starts at {time}",
     latest: "Charging starts by {time}",
     limit: "The limit is {limit}",
-    until_leaves: "Until the car leaves the home location",
     unreachable: "Can't reach the target in time",
     power: "{power} kW",
     power_finish: "{power} kW, ready at about {time}",
@@ -1232,7 +1236,8 @@ var en_default = {
     waiting_for_car: "The car hasn't asked for a charge",
     target_reached: "Target of {target} reached",
     target_unavailable: "The target can't be calculated",
-    too_late: "The ready-by time has passed"
+    too_late: "The ready-by time has passed",
+    leaving: "{mode} when the car leaves"
   },
   card: {
     history: "History",
@@ -1260,45 +1265,62 @@ var en_default = {
     month_energy: "This month",
     month_cost: "Cost this month",
     price_limit: "Price limit",
-    when_leaves: "When the car leaves",
-    schedule_ready_by: "Ready by a time",
-    schedule_window: "Charge between times",
-    time: "Ready by",
-    starts: "Starts at",
-    ends: "Ends at",
     target_label: "Target",
     target_percent: "Battery level",
     target_energy: "Charged energy",
     target_time: "Charging time",
-    afterwards: "Afterwards",
     learning: "Learning the charging power, one charge needed",
     less: "Less",
     more: "More",
     modes: "Charging mode",
-    settings: "Settings",
-    take_into_use: "Use this mode",
     turn_on: "Turn control on",
     turn_off: "Turn control off",
     loading: "Loading\u2026",
-    stays_scheduled: "Stays scheduled",
     limit_off: "Off",
     limit_on: "On",
-    only_under: "Charge only under"
+    only_under: "Charge only under",
+    about_program: "What the program does",
+    leaving: "When the car leaves, change to",
+    leaving_stay: "Keep the current mode",
+    edit_program: "Edit the program"
   },
-  info: {
-    price: "The car charges when the price of electricity is under {limit}.",
-    always: "Charging is always on, whatever the price of electricity.",
-    always_changes: "Charging is always on. The mode changes to {mode} when the car leaves the home location.",
-    blocked: "Charging is blocked, even when the car is plugged in.",
-    blocked_changes: "Charging is blocked. The mode changes to {mode} when the car leaves the home location.",
-    window: "The car charges between {start} and {end}, whatever the price of electricity",
-    percent: "The car is charged so that the battery level is {target} by {time}",
-    percent_cheapest: "The car is charged at the cheapest times so that the battery level is {target} by {time}",
-    amount: "The car is charged for {target} in all, so that charging is done by {time}",
-    amount_cheapest: "The car is charged at the cheapest times for {target} in all, so that charging is done by {time}",
-    then: "{what}, after which the mode changes to {mode}",
-    off: "The charger isn't controlled. The {mode} mode comes back when control is turned on.",
-    only_under: "It charges only when the price of electricity is under {limit}."
+  program: {
+    list: "Programs",
+    new: "New program",
+    create: "New program",
+    in_use: "In use",
+    name: "Name",
+    add_period: "Add period",
+    delete_period: "Remove period",
+    days: "Starts on",
+    clock: "Time",
+    start: "Period start",
+    end: "Period end",
+    charging: "Charging",
+    otherwise: "At other times",
+    always_base: "Always",
+    save: "Save",
+    delete: "Delete",
+    confirm_delete: "Confirm deletion",
+    kind_ready: "Ready by the end of the period",
+    kind_price: "By price limit",
+    kind_always: "All the time",
+    kind_none: "No charging",
+    every_day: "Every day",
+    weekdays: "Weekdays",
+    weekends: "Weekends",
+    no_days: "No days",
+    two_days: "{from} and {to}",
+    when: "{days} {start}\u2013{end}",
+    under: "under {limit}",
+    ready: "{target} by {time}",
+    always: "Charges all the time",
+    none: "No charging",
+    error_no_name: "The program needs a name",
+    error_name_taken: "There is already a program with this name",
+    error_no_days: "A period has no days",
+    error_overlap: "Periods overlap",
+    error_not_saved: "The change failed"
   },
   editor: {
     charger: "Charger",
@@ -1345,12 +1367,8 @@ var en_default = {
     double_tap_action: "Double tap"
   },
   short: {
-    under: "under {limit}",
-    any_price: "whatever the price",
-    until_leaves: "until the car leaves",
-    for_now: "until further notice",
-    ready_by: "{target} by {time}",
-    window: "from {start} to {end}",
+    always: "Charges at any price",
+    blocked: "The car isn't charged",
     off: "The charger isn't controlled"
   }
 };
@@ -1371,10 +1389,9 @@ var fi_default = {
     invalid_size: "Virheellinen korkeus. Arvon rows on oltava kokonaisluku ja v\xE4hint\xE4\xE4n {options}, arvon height v\xE4hint\xE4\xE4n {pixels} ja arvon list_rows positiivinen kokonaisluku."
   },
   mode: {
-    price: "Hintaohjattu",
+    program: "Ohjelma",
     always: "Aina p\xE4\xE4ll\xE4",
-    blocked: "Estetty",
-    scheduled: "Ajastettu"
+    blocked: "Estetty"
   },
   status: {
     not_plugged: "Ei kytketty",
@@ -1385,7 +1402,7 @@ var fi_default = {
     blocked: "Estetty",
     price_too_high: "Liian kallista",
     no_price: "Ei hintatietoa",
-    waiting_for_window: "Odottaa",
+    waiting_for_period: "Odottaa",
     waiting_for_slot: "Odottaa",
     waiting_for_prices: "Odottaa hintoja",
     target_reached: "Valmis",
@@ -1412,7 +1429,6 @@ var fi_default = {
     starts: "Lataus alkaa klo {time}",
     latest: "Lataus alkaa viimeist\xE4\xE4n klo {time}",
     limit: "Raja on {limit}",
-    until_leaves: "Kunnes auto l\xE4htee kotisijainnista",
     unreachable: "Tavoitetta ei saavuteta ajoissa",
     power: "{power} kW",
     power_finish: "{power} kW, valmis noin klo {time}",
@@ -1420,7 +1436,8 @@ var fi_default = {
     waiting_for_car: "Auto ei ole pyyt\xE4nyt latausta",
     target_reached: "Tavoite {target} saavutettu",
     target_unavailable: "Tavoitetta ei voi laskea",
-    too_late: "Tavoiteaika on jo ohitettu"
+    too_late: "Tavoiteaika on jo ohitettu",
+    leaving: "auton l\xE4htiess\xE4 {mode}"
   },
   card: {
     history: "Historia",
@@ -1448,45 +1465,62 @@ var fi_default = {
     month_energy: "T\xE4ss\xE4 kuussa",
     month_cost: "Kulut kuussa",
     price_limit: "Hintaraja",
-    when_leaves: "Kun auto l\xE4htee",
-    schedule_ready_by: "Valmis tiettyyn aikaan",
-    schedule_window: "Lataus tiettyn\xE4 aikana",
-    time: "Valmis klo",
-    starts: "Alkaa klo",
-    ends: "P\xE4\xE4ttyy klo",
     target_label: "Tavoite",
     target_percent: "Varaustaso",
     target_energy: "Ladattu energia",
     target_time: "Latauksen kesto",
-    afterwards: "Sen j\xE4lkeen",
     learning: "Oppii lataustehoa, tarvitaan yksi lataus",
     less: "V\xE4hemm\xE4n",
     more: "Enemm\xE4n",
     modes: "Lataustapa",
-    settings: "Asetukset",
-    take_into_use: "Ota k\xE4ytt\xF6\xF6n",
     turn_on: "Ota ohjaus k\xE4ytt\xF6\xF6n",
     turn_off: "Ohjaus pois p\xE4\xE4lt\xE4",
     loading: "Ladataan\u2026",
-    stays_scheduled: "Pysyy ajastettuna",
     limit_off: "Ei k\xE4yt\xF6ss\xE4",
     limit_on: "K\xE4yt\xF6ss\xE4",
-    only_under: "Lataa vain alle"
+    only_under: "Lataa vain alle",
+    about_program: "Ohjelman sis\xE4lt\xF6",
+    leaving: "Auton l\xE4htiess\xE4 vaihda tilaksi",
+    leaving_stay: "Pid\xE4 nykyinen tila",
+    edit_program: "Muokkaa ohjelmaa"
   },
-  info: {
-    price: "Autoa ladataan, kun s\xE4hk\xF6n hinta on alle {limit}.",
-    always: "Lataus on aina p\xE4\xE4ll\xE4, s\xE4hk\xF6n hinnasta riippumatta.",
-    always_changes: "Lataus on aina p\xE4\xE4ll\xE4. Lataustavaksi vaihdetaan {mode}, kun auto l\xE4htee kotisijainnista.",
-    blocked: "Lataus on estetty, vaikka auto olisi kytketty.",
-    blocked_changes: "Lataus on estetty. Lataustavaksi vaihdetaan {mode}, kun auto l\xE4htee kotisijainnista.",
-    window: "Autoa ladataan klo {start}\u2013{end} s\xE4hk\xF6n hinnasta riippumatta",
-    percent: "Autoa ladataan niin, ett\xE4 akun varaus on {target} klo {time} menness\xE4",
-    percent_cheapest: "Autoa ladataan halvimpina ajankohtina niin, ett\xE4 akun varaus on {target} klo {time} menness\xE4",
-    amount: "Autoa ladataan yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
-    amount_cheapest: "Autoa ladataan halvimpina ajankohtina yhteens\xE4 {target} niin, ett\xE4 lataus on valmis klo {time} menness\xE4",
-    then: "{what}, jonka j\xE4lkeen lataustavaksi vaihdetaan {mode}",
-    off: "Laturia ei ohjata. Lataustapa {mode} palaa voimaan, kun ohjaus otetaan k\xE4ytt\xF6\xF6n.",
-    only_under: "Autoa ladataan vain, kun s\xE4hk\xF6n hinta on alle {limit}."
+  program: {
+    list: "Ohjelmat",
+    new: "Uusi ohjelma",
+    create: "Uusi ohjelma",
+    in_use: "K\xE4yt\xF6ss\xE4",
+    name: "Nimi",
+    add_period: "Lis\xE4\xE4 jakso",
+    delete_period: "Poista jakso",
+    days: "Alkaa",
+    clock: "Kello",
+    start: "Jakson alku",
+    end: "Jakson loppu",
+    charging: "Lataus",
+    otherwise: "Muulloin",
+    always_base: "Aina",
+    save: "Tallenna",
+    delete: "Poista",
+    confirm_delete: "Vahvista poisto",
+    kind_ready: "Valmis jakson loppuun menness\xE4",
+    kind_price: "Hintarajan mukaan",
+    kind_always: "Koko ajan",
+    kind_none: "Ei ladata",
+    every_day: "Joka p\xE4iv\xE4",
+    weekdays: "Arkisin",
+    weekends: "Viikonloppuisin",
+    no_days: "Ei p\xE4ivi\xE4",
+    two_days: "{from} ja {to}",
+    when: "{days} klo {start}\u2013{end}",
+    under: "alle {limit}",
+    ready: "{target} klo {time} menness\xE4",
+    always: "Lataa koko ajan",
+    none: "Ei ladata",
+    error_no_name: "Ohjelmalta puuttuu nimi",
+    error_name_taken: "Samanniminen ohjelma on jo olemassa",
+    error_no_days: "Jaksolta puuttuvat p\xE4iv\xE4t",
+    error_overlap: "Jaksot menev\xE4t p\xE4\xE4llekk\xE4in",
+    error_not_saved: "Muutos ei onnistunut"
   },
   editor: {
     charger: "Laturi",
@@ -1533,12 +1567,8 @@ var fi_default = {
     double_tap_action: "Kaksoisnapautus"
   },
   short: {
-    under: "alle {limit}",
-    any_price: "s\xE4hk\xF6n hinnasta riippumatta",
-    until_leaves: "kunnes auto l\xE4htee",
-    for_now: "toistaiseksi",
-    ready_by: "{target} klo {time} menness\xE4",
-    window: "klo {start}\u2013{end}",
+    always: "Lataa s\xE4hk\xF6n hinnasta riippumatta",
+    blocked: "Autoa ei ladata",
     off: "Laturia ei ohjata"
   }
 };
@@ -1615,8 +1645,8 @@ var SUB = 14;
 var BATTERY = 36;
 var PLAN = 18;
 var PROGRESS = 10;
-var STRIP = 58;
-var STRIP_LEGEND = 18;
+var STRIP = 32;
+var STRIP_PRICES = 6;
 var MODES = 42;
 var SETTINGS = 28;
 var TILE = 48;
@@ -1632,7 +1662,7 @@ var LIST_LEAST = 2 * DAY;
 var GAP_GROWS = 12;
 var CHART_ROWS = [1, 2, 3, 4];
 var DEFAULT_CHART_ROWS = 2;
-var LEAST_TRAITS = { battery: false, forecast: true, counted: false, priced: false };
+var LEAST_TRAITS = { battery: false, forecast: false, counted: false, priced: false };
 function chartHeight(rows) {
   return rows * ROW_STEP_PX - PART_GAP;
 }
@@ -1651,7 +1681,7 @@ function partHeights(config, traits, empty, fill = "preferred") {
     HEADER + (shows("show_status") ? SUB : 0),
     ...battery ? [BATTERY] : [],
     ...shows("show_plan") ? [PLAN + (battery ? 0 : PROGRESS)] : [],
-    ...shows("show_chart") ? curve ? [chartHeight(fill === "least" ? CHART_ROWS[0] : config.chart_rows ?? DEFAULT_CHART_ROWS)] : [STRIP, ...shows("show_legend") ? [STRIP_LEGEND] : []] : [],
+    ...shows("show_chart") ? curve ? [chartHeight(fill === "least" ? CHART_ROWS[0] : config.chart_rows ?? DEFAULT_CHART_ROWS)] : [STRIP + (traits.forecast ? STRIP_PRICES : 0)] : [],
     ...shows("show_modes") ? [MODES] : [],
     ...shows("show_settings") ? [SETTINGS] : [],
     ...shows("show_car") ? tiles(carEntities(config).length) : [],
@@ -1659,8 +1689,8 @@ function partHeights(config, traits, empty, fill = "preferred") {
     ...historyPlace(config) === "card" ? [HISTORY_TITLE, ...empty ? [MESSAGE] : traits.counted ? [TOTALS, HISTORY_CHART] : []] : []
   ];
 }
-function contentHeight(parts, list) {
-  return EDGES + parts.reduce((total, part) => total + part, 0) + PART_GAP * (parts.length - 1 + (list ? 1 : 0));
+function contentHeight(parts2, list) {
+  return EDGES + parts2.reduce((total, part) => total + part, 0) + PART_GAP * (parts2.length - 1 + (list ? 1 : 0));
 }
 function daysHeight(days, open) {
   const opened = days.filter((day) => open.has(day.start)).reduce((sum2, day) => sum2 + day.sessions.length * CHARGE + CHARGES_END, 0);
@@ -1813,7 +1843,7 @@ var EvChargeCardEditor = class extends i4 {
       layoutField(LAYOUTS, text),
       { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
       shownField(
-        PARTS.filter((part) => part !== "show_legend" || shows("show_chart")),
+        PARTS.filter((part) => part !== "show_legend" || shows("show_chart") && config.chart !== "timeline"),
         (part) => text(`editor.${part}`)
       ),
       ...shows("show_chart") ? [
@@ -2157,7 +2187,7 @@ var lookLine = /* @__PURE__ */ (() => i`
         pointer-events: none;
     }
 `)();
-function lineRest(parts, fit) {
+function lineRest(parts2, fit) {
   const icon = (part) => {
     const title = part.title ?? part.long ?? "";
     return b2`<ha-icon
@@ -2167,15 +2197,15 @@ function lineRest(parts, fit) {
             aria-label=${title}
         ></ha-icon>`;
   };
-  const worded = parts.filter((part) => part.long);
+  const worded = parts2.filter((part) => part.long);
   return b2`<span class="look-line-rest">
         <span class="look-rest-long" aria-hidden=${fit.rest === "words" ? "false" : "true"}
-            >${parts.filter((part) => !part.long && part.icon).map(icon)}${worded.map(
+            >${parts2.filter((part) => !part.long && part.icon).map(icon)}${worded.map(
     (part, index) => b2`${index ? " \xB7 " : ""}<span class=${part.tone ?? ""} title=${part.title ?? A}>${part.long}</span>`
   )}</span
         >
         <span class="look-rest-short" aria-hidden=${fit.rest === "icons" ? "false" : "true"}>
-            ${parts.filter((part) => part.icon && !part.minor).map(
+            ${parts2.filter((part) => part.icon && !part.minor).map(
     (part) => part.long || part.short !== void 0 ? b2`<span
                               class="look-rest-item ${part.tone ?? ""}"
                               title=${part.title ?? part.long ?? ""}
@@ -2340,12 +2370,14 @@ var LEGEND_PADDING = 5;
 var LEGEND_SHARE = 0.3;
 var PLOT_SIDE = 4;
 var INSET = PLOT_SIDE + 1;
-function alongBars(event) {
+function alongBars(event, inset = INSET) {
   const plot = event.currentTarget.getBoundingClientRect();
-  return Math.min(Math.max((event.clientX - plot.left - INSET) / (plot.width - 2 * INSET), 0), 1 - 1e-6);
+  return Math.min(Math.max((event.clientX - plot.left - inset) / (plot.width - 2 * inset), 0), 1 - 1e-6);
 }
 var LABEL_SHARE = 0.013;
 var labelFits = (share, label) => Math.min(share, 1 - share) >= label.length * LABEL_SHARE;
+var labelWithin = (share, label) => Math.min(Math.max(share, label.length * LABEL_SHARE), 1 - label.length * LABEL_SHARE);
+var labelsApart = (share, label, other, otherLabel) => Math.abs(share - other) >= (label.length + otherLabel.length + 1) * LABEL_SHARE;
 var numbersRoom = (numbers, unit) => numbers.map((number2) => `${number2} ${unit}`).join("\n");
 function fitLegend(legend, plot, scale, beside = false) {
   if (!legend || !plot?.clientHeight) {
@@ -2484,6 +2516,136 @@ var plotStyles = i`
         color: var(--primary-color);
     }
 `;
+
+// node_modules/lit-html/directive.js
+var t3 = { ATTRIBUTE: 1, CHILD: 2, PROPERTY: 3, BOOLEAN_ATTRIBUTE: 4, EVENT: 5, ELEMENT: 6 };
+var e5 = (t5) => (...e6) => ({ _$litDirective$: t5, values: e6 });
+var i5 = class {
+  constructor(t5) {
+  }
+  get _$AU() {
+    return this._$AM._$AU;
+  }
+  _$AT(t5, e6, i6) {
+    this._$Ct = t5, this._$AM = e6, this._$Ci = i6;
+  }
+  _$AS(t5, e6) {
+    return this.update(t5, e6);
+  }
+  update(t5, e6) {
+    return this.render(...e6);
+  }
+};
+
+// node_modules/lit-html/directive-helpers.js
+var { I: t4 } = j;
+var r6 = (o6) => void 0 === o6.strings;
+var m2 = {};
+var p3 = (o6, t5 = m2) => o6._$AH = t5;
+
+// node_modules/lit-html/directives/live.js
+var l3 = e5(class extends i5 {
+  constructor(r7) {
+    if (super(r7), r7.type !== t3.PROPERTY && r7.type !== t3.ATTRIBUTE && r7.type !== t3.BOOLEAN_ATTRIBUTE) throw Error("The `live` directive is not allowed on child or event bindings");
+    if (!r6(r7)) throw Error("`live` bindings can only contain a single expression");
+  }
+  render(r7) {
+    return r7;
+  }
+  update(i6, [t5]) {
+    if (t5 === E || t5 === A) return t5;
+    const o6 = i6.element, l4 = i6.name;
+    if (i6.type === t3.PROPERTY) {
+      if (t5 === o6[l4]) return E;
+    } else if (i6.type === t3.BOOLEAN_ATTRIBUTE) {
+      if (!!t5 === o6.hasAttribute(l4)) return E;
+    } else if (i6.type === t3.ATTRIBUTE && o6.getAttribute(l4) === t5 + "") return E;
+    return p3(i6), t5;
+  }
+});
+
+// src/programs.ts
+var DAY2 = 24 * 60;
+var WEEK = 7 * DAY2;
+var MONDAY = Date.UTC(2024, 0, 1);
+var minutes2 = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+function dayName(day, words, weekday = "short") {
+  return words.format(MONDAY + day * DAY2 * 6e4, { weekday, timeZone: "UTC" });
+}
+function spans(period) {
+  const start = minutes2(period.start);
+  const length = (minutes2(period.end) - start + DAY2) % DAY2 || DAY2;
+  return period.days.map((day) => [day * DAY2 + start, day * DAY2 + start + length]);
+}
+function problem(program, others) {
+  const name = program.name.trim();
+  if (!name) {
+    return "no_name";
+  }
+  if (others.some((other) => other.id !== program.id && other.name.toLowerCase() === name.toLowerCase())) {
+    return "name_taken";
+  }
+  if (program.periods.some((period) => !period.days.length)) {
+    return "no_days";
+  }
+  const taken = program.periods.flatMap(spans).sort(([a3], [b3]) => a3 - b3);
+  const round = [...taken, ...taken.slice(0, 1).map(([start, end]) => [start + WEEK, end + WEEK])];
+  return round.some(([, end], index) => index + 1 < round.length && end > round[index + 1][0]) ? "overlap" : void 0;
+}
+function parts(program, day) {
+  const midnight = day * DAY2;
+  return program.periods.flatMap(
+    (period) => spans(period).flatMap(([start, end]) => [
+      [start, end],
+      [start - WEEK, end - WEEK]
+    ]).map(([start, end]) => ({
+      kind: period.rule.kind,
+      from: (Math.max(start, midnight) - midnight) / DAY2,
+      to: (Math.min(end, midnight + DAY2) - midnight) / DAY2
+    })).filter(({ from, to }) => to > from)
+  );
+}
+function daysText(days, words) {
+  const said = { "0123456": "every_day", "01234": "weekdays", "56": "weekends", "": "no_days" }[[...days].sort().join("")];
+  if (said) {
+    return words.text(`program.${said}`);
+  }
+  const on = (day) => days.includes(day % 7);
+  const runs2 = [0, 1, 2, 3, 4, 5, 6].filter((day) => on(day) && !on(day + 6)).map((first) => {
+    let last = first;
+    while (on(last + 1)) {
+      last += 1;
+    }
+    const [from, to] = [first, last % 7].map((day) => dayName(day, words));
+    return last === first ? from : last === first + 1 ? words.text("program.two_days", { from, to }) : `${from}\u2013${to}`;
+  });
+  return upper(runs2.join(", "));
+}
+function clockText(time, words) {
+  return words.format(minutes2(time) * 6e4, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+}
+function whenText(period, words) {
+  return words.text("program.when", {
+    days: daysText(period.days, words),
+    start: clockText(period.start, words),
+    end: clockText(period.end, words)
+  });
+}
+var TARGET_UNITS = { percent: "%", energy: "kWh", time: "h" };
+function ruleText(rule, words, end = "") {
+  const under = (limit) => words.text("program.under", { limit: `${words.number(limit, 0, 3)}\xA0${words.unit}`.trim() });
+  switch (rule.kind) {
+    case "price":
+      return upper(under(rule.limit ?? 0));
+    case "ready": {
+      const target = `${words.number(rule.amount, 0, 2)}\xA0${TARGET_UNITS[rule.target]}`;
+      const ready = words.text("program.ready", { target, time: clockText(end, words) });
+      return typeof rule.limit === "number" ? `${ready}, ${under(rule.limit)}` : ready;
+    }
+    default:
+      return words.text(`program.${rule.kind}`);
+  }
+}
 
 // src/styles.ts
 var cardStyles = [
@@ -2704,7 +2866,7 @@ var cardStyles = [
             min-height: 52px;
         }
         .strip {
-            flex: 1 0 ${STRIP}px;
+            flex: none;
         }
         ha-card.listed > .chart {
             flex-grow: 0;
@@ -2723,9 +2885,52 @@ var cardStyles = [
             display: block;
             overflow: visible;
         }
-        /* Side by side without seams. */
-        .strip rect {
-            shape-rendering: crispEdges;
+        .strip .frame {
+            display: block;
+            flex: none;
+        }
+        .strip .axis {
+            margin: 0;
+        }
+        .strip .marked {
+            font-weight: 600;
+            color: var(--primary-text-color);
+        }
+        .strip-bar {
+            position: relative;
+            cursor: crosshair;
+            touch-action: pan-y;
+        }
+        .track {
+            position: relative;
+            height: 14px;
+            border-radius: 7px;
+            overflow: hidden;
+            background: var(--charge-track);
+        }
+        .strip-bar i {
+            position: absolute;
+            top: 0;
+            height: 100%;
+        }
+        .strip-prices {
+            height: 3px;
+            margin-top: 3px;
+            border-radius: 2px;
+        }
+        .strip-bar .moment {
+            top: -3px;
+            height: 20px;
+            width: 2px;
+            margin-left: -1px;
+            border-radius: 1px;
+            background: var(--primary-text-color);
+        }
+        .strip-bar .now {
+            background: var(--primary-color);
+        }
+        .strip .look-tip {
+            bottom: calc(100% + 8px);
         }
         .look-plot line,
         .look-plot path {
@@ -2736,9 +2941,11 @@ var cardStyles = [
         }
         .slot.planned {
             fill: var(--charge-color);
+            background: var(--charge-color);
         }
         .slot.charged {
             fill: var(--charged-color);
+            background: var(--charged-color);
         }
         .slot.idle {
             fill: var(--idle-color);
@@ -2754,6 +2961,8 @@ var cardStyles = [
             opacity: 0.35;
         }
         .limit {
+            fill: none;
+            vector-effect: non-scaling-stroke;
             stroke: var(--warning-color, #ffa600);
             stroke-width: 1.5;
             stroke-dasharray: 4 4;
@@ -2767,26 +2976,15 @@ var cardStyles = [
             stroke-width: 1.5;
             stroke-dasharray: 2 3;
         }
+        .track .idle {
+            background: var(--past-color);
+        }
         .pointed {
             fill: var(--primary-text-color);
+            background: var(--primary-text-color);
             opacity: 0.16;
         }
-        .strip-legend {
-            display: flex;
-            gap: 10px;
-            height: 18px;
-            overflow: hidden;
-            white-space: nowrap;
-            font-size: 11px;
-            line-height: 18px;
-            color: var(--secondary-text-color);
-        }
-        .strip-legend > span {
-            display: flex;
-            align-items: center;
-        }
-        .look-legend i,
-        .strip-legend i {
+        .look-legend i {
             flex: none;
             margin-inline-end: 5px;
         }
@@ -2887,8 +3085,51 @@ var cardStyles = [
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .gear {
-            margin-inline-end: -6px;
+        .setting .select {
+            flex: 0 1 auto;
+            padding: 0;
+            overflow: visible;
+        }
+        .setting .about {
+            margin-inline-start: 4px;
+        }
+        .bubble {
+            position: fixed;
+            inset: auto;
+            margin: 0;
+            box-sizing: border-box;
+            overflow-y: auto;
+            padding: 10px 12px;
+            border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+            border-radius: 10px;
+            background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
+            color: var(--primary-text-color);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            font-size: 13px;
+            line-height: 18px;
+        }
+        .bubble div {
+            margin-top: 6px;
+        }
+        .bubble span {
+            display: block;
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .bubble > button {
+            display: block;
+            width: calc(100% + 12px);
+            margin-inline: -6px;
+            padding: 7px 6px;
+            border-radius: 6px;
+            text-align: start;
+        }
+        .bubble > span + button {
+            margin-top: 4px;
+        }
+        .bubble > button.on {
+            color: var(--primary-color);
         }
 
         /* The figures */
@@ -3211,11 +3452,6 @@ var cardStyles = [
         .popup-content > .history {
             flex: 0 1 auto;
         }
-        .explanation {
-            font-size: 12px;
-            line-height: 16px;
-            color: var(--secondary-text-color);
-        }
         .row {
             display: flex;
             flex-wrap: wrap;
@@ -3229,6 +3465,10 @@ var cardStyles = [
         .row > span:first-child {
             flex: 1;
             color: var(--secondary-text-color);
+        }
+        /* A control too wide to be beside its name is under it, still at the end. */
+        .row > :last-child {
+            margin-inline-start: auto;
         }
         .row + .row {
             border-top: 1px solid var(--charge-track);
@@ -3274,7 +3514,8 @@ var cardStyles = [
             border-radius: 14px;
         }
         select,
-        input[type="time"] {
+        input[type="time"],
+        input[type="text"] {
             max-width: 100%;
             box-sizing: border-box;
             height: 32px;
@@ -3320,9 +3561,29 @@ var cardStyles = [
             align-items: center;
             gap: 4px;
         }
-        .stepper b {
-            min-width: 64px;
-            text-align: center;
+        /* The number and its unit in one field, as wide as a price needs. */
+        .stepper label {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            box-sizing: border-box;
+            height: 32px;
+            padding: 0 8px;
+            border: 1px solid var(--divider-color);
+            border-radius: 8px;
+            cursor: text;
+        }
+        .stepper label:focus-within {
+            border-color: var(--primary-color);
+        }
+        .stepper input[type="text"] {
+            width: 38px;
+            height: auto;
+            padding: 0;
+            border: 0;
+            outline: none;
+            background: none;
+            text-align: end;
             font-variant-numeric: tabular-nums;
         }
         .stepper small {
@@ -3343,13 +3604,223 @@ var cardStyles = [
             opacity: 0.4;
         }
         .take {
-            align-self: flex-end;
+            flex: none;
             height: 32px;
             padding: 0 16px;
             border-radius: 999px;
             background: var(--primary-color);
             color: var(--text-primary-color, #fff);
             font-size: 13px;
+        }
+        .take:disabled,
+        .link:disabled {
+            opacity: 0.4;
+        }
+
+        /* The programs. As high as the dialog lets them be, not as a card in its cell. */
+        ev-charge-programs {
+            height: auto;
+        }
+        .body {
+            --look-pad: 16px;
+            flex: 0 1 auto !important;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .body > * {
+            flex: none;
+        }
+        .body > .row {
+            padding: 0;
+            min-height: 36px;
+            border: 0;
+        }
+        .row input[type="text"] {
+            min-width: 0;
+        }
+        .row > input[type="text"] {
+            flex: 0 1 210px;
+        }
+        .back {
+            margin-inline: -6px 2px;
+        }
+        .link {
+            display: flex;
+            align-items: center;
+            align-self: flex-start;
+            gap: 4px;
+            height: 32px;
+            margin-inline-start: -8px;
+            padding: 0 10px 0 8px;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--primary-color);
+            --mdc-icon-size: 18px;
+        }
+        .link.remove {
+            padding-inline-start: 10px;
+            color: var(--error-color, #db4437);
+        }
+        .foot {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .wrong {
+            flex: 1;
+            min-width: 0;
+            text-align: end;
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--error-color, #db4437);
+        }
+        .listing {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 4px 0;
+            text-align: start;
+            font-size: 13px;
+            line-height: 18px;
+            --mdc-icon-size: 20px;
+        }
+        .listing + .listing {
+            padding-top: 12px;
+            border-top: 1px solid var(--charge-track);
+        }
+        .listing > span,
+        .summary > span {
+            flex: 1;
+            min-width: 0;
+        }
+        .listing small,
+        .summary small {
+            display: block;
+            font-size: 12px;
+            line-height: 16px;
+            color: var(--secondary-text-color);
+        }
+        .listing em {
+            font-size: 12px;
+            font-style: normal;
+            color: var(--primary-color);
+        }
+        .listing ha-icon,
+        .summary ha-icon {
+            flex: none;
+            color: var(--secondary-text-color);
+        }
+        .period {
+            padding: 0 12px;
+            border: 1px solid var(--divider-color);
+            border-radius: 10px;
+        }
+        .summary {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 8px 0;
+            text-align: start;
+            font-size: 13px;
+            line-height: 18px;
+            --mdc-icon-size: 20px;
+        }
+        .summary i {
+            flex: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .fields {
+            border-top: 1px solid var(--charge-track);
+            padding-bottom: 6px;
+        }
+        .period > .row > b {
+            flex: 1;
+        }
+        /* As wide as its words, which differ in length. */
+        .period > .row .segments {
+            flex: 0 1 auto;
+        }
+        .period > .row .segment {
+            flex: 1 1 auto;
+            padding: 0 10px;
+        }
+        .clocks {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .week-days {
+            display: flex;
+            gap: 4px;
+        }
+        .week-days button {
+            box-sizing: border-box;
+            min-width: 30px;
+            height: 28px;
+            padding: 0 4px;
+            border: 1px solid var(--divider-color);
+            border-radius: 14px;
+            font-size: 12px;
+            color: var(--secondary-text-color);
+        }
+        .week-days .on {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+        }
+        .kind-ready {
+            background: var(--primary-color);
+        }
+        .kind-price {
+            background: var(--warning-color, #ffa600);
+        }
+        .kind-always {
+            background: var(--success-color, #43a047);
+        }
+        .kind-none {
+            background: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
+        }
+        .week {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            align-items: center;
+            gap: 3px 8px;
+            font-size: 11px;
+            line-height: 14px;
+            color: var(--secondary-text-color);
+        }
+        .day-strip {
+            position: relative;
+            height: 12px;
+            border-radius: 4px;
+            overflow: hidden;
+            background: var(--charge-track);
+        }
+        .day-strip i {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+        }
+        .hours {
+            position: relative;
+            height: 14px;
+        }
+        .hours span {
+            position: absolute;
+            transform: translateX(-50%);
+        }
+        .hours span:first-child {
+            transform: none;
+        }
+        .hours span:last-child {
+            transform: translateX(-100%);
         }
 
         /* A tap would leave it on. */
@@ -3374,7 +3845,17 @@ var cardStyles = [
             input[type="time"]:hover {
                 border-color: var(--secondary-text-color);
             }
-            .take:hover {
+            .bubble > button:hover {
+                background: var(--charge-lit);
+            }
+            .link:not(:disabled):hover {
+                background: color-mix(in srgb, currentColor 12%, transparent);
+            }
+            .listing:hover b,
+            .summary:hover b {
+                color: var(--primary-color);
+            }
+            .take:not(:disabled):hover {
                 filter: brightness(1.1);
             }
         }
@@ -3408,22 +3889,434 @@ var cardStyles = [
     `
 ];
 
+// src/program-editor.ts
+var DAYS = [0, 1, 2, 3, 4, 5, 6];
+var KINDS = ["ready", "price", "always", "none"];
+var AMOUNTS = {
+  percent: [100, 5, 5, 100],
+  energy: [10, 1, 0.5, 200],
+  time: [3, 0.5, 0.25, 48]
+};
+var LIMIT_MOST = 1e3;
+function chooser(label, options, chosen, choose) {
+  return b2`<span class="select"
+        ><select aria-label=${label} .value=${l3(chosen)} @change=${(event) => choose(event.target.value)}>
+            ${options.map(
+    ([value, name, off]) => b2`<option value=${value} ?selected=${value === chosen} ?disabled=${Boolean(off)}>${name}</option>`
+  )}</select
+        ><ha-icon icon="mdi:chevron-down"></ha-icon
+    ></span>`;
+}
+var ProgramEditor = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.targets = {};
+    /** The draft as it was opened. */
+    this.opened = "";
+    this.openPeriod = -1;
+    this.deleting = false;
+    this.busy = false;
+    this.create = () => {
+      const name = this.words.text("program.new");
+      const taken = this.charger.programs.map((program) => program.name);
+      let free = name;
+      for (let count = 2; taken.includes(free); count += 1) {
+        free = `${name} ${count}`;
+      }
+      const base = this.priced() ? { kind: "price", limit: this.usualLimit() } : { kind: "none" };
+      this.edit({ id: "", name: free, base, periods: [] });
+    };
+    this.addPeriod = () => {
+      const periods = this.draft.periods;
+      this.change({ periods: [...periods, { days: [...DAYS], start: "21:00", end: "07:00", rule: this.freshRule("ready") }] });
+      this.openPeriod = periods.length;
+    };
+    this.save = () => {
+      const { id, ...program } = this.draft;
+      return this.ask("save_program", { program: id ? { id, ...program } : program });
+    };
+    this.deleteProgram = async () => {
+      if (!this.deleting) {
+        this.deleting = true;
+        return;
+      }
+      await this.ask("delete_program", { program_id: this.draft.id });
+    };
+  }
+  /** Whether something changed would be lost by closing. */
+  get changed() {
+    return this.draft !== void 0 && JSON.stringify(this.draft) !== this.opened;
+  }
+  willUpdate() {
+    if (!this.hasUpdated) {
+      this.edit(this.charger.programs.find(({ id }) => id === this.charger.program));
+    }
+  }
+  updated(changed) {
+    const scroller = this.renderRoot.querySelector(".look-scroll");
+    markBar(this, scroller);
+    const open = this.renderRoot.querySelector(".period.open");
+    if (changed.has("openPeriod") && scroller && open) {
+      revealIn(scroller, open, open);
+    }
+  }
+  render() {
+    const { draft } = this;
+    const text = this.words.text;
+    return b2`<div class="look-header">
+                ${draft ? this.icon("mdi:arrow-left", text("program.list"), () => this.edit(void 0), "back") : A}
+                <span class="look-title">${draft ? draft.name.trim() || "\u2013" : text("program.list")}</span>
+                ${this.icon("mdi:close", text("card.close"), this.close, "close")}
+            </div>
+            ${draft ? this.program(draft) : this.list()}`;
+  }
+  icon(icon, label, act, kind) {
+    return b2`<button type="button" class="icon-button ${kind}" title=${label} aria-label=${label} @click=${act}>
+            <ha-icon .icon=${icon}></ha-icon>
+        </button>`;
+  }
+  // ---- The list ----
+  list() {
+    const text = this.words.text;
+    return b2`<div class="body look-scroll">
+                ${this.charger.programs.map(
+      (program) => b2`<button type="button" class="listing" @click=${() => this.edit(program)}>
+                            <span>
+                                <b>${program.name}</b>
+                                ${this.lines(program).map((line) => b2`<small>${line}</small>`)}
+                            </span>
+                            ${program.id === this.charger.program ? b2`<em>${text("program.in_use")}</em>` : A}
+                            <ha-icon icon="mdi:chevron-right"></ha-icon>
+                        </button>`
+    )}
+            </div>
+            <div class="foot">
+                <button type="button" class="link" @click=${this.create}>
+                    <ha-icon icon="mdi:plus"></ha-icon>${text("program.create")}
+                </button>
+            </div>`;
+  }
+  lines(program) {
+    return program.periods.length ? program.periods.map((period) => whenText(period, this.words)) : [ruleText(program.base, this.words)];
+  }
+  edit(program) {
+    this.draft = program && structuredClone(program);
+    this.opened = JSON.stringify(this.draft);
+    this.openPeriod = -1;
+    this.deleting = false;
+    this.failure = void 0;
+  }
+  // ---- One program ----
+  priced() {
+    return this.charger.price_kind === "sensor";
+  }
+  /** A limit to begin with, from the program itself or the first that has one. */
+  usualLimit() {
+    const rules = [...this.draft ? [this.draft] : [], ...this.charger.programs].flatMap((program) => [
+      program.base,
+      ...program.periods.map(({ rule }) => rule)
+    ]);
+    const limits = rules.flatMap((rule) => "limit" in rule && typeof rule.limit === "number" ? [rule.limit] : []);
+    return limits[0] ?? 0.1 / this.charger.price_scale;
+  }
+  change(changes) {
+    this.draft = { ...this.draft, ...changes };
+    this.failure = void 0;
+    this.deleting = false;
+  }
+  changePeriod(index, changes) {
+    this.change({ periods: this.draft.periods.map((period, at) => at === index ? { ...period, ...changes } : period) });
+  }
+  program(draft) {
+    const text = this.words.text;
+    const wrong = problem(draft, this.charger.programs) ?? this.failure;
+    return b2`<div class="body look-scroll">
+                <div class="row">
+                    <span>${text("program.name")}</span>
+                    <input
+                        type="text"
+                        aria-label=${text("program.name")}
+                        maxlength="60"
+                        .value=${l3(draft.name)}
+                        @input=${(event) => this.change({ name: event.target.value })}
+                    />
+                </div>
+                ${draft.periods.length ? this.week(draft) : A}
+                ${draft.periods.map((period, index) => this.period(period, index, index === this.openPeriod))}
+                <button type="button" class="link" @click=${this.addPeriod}>
+                    <ha-icon icon="mdi:plus"></ha-icon>${text("program.add_period")}
+                </button>
+                ${this.base(draft)}
+            </div>
+            <div class="foot">
+                ${draft.id && this.charger.programs.length > 1 ? b2`<button type="button" class="link remove" ?disabled=${this.busy} @click=${this.deleteProgram}>
+                              ${text(this.deleting ? "program.confirm_delete" : "program.delete")}
+                          </button>` : A}
+                <span class="wrong" role="status">${wrong ? text(`program.error_${wrong}`) : A}</span>
+                <button type="button" class="take" ?disabled=${this.busy || wrong !== this.failure} @click=${this.save}>
+                    ${text("program.save")}
+                </button>
+            </div>`;
+  }
+  /** The week as a picture: a line for each day, with the periods in their rules' colours. */
+  week(draft) {
+    return b2`<div class="week" aria-hidden="true">
+            ${DAYS.map(
+      (day) => b2`<span>${dayName(day, this.words)}</span>
+                        <div class="day-strip">
+                            ${parts(draft, day).map(
+        ({ kind, from, to }) => b2`<i class="kind-${kind}" style="left: ${from * 100}%; width: ${(to - from) * 100}%"></i>`
+      )}
+                        </div>`
+    )}
+            <span></span>
+            <div class="hours">
+                ${[0, 6, 12, 18, 24].map(
+      (hour) => b2`<span style="left: ${hour / 24 * 100}%"
+                            >${this.words.format(hour * 36e5, { hour: "numeric", timeZone: "UTC" })}</span
+                        >`
+    )}
+            </div>
+        </div>`;
+  }
+  period(period, index, open) {
+    const text = this.words.text;
+    const { rule } = period;
+    const clock2 = (key) => b2`<input
+                type="time"
+                aria-label=${text(`program.${key}`)}
+                .value=${l3(period[key])}
+                @change=${(event) => {
+      const { value } = event.target;
+      if (value) {
+        this.changePeriod(index, { [key]: value.slice(0, 5) });
+      }
+      this.requestUpdate();
+    }}
+            />`;
+    return b2`<div class="period ${open ? "open" : ""}">
+            <button type="button" class="summary" aria-expanded=${open} @click=${() => this.openPeriod = open ? -1 : index}>
+                <i class="kind-${rule.kind}"></i>
+                <span><b>${whenText(period, this.words)}</b><small>${ruleText(rule, this.words, period.end)}</small></span>
+                <ha-icon .icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
+            </button>
+            ${open ? b2`<div class="fields">
+                          <div class="row">
+                              <span>${text("program.days")}</span>
+                              <span class="week-days" role="group" aria-label=${text("program.days")}>
+                                  ${DAYS.map((day) => {
+      const on = period.days.includes(day);
+      const days = on ? period.days.filter((other) => other !== day) : [...period.days, day].sort();
+      return b2`<button
+                                          type="button"
+                                          class=${on ? "on" : ""}
+                                          aria-pressed=${on}
+                                          aria-label=${dayName(day, this.words, "long")}
+                                          title=${dayName(day, this.words, "long")}
+                                          @click=${() => this.changePeriod(index, { days })}
+                                      >
+                                          ${dayName(day, this.words)}
+                                      </button>`;
+    })}
+                              </span>
+                          </div>
+                          <div class="row">
+                              <span>${text("program.clock")}</span><span class="clocks">${clock2("start")}–${clock2("end")}</span>
+                          </div>
+                          <div class="row">
+                              <span>${text("program.charging")}</span>
+                              ${chooser(
+      text("program.charging"),
+      KINDS.filter((kind) => kind !== "price" || this.priced() || kind === rule.kind).map((kind) => [
+        kind,
+        text(`program.kind_${kind}`)
+      ]),
+      rule.kind,
+      (kind) => this.changePeriod(index, { rule: this.freshRule(kind) })
+    )}
+                          </div>
+                          ${rule.kind === "ready" ? this.ready(rule, index) : A}
+                          ${rule.kind === "price" ? this.limit(rule.limit, (limit) => this.changePeriod(index, { rule: { ...rule, limit } })) : A}
+                          <button type="button" class="link remove" @click=${() => this.removePeriod(index)}>
+                              ${text("program.delete_period")}
+                          </button>
+                      </div>` : A}
+        </div>`;
+  }
+  freshRule(kind) {
+    if (kind === "price") {
+      return { kind, limit: this.usualLimit() };
+    }
+    const target = this.targets.percent === "ok" ? "percent" : "time";
+    return kind === "ready" ? { kind, limit: null, target, amount: AMOUNTS[target][0] } : { kind };
+  }
+  ready(rule, index) {
+    const text = this.words.text;
+    const set = (changes) => this.changePeriod(index, { rule: { ...rule, ...changes } });
+    const targets = Object.entries({ ...this.targets, [rule.target]: this.targets[rule.target] ?? "ok" });
+    const [, step, least, most] = AMOUNTS[rule.target];
+    const limited = typeof rule.limit === "number";
+    return b2`<div class="row">
+                <span>${text("card.target_label")}</span>
+                ${chooser(
+      text("card.target_label"),
+      targets.map(([target, known]) => [target, text(`card.target_${target}`), known !== "ok"]),
+      rule.target,
+      (target) => set({ target, amount: AMOUNTS[target][0] })
+    )}
+                ${this.stepper(text("card.target_label"), rule.amount, step, least, most, TARGET_UNITS[rule.target], (amount) => set({ amount }))}
+            </div>
+            ${Object.values(this.targets).includes("learning") ? b2`<div class="note">${text("card.learning")}</div>` : A}
+            ${this.priced() || limited ? b2`<div class="row">
+                              <span>${text("card.price_limit")}</span>
+                              ${this.choice([
+      [text("card.limit_off"), !limited, () => set({ limit: null })],
+      [text("card.limit_on"), limited, () => limited || set({ limit: this.usualLimit() })]
+    ])}
+                          </div>
+                          ${limited ? this.limit(rule.limit, (limit) => set({ limit })) : A}` : A}`;
+  }
+  base(draft) {
+    const text = this.words.text;
+    const { base } = draft;
+    const price = base.kind === "price";
+    return b2`<div class="period">
+            <div class="row">
+                <b>${text(draft.periods.length ? "program.otherwise" : "program.always_base")}</b>
+                ${this.priced() || price ? this.choice([
+      [text("program.kind_none"), !price, () => this.change({ base: { kind: "none" } })],
+      [text("program.kind_price"), price, () => price || this.change({ base: this.freshRule("price") })]
+    ]) : b2`<span>${text("program.kind_none")}</span>`}
+            </div>
+            ${price ? this.limit(base.limit, (limit) => this.change({ base: { kind: "price", limit } })) : A}
+        </div>`;
+  }
+  limit(limit, set) {
+    const label = this.words.text("card.only_under");
+    const step = this.charger.price_scale < 1 ? 1 : 0.01;
+    return b2`<div class="row">
+            <span>${label}</span>${this.stepper(label, limit, step, -LIMIT_MOST, LIMIT_MOST, this.words.unit, set)}
+        </div>`;
+  }
+  choice(options) {
+    return b2`<span class="segments" role="group">
+            ${options.map(
+      ([label, on, act]) => b2`<button type="button" class="segment ${on ? "on" : ""}" aria-pressed=${on} title=${label} @click=${act}>
+                        <span>${label}</span>
+                    </button>`
+    )}
+        </span>`;
+  }
+  /** A number that is stepped with the buttons or typed. */
+  stepper(label, value, step, least, most, unit, set) {
+    const button = (direction) => {
+      const name = this.words.text(direction > 0 ? "card.more" : "card.less");
+      return b2`<button
+                type="button"
+                title=${name}
+                aria-label=${name}
+                ?disabled=${direction > 0 ? value >= most : value <= least}
+                @click=${() => set(stepped(value, step, direction, least, most))}
+            >
+                <ha-icon icon=${direction > 0 ? "mdi:plus" : "mdi:minus"}></ha-icon>
+            </button>`;
+    };
+    return b2`<span class="stepper"
+            >${button(-1)}<label
+                ><input
+                    type="text"
+                    inputmode="decimal"
+                    aria-label=${label}
+                    .value=${l3(this.words.number(value, 0, 3))}
+                    @change=${(event) => {
+      const typed = event.target.value.replace(",", ".").replace("\u2212", "-").trim();
+      if (typed && Number.isFinite(Number(typed))) {
+        set(Math.min(most, Math.max(least, Number(typed))));
+      }
+      this.requestUpdate();
+    }}
+                /><small>${unit}</small></label
+            >${button(1)}</span
+        >`;
+  }
+  removePeriod(index) {
+    this.change({ periods: this.draft.periods.filter((_2, at) => at !== index) });
+    this.openPeriod = -1;
+  }
+  async ask(command, message) {
+    this.busy = true;
+    this.failure = void 0;
+    try {
+      await this.send(command, message);
+      this.close();
+    } catch {
+      this.failure = "not_saved";
+    } finally {
+      this.busy = false;
+    }
+  }
+  static get styles() {
+    return cardStyles;
+  }
+};
+__decorateClass([
+  n4({ attribute: false })
+], ProgramEditor.prototype, "charger", 2);
+__decorateClass([
+  n4({ attribute: false })
+], ProgramEditor.prototype, "words", 2);
+__decorateClass([
+  n4({ attribute: false })
+], ProgramEditor.prototype, "targets", 2);
+__decorateClass([
+  n4({ attribute: false })
+], ProgramEditor.prototype, "send", 2);
+__decorateClass([
+  n4({ attribute: false })
+], ProgramEditor.prototype, "close", 2);
+__decorateClass([
+  r5()
+], ProgramEditor.prototype, "draft", 2);
+__decorateClass([
+  r5()
+], ProgramEditor.prototype, "openPeriod", 2);
+__decorateClass([
+  r5()
+], ProgramEditor.prototype, "deleting", 2);
+__decorateClass([
+  r5()
+], ProgramEditor.prototype, "busy", 2);
+__decorateClass([
+  r5()
+], ProgramEditor.prototype, "failure", 2);
+if (!customElements.get("ev-charge-programs")) {
+  customElements.define("ev-charge-programs", ProgramEditor);
+}
+
 // src/ev-charge-card.ts
 var READ_MS = 6e4;
 var RETRY_MS = 1e4;
-var PENDING_MS = 3e3;
 var TRENDS_MS = 6e5;
 var NARROW_PX = 400;
 var SLIDE_MS = 1e3;
 var BEYOND = 100;
 var DASH = "\u2013";
+var BUBBLE_GAP = 4;
 var OWN_OPTIONS = ["layout", "rows", "height", "grid_options", "layout_options"];
 var MODE_ICONS = {
-  price: "mdi:cash-clock",
+  program: "mdi:calendar-clock",
   always: "mdi:lightning-bolt",
-  blocked: "mdi:cancel",
-  scheduled: "mdi:calendar-clock"
+  blocked: "mdi:cancel"
 };
+function limitPath(list, width, place) {
+  return list.map(({ limit }, index) => {
+    if (limit === void 0) {
+      return "";
+    }
+    const joined = list[index - 1]?.limit !== void 0;
+    return `${joined ? "L" : "M"}${index * width} ${place(limit)}H${(index + 1) * width}`;
+  }).join("");
+}
 var EvChargeCard = class extends i4 {
   constructor() {
     super(...arguments);
@@ -3433,7 +4326,6 @@ var EvChargeCard = class extends i4 {
     this.sliding = false;
     this.trends = /* @__PURE__ */ new Map();
     this.modeForm = "both";
-    this.pending = {};
     this.headroom = 0;
     this.narrow = false;
     this.lineFit = { rest: "words", label: true };
@@ -3504,9 +4396,40 @@ var EvChargeCard = class extends i4 {
         dialog.close();
       }
     };
+    this.unpoint = (event) => {
+      if (event.pointerType !== "touch") {
+        this.pointed = void 0;
+      }
+    };
+    /** The popup is in the top layer, so it is placed by hand: over its button, or under it where there is more room. */
+    this.placeBubble = (event) => {
+      const bubble = event.currentTarget;
+      const button = this.renderRoot.querySelector(`.icon-button[popovertarget="${bubble.id}"]`)?.getBoundingClientRect();
+      const card = this.renderRoot.querySelector("ha-card")?.getBoundingClientRect();
+      if (event.newState !== "open" || !button || !card) {
+        return;
+      }
+      const over = button.top > window.innerHeight - button.bottom;
+      bubble.style.maxWidth = `${card.width - 2 * BUBBLE_GAP}px`;
+      bubble.style.maxHeight = `${(over ? button.top : window.innerHeight - button.bottom) - 3 * BUBBLE_GAP}px`;
+      const left = button.left + button.width / 2 - bubble.offsetWidth / 2;
+      bubble.style.left = `${Math.min(Math.max(left, card.left + BUBBLE_GAP), card.right - bubble.offsetWidth - BUBBLE_GAP)}px`;
+      bubble.style.top = `${over ? button.top - bubble.offsetHeight - BUBBLE_GAP : button.bottom + BUBBLE_GAP}px`;
+    };
+    /** Sends a change of the programs, and reads the charger after it. */
+    this.send = async (command, message) => {
+      await this.hass.callWS({ type: `${DOMAIN}/${command}`, entry_id: this.config.charger, ...message });
+      await this.read();
+    };
     this.slid = (event) => {
       if (event.propertyName === "grid-template-rows" && event.target === event.currentTarget) {
         this.slideEnded(event.currentTarget.closest(".day"));
+      }
+    };
+    /** Escape, a phone's back and a tap beside the dialog close it, unless that would lose what has been changed. */
+    this.keepUnsaved = (event) => {
+      if (this.unsaved) {
+        event.preventDefault();
       }
     };
     this.closeDialog = () => {
@@ -3680,9 +4603,8 @@ var EvChargeCard = class extends i4 {
   willUpdate(changed) {
     const config = changed.get("config");
     const before = changed.get("hass");
-    const status = this.charger?.entities.status;
-    if (changed.has("config") && config?.charger !== this.config?.charger || changed.has("hass") && !before || // The plan is worked out again before the status changes.
-    before && status && before.states[status] !== this.hass?.states[status]) {
+    const told = ["status", "mode", "program"].flatMap((key) => this.charger?.entities[key] ?? []);
+    if (changed.has("config") && config?.charger !== this.config?.charger || changed.has("hass") && !before || before && told.some((id) => before.states[id] !== this.hass?.states[id])) {
       this.now = Date.now();
       void this.read();
     }
@@ -3703,11 +4625,6 @@ var EvChargeCard = class extends i4 {
           this.trends.set(id, [...this.trends.get(id) ?? [], reading(this.now, this.hass?.states[id]?.state ?? "")]);
         }
       }
-    }
-    if (changed.has("hass") && Object.keys(this.pending).length) {
-      this.pending = Object.fromEntries(
-        Object.entries(this.pending).filter(([id, value]) => Number(this.hass?.states[id]?.state) !== value)
-      );
     }
   }
   updated(changed) {
@@ -3752,7 +4669,7 @@ var EvChargeCard = class extends i4 {
     for (const days of card.querySelectorAll(".days-plot")) {
       fitLegend(days.querySelector(".look-legend"), days, scale);
     }
-    const grows = card.querySelector(":scope > .chart, :scope > .history .days") !== null;
+    const grows = card.querySelector(":scope > .curve, :scope > .history .days") !== null;
     const gaps = partHeights(this.config ?? { type: "" }, this.traits(), !this.hasList()).length - 1;
     card.style.setProperty("--gap-grows", `${grows ? 0 : gapGrowth(card.offsetHeight - this.content(), gaps)}px`);
     card.style.overflowY = card.offsetHeight < this.leastHeight(this.config ?? { type: "" }, this.traits()) ? "auto" : "";
@@ -3790,7 +4707,7 @@ var EvChargeCard = class extends i4 {
             ${historyPlace(this.config) === "card" ? b2`<div class="history-title"><span class="look-title">${this.text("card.charges")}</span>${this.daysLabel()}</div>
                           ${this.history(charger)}` : A}
             ${this.dialog === "history" ? this.popup(this.text("card.charges"), this.history(charger), this.daysLabel()) : A}
-            ${this.dialog === "settings" ? this.settingsDialog(charger) : A}
+            ${this.dialog === "program" ? this.programDialog(charger) : A}
         `;
   }
   shows(part) {
@@ -3812,7 +4729,7 @@ var EvChargeCard = class extends i4 {
     if (!entity) {
       return void 0;
     }
-    const value = this.pending[entity.entity_id] ?? Number.parseFloat(entity.state);
+    const value = Number.parseFloat(entity.state);
     return Number.isFinite(value) ? value : void 0;
   }
   // ---- The header ----
@@ -3821,12 +4738,11 @@ var EvChargeCard = class extends i4 {
     return sentence(
       {
         status: status === "unknown" ? "unavailable" : status,
-        mode: this.entity("mode")?.state ?? "always",
-        schedule: this.entity("schedule")?.state ?? "",
-        afterBlocked: this.entity("after_blocked")?.state,
+        mode: this.modeName(charger),
+        leaving: this.leaving(charger).changes,
         reason: this.entity("problem")?.attributes.reason,
         reachable: this.attribute("reachable"),
-        limit: this.limit(),
+        limit: this.attribute("limit"),
         target: this.targetText(),
         charger: this.attribute("charger")
       },
@@ -3852,6 +4768,7 @@ var EvChargeCard = class extends i4 {
   header(charger) {
     const off = this.off();
     const buttons = b2`<span class="buttons">
+            ${this.shows("show_settings") ? this.leavingMenu(charger) : A}
             ${this.entity("enabled") ? this.iconButton(
       "mdi:power-standby",
       this.text(off ? "card.turn_on" : "card.turn_off"),
@@ -3873,6 +4790,50 @@ var EvChargeCard = class extends i4 {
             <div class="look-sub" title=${said.detail ?? A}>${said.detail ?? A}</div>
         </div>`;
   }
+  /** What is chosen for when the car leaves, and its name when that changes something. */
+  leaving(charger) {
+    const chosen = this.entity("leaving")?.state;
+    const mode = this.entity("mode")?.state;
+    const current = mode === "program" ? this.entity("program")?.state : mode;
+    const known = chosen !== void 0 && (MODE_ICONS[chosen] !== void 0 || charger.programs.some(({ name }) => name === chosen));
+    return { chosen, changes: known && chosen !== current && !this.off() ? this.leavingName(chosen) : void 0 };
+  }
+  /** The select has keys for all but the programs, which have their names. */
+  leavingName(option) {
+    return option === "stay" ? this.text("card.leaving_stay") : MODE_ICONS[option] ? this.text(`mode.${option}`) : option;
+  }
+  leavingMenu(charger) {
+    const options = this.entity("leaving")?.attributes.options;
+    if (!Array.isArray(options)) {
+      return A;
+    }
+    const { chosen, changes } = this.leaving(charger);
+    const label = this.text("card.leaving");
+    return b2`<button
+                type="button"
+                class="icon-button ${changes ? "on" : ""}"
+                title=${changes ? `${label} ${changes}` : label}
+                aria-label=${label}
+                popovertarget="leaving"
+            >
+                <ha-icon icon="mdi:car-arrow-right"></ha-icon>
+            </button>
+            <div id="leaving" class="bubble" popover role="group" aria-label=${label} @toggle=${this.placeBubble}>
+                <span>${label}</span>
+                ${options.map(
+      (option) => b2`<button
+                            type="button"
+                            class=${option === chosen ? "on" : ""}
+                            aria-pressed=${option === chosen}
+                            popovertarget="leaving"
+                            popovertargetaction="hide"
+                            @click=${() => this.select("leaving", option)}
+                        >
+                            ${this.leavingName(option)}
+                        </button>`
+    )}
+            </div>`;
+  }
   /** Whether the integration is turned off, when it leaves the charger alone. */
   off() {
     return this.entity("enabled")?.state === "off";
@@ -3881,8 +4842,7 @@ var EvChargeCard = class extends i4 {
     const soc = this.soc();
     const planned = this.attribute("planned_energy");
     const added = soc !== void 0 && typeof planned === "number" && charger.capacity ? Math.min(100 - soc, planned / charger.capacity * 100) : 0;
-    const targeted = !this.off() && this.entity("mode")?.state === "scheduled" && this.entity("schedule")?.state === "ready_by" && this.entity("target")?.state === "percent";
-    const target = targeted ? this.value("target_percent") : void 0;
+    const target = !this.off() && this.attribute("target") === "percent" ? this.attribute("target_amount") : void 0;
     return b2`<div
             class="battery"
             role="meter"
@@ -3976,12 +4936,11 @@ var EvChargeCard = class extends i4 {
   // ---- The charts ----
   curve(charger, list) {
     const prices = list.map((slot) => slot.price).filter((price) => price !== void 0);
-    const limit = this.limit();
-    const drawn = limit === void 0 ? prices : [...prices, limit];
+    const drawn = [...prices, ...this.limits(list)];
     const high = Math.max(0, ...drawn);
     const low = Math.max(0, ...drawn.map((price) => -price));
     const { step, above, below } = priceScale(high, low);
-    const legend = this.shows("show_legend") ? this.legend(charger, list, false) : [];
+    const legend = this.shows("show_legend") ? this.legend(charger, list) : [];
     const bottom = below * step;
     const clear = legend.length ? (high + bottom) / (1 - Math.min(this.headroom, LEGEND_SHARE)) - bottom : 0;
     const end = Math.max(above * step, clear);
@@ -4000,10 +4959,10 @@ var EvChargeCard = class extends i4 {
         (slot, index) => slot.price === void 0 ? (
           // Planned without a known price, such as a charge kept for the safe window.
           slot.planned ? w`<rect class="slot planned unpriced" x=${index * width} width=${width} y="0" height="100" />` : A
-        ) : w`<rect class="slot ${this.slotClass(slot, limit)}" x=${(index + 0.08) * width} width=${width * 0.84}
+        ) : w`<rect class="slot ${this.slotClass(slot)}" x=${(index + 0.08) * width} width=${width * 0.84}
                               y=${place(Math.max(slot.price, 0))} height=${Math.max(0.8, place(Math.min(slot.price, 0)) - place(Math.max(slot.price, 0)))} />`
       )}
-                ${limit !== void 0 ? across("limit", limit) : A}`,
+                ${this.off() ? A : w`<path class="limit" d=${limitPath(list, width, place)} />`}`,
       // Zero goes without saying.
       b2`${this.numbers(step ? ticks.filter((tick) => tick !== 0) : [], step, charger.price_unit ?? "", place)}
                 ${legend.length ? b2`<div class="look-plate look-legend">${legend}</div>` : A}`
@@ -4023,31 +4982,58 @@ var EvChargeCard = class extends i4 {
     )}
         </div>`;
   }
+  /** The plan as one bar, with a line under it that tells the prices by colour when they are known. */
   strip(charger, list) {
-    const { low, high } = this.priceRange(list);
-    const width = 1e3 / list.length;
-    const priced = charger.forecast;
+    const from = list[0].start;
+    const to = list[list.length - 1].start + SLOT_MS;
+    const left = (at) => `left: ${(at - from) / (to - from) * 100}%`;
+    const across = (start, end) => `${left(start)}; width: ${(end - start) / (to - from) * 100}%`;
+    const runs2 = [];
+    for (const { start, ...slot } of list) {
+      const state = this.slotClass({ ...slot, start, limit: void 0 });
+      const last = runs2.at(-1);
+      if (last?.state === state) {
+        last.end = start + SLOT_MS;
+      } else {
+        runs2.push({ state, start, end: start + SLOT_MS });
+      }
+    }
+    const deadline = this.deadline(from, to);
+    const pointed = list.findIndex((slot) => slot.start === this.pointed);
     return b2`<div class="chart strip">
-                ${this.plot(
-      charger,
-      list,
-      list.map(
-        (slot, index) => w`${slot.price === void 0 ? A : w`<rect x=${index * width} width=${width} y="0" height="46"
-                                          style="fill: ${priceColor(between(slot.price, low, high))}" />`}${slot.planned || slot.charged ? w`<rect class="slot ${this.slotClass(slot)}" x=${index * width} width=${width}
-                                          y=${priced ? 56 : 14} height=${priced ? 44 : 72} />` : A}`
-      )
-    )}
-                ${this.axis(list)}
+            <div class="frame">
+                <div
+                    class="strip-bar"
+                    role="img"
+                    aria-label=${this.text("card.chart")}
+                    @pointerdown=${(event) => this.point(event, list, 0)}
+                    @pointermove=${(event) => this.point(event, list, 0)}
+                    @pointerleave=${this.unpoint}
+                >
+                    <div class="track">
+                        ${runs2.map(({ state, start, end }) => b2`<i class="slot ${state}" style=${across(start, end)}></i>`)}
+                        ${pointed < 0 ? A : b2`<i class="pointed" style=${across(list[pointed].start, list[pointed].start + SLOT_MS)}></i>`}
+                    </div>
+                    ${charger.forecast ? b2`<div class="strip-prices" style="background: ${priceLine(list)}"></div>` : A}
+                    ${this.now - from > 2 * SLOT_MS && this.now < to ? b2`<i class="moment now" style=${left(this.now)}></i>` : A}
+                    ${deadline === void 0 ? A : b2`<i class="moment" style=${left(deadline)}></i>`}
+                </div>
+                ${pointed < 0 ? A : this.tip(charger, list[pointed], (pointed + 0.5) / list.length)}
             </div>
-            ${this.shows("show_legend") ? b2`<div class="strip-legend">${this.legend(charger, list, true)}</div>` : A}`;
+            ${this.axis(list, deadline)}
+        </div>`;
   }
-  priceRange(list) {
-    const prices = list.map((slot) => slot.price).filter((price) => price !== void 0);
-    return { low: Math.min(...prices), high: Math.max(...prices) };
+  /** Shows the quarter under the pointer. */
+  point(event, list, inset) {
+    this.pointed = list[Math.floor(alongBars(event, inset) * list.length)]?.start;
   }
-  slotClass(slot, limit = Infinity) {
+  /** The price limits in force in the quarters drawn, each once. */
+  limits(list) {
+    return this.off() ? [] : [...new Set(list.flatMap(({ limit }) => limit ?? []))];
+  }
+  slotClass(slot) {
     const state = slot.charged ? "charged" : slot.planned ? "planned" : slot.start + SLOT_MS <= this.now ? "past" : "idle";
-    return state === "idle" && (slot.price ?? 0) >= limit ? "over" : state;
+    return state === "idle" && !this.off() && slot.limit !== void 0 && (slot.price ?? 0) >= slot.limit ? "over" : state;
   }
   /** The quarters' plot, with what is `drawn` behind the lines of the moments and what is `over` them. */
   plot(charger, list, drawn, over = A) {
@@ -4057,7 +5043,7 @@ var EvChargeCard = class extends i4 {
     const upright = (name, at) => w`<line class=${name} x1=${across(at)} x2=${across(at)} y1="0" y2="100" />`;
     const deadline = this.deadline(from, to);
     const index = list.findIndex((slot) => slot.start === this.pointed);
-    const point = (event) => this.pointed = list[Math.floor(alongBars(event) * list.length)]?.start;
+    const point = (event) => this.point(event, list);
     return b2`<div class="frame">
             <div
                 class="look-plot quarters"
@@ -4065,11 +5051,7 @@ var EvChargeCard = class extends i4 {
                 aria-label=${this.text("card.chart")}
                 @pointerdown=${point}
                 @pointermove=${point}
-                @pointerleave=${(event) => {
-      if (event.pointerType !== "touch") {
-        this.pointed = void 0;
-      }
-    }}
+                @pointerleave=${this.unpoint}
             >
                 <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
                     ${drawn}
@@ -4082,22 +5064,10 @@ var EvChargeCard = class extends i4 {
             ${index < 0 ? A : this.tip(charger, list[index], (index + 0.5) / list.length)}
         </div>`;
   }
-  /** Whether the scheduled mode has a price limit. */
-  limited() {
-    return this.entity("schedule_limit_on")?.state === "on";
-  }
-  /** The price limit of the mode in use, if it has one. The mode charges only under it. */
-  limit() {
-    const mode = this.off() ? void 0 : this.entity("mode")?.state;
-    return mode === "price" ? this.value("limit") : mode === "scheduled" && this.limited() ? this.value("schedule_limit") : void 0;
-  }
-  /** The ready-by time, when it is drawn: the next time the clock shows it. */
+  /** When the next ready-by period ends, when it is drawn. */
   deadline(from, to) {
-    if (this.off() || this.entity("mode")?.state !== "scheduled" || this.entity("schedule")?.state !== "ready_by") {
-      return void 0;
-    }
-    const at = nextTime(this.entity("ready_by")?.state ?? "", this.now, this.zone());
-    return at !== void 0 && at >= from && at <= to ? at : void 0;
+    const at = this.off() ? NaN : Date.parse(String(this.attribute("ready_by")));
+    return at >= from && at <= to ? at : void 0;
   }
   /** A popup's place beside what is pointed at, on the far side from the nearer edge, so it is never cut by the card. */
   beside(across) {
@@ -4115,10 +5085,13 @@ var EvChargeCard = class extends i4 {
             >
         </div>`;
   }
-  axis(list) {
+  /** The hours, and a moment marked among them in place of those it would cover. */
+  axis(list, mark) {
     const from = list[0].start;
     const to = list[list.length - 1].start + SLOT_MS;
     const hours = (to - from) / HOUR_MS2;
+    const marked = mark === void 0 ? "" : this.clockText(mark);
+    const place = mark === void 0 ? -1 : labelWithin((mark - from) / (to - from), marked);
     const step = [1, 2, 3, 4, 6].find((every) => hours / every <= 7) ?? 12;
     const ticks = [];
     for (let at = hourStart(from + HOUR_MS2 - 1, this.zone()); at < to; at += HOUR_MS2) {
@@ -4126,29 +5099,31 @@ var EvChargeCard = class extends i4 {
       const share = (at - from) / (to - from);
       if (hour % step === 0) {
         const label = hour === 0 ? this.format(at, { weekday: "short" }) : this.format(at, { hour: "numeric" });
-        if (labelFits(share, label)) {
+        if (labelFits(share, label) && (!marked || labelsApart(share, label, place, marked))) {
           ticks.push({ at: share * 100, label });
         }
       }
     }
     return b2`<div class="axis" aria-hidden="true">
             ${ticks.map((tick) => b2`<span style="left: ${tick.at}%">${tick.label}</span>`)}
+            ${marked ? b2`<span class="marked" style="left: ${place * 100}%">${marked}</span>` : A}
         </div>`;
   }
-  /** What the colours and lines are, the limit and the prices as numbers with the unit. */
-  legend(charger, list, strip) {
+  /** What the colours and lines are, the limit as numbers with the unit. */
+  legend(charger, list) {
     const unit = charger.price_unit ?? "";
-    const limit = strip ? void 0 : this.limit();
-    const { low, high } = this.priceRange(list);
+    const limits = this.limits(list);
     const entries = [
       [list.some((slot) => slot.planned), () => b2`<span><i class="mark-box planned"></i>${this.text("card.charges_now")}</span>`],
       [list.some((slot) => slot.charged), () => b2`<span><i class="mark-box charged"></i>${this.text("card.charged")}</span>`],
-      [limit !== void 0, () => b2`<span><i class="dash"></i>${this.number(limit, 0, 2)} ${unit}</span>`],
+      [
+        limits.length > 0,
+        () => b2`<span><i class="dash"></i>${limits.map((limit) => this.number(limit, 0, 2)).join(" / ")} ${unit}</span>`
+      ],
       [
         this.deadline(list[0].start, list[list.length - 1].start + SLOT_MS) !== void 0,
         () => b2`<span><i class="stem"></i>${this.text("card.ready_by")}</span>`
-      ],
-      [strip && high > low, () => this.ramp(this.number(low, 0), `${this.number(high, 0)} ${unit}`)]
+      ]
     ];
     return entries.filter(([shown]) => shown).map(([, entry]) => entry());
   }
@@ -4177,7 +5152,7 @@ var EvChargeCard = class extends i4 {
                         aria-pressed=${mode === entity.state}
                         title=${name(mode)}
                         aria-label=${name(mode)}
-                        @click=${() => this.chooseMode(mode)}
+                        @click=${() => this.select("mode", mode)}
                     >
                         ${label(mode, this.modeForm)}
                     </button>`
@@ -4190,249 +5165,79 @@ var EvChargeCard = class extends i4 {
     )}
         </div>`;
   }
-  /** What the mode does in a few words, with the whole text as the tooltip and in the mode's dialog. */
+  /** The program in use, or what the mode does. */
   settings(charger) {
     const mode = this.entity("mode")?.state ?? "";
-    if (MODE_ICONS[mode] === void 0) {
-      return b2`<div class="setting"><span>${DASH}</span></div>`;
-    }
-    if (this.off()) {
-      return b2`<div class="setting">
-                <span title=${this.text("info.off", { mode: this.text(`mode.${mode}`) })}>${this.text("short.off")}</span>
-            </div>`;
+    if (MODE_ICONS[mode] === void 0 || this.off()) {
+      return b2`<div class="setting"><span>${MODE_ICONS[mode] === void 0 ? DASH : this.text("short.off")}</span></div>`;
     }
     return b2`<div class="setting">
-            <span title=${this.explanation(mode, charger)}>${this.summary(mode, charger)}</span>
-            ${this.hasSettings(mode) ? this.iconButton("mdi:cog-outline", this.text("card.settings"), () => void this.openDialog("settings"), "gear") : A}
+            ${mode === "program" ? this.following(charger) : b2`<span title=${this.text(`short.${mode}`)}>${this.text(`short.${mode}`)}</span>`}
         </div>`;
   }
-  hasSettings(mode) {
-    return mode === "scheduled" || this.entity(`after_${mode}`) !== void 0 || mode === "price" && this.entity("limit") !== void 0;
+  program(charger) {
+    return charger.programs.find(({ name }) => name === this.entity("program")?.state);
   }
-  priceText(charger, value) {
-    return value === void 0 ? DASH : `${this.number(value, 0, 3)} ${charger.price_unit ?? ""}`.trim();
+  modeName(charger) {
+    const mode = this.entity("mode")?.state ?? "always";
+    return (mode === "program" ? this.program(charger)?.name : void 0) ?? this.text(`mode.${mode}`);
   }
-  entityTime(key) {
-    return this.entityClock(this.entity(key)?.state);
-  }
-  /** What a mode does, in as few words as tell its settings. */
-  summary(mode, charger) {
-    const under = (limit) => this.text("short.under", { limit: this.priceText(charger, limit) });
-    const limited = this.limited() ? under(this.value("schedule_limit")) : "";
-    const leaves = MODE_ICONS[this.entity(`after_${mode}`)?.state ?? ""] === void 0 ? "" : this.text("short.until_leaves");
-    const join = (...parts) => {
-      const said = parts.filter(Boolean).join(", ");
-      return said.charAt(0).toUpperCase() + said.slice(1);
-    };
-    switch (mode) {
-      case "price":
-        return join(under(this.value("limit")));
-      case "always":
-        return join(this.text("short.any_price"), leaves);
-      case "blocked":
-        return join(leaves || this.text("short.for_now"));
-      default:
-        return this.entity("schedule")?.state === "ready_by" ? join(this.text("short.ready_by", { target: this.targetText() ?? DASH, time: this.entityTime("ready_by") }), limited) : join(
-          this.text("short.window", { start: this.entityTime("window_start"), end: this.entityTime("window_end") }),
-          limited
-        );
-    }
-  }
-  /** What a mode does, with the settings as they are now. */
-  explanation(mode, charger) {
-    const set = this.entity(`after_${mode}`)?.state ?? "";
-    const after = MODE_ICONS[set] === void 0 ? void 0 : this.text(`mode.${set}`);
-    if (mode === "scheduled") {
-      const what = this.schedule(charger);
-      const limit2 = this.priceText(charger, this.value("schedule_limit"));
-      return `${after ? this.text("info.then", { what, mode: after }) : what}.${this.limited() ? ` ${this.text("info.only_under", { limit: limit2 })}` : ""}`;
-    }
-    const limit = this.priceText(charger, this.value("limit"));
-    return this.text(`info.${mode}${after ? "_changes" : ""}`, { limit, mode: after ?? "" });
-  }
-  schedule(charger) {
-    if (this.entity("schedule")?.state !== "ready_by") {
-      return this.text("info.window", { start: this.entityTime("window_start"), end: this.entityTime("window_end") });
-    }
-    const kind = this.entity("target")?.state === "percent" ? "percent" : "amount";
-    return this.text(charger.forecast ? `info.${kind}_cheapest` : `info.${kind}`, {
-      target: this.targetText() ?? DASH,
-      time: this.entityTime("ready_by")
-    });
-  }
-  /** The segmented control of a setting that has two choices. */
-  choice(options) {
-    return b2`<span class="segments" role="group">
-            ${options.map(
-      ([label, on, act]) => b2`<button type="button" class="segment ${on ? "on" : ""}" aria-pressed=${on} title=${label} @click=${act}>
-                        <span>${label}</span>
-                    </button>`
+  /** The menu of the programs, and buttons that tell what the one in use does and open it for changes. */
+  following(charger) {
+    const entity = this.entity("program");
+    const names = entity?.attributes.options ?? [];
+    const label = this.text("card.about_program");
+    return b2`${chooser(
+      this.text("mode.program"),
+      names.map((name) => [name, name]),
+      entity?.state ?? "",
+      (name) => this.select("program", name)
     )}
-        </span>`;
+            <button type="button" class="icon-button about" title=${label} aria-label=${label} popovertarget="about">
+                <ha-icon icon="mdi:information-outline"></ha-icon>
+            </button>
+            <div id="about" class="bubble" popover @toggle=${this.placeBubble}>${this.about(charger)}</div>
+            ${this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")}`;
   }
-  fields(mode, charger) {
-    if (mode !== "scheduled") {
-      const leaves = this.entity(`after_${mode}`) ? b2`<div class="row"><span>${this.text("card.when_leaves")}</span>${this.afterwards(mode)}</div>` : A;
-      return b2`<div>${mode === "price" ? this.priceRow("limit", "card.price_limit", charger) : A}${leaves}</div>`;
+  about(charger) {
+    const program = this.program(charger);
+    if (!program) {
+      return A;
     }
-    const ready = this.entity("schedule")?.state === "ready_by";
-    return b2`${this.choice(
-      ["ready_by", "window"].map((kind) => [
-        this.text(`card.schedule_${kind}`),
-        kind === "ready_by" === ready,
-        () => this.select("schedule", kind)
-      ])
+    const words = this.words(charger);
+    return b2`<b>${program.name}</b>
+            ${program.periods.map(
+      (period) => b2`<div><span>${whenText(period, words)}</span>${ruleText(period.rule, words, period.end)}</div>`
     )}
             <div>
-                ${ready ? b2`<div class="row"><span>${this.text("card.time")}</span>${this.clockInput("ready_by", "card.time")}</div>
-                              ${this.target()}` : b2`<div class="row">
-                                  <span>${this.text("card.starts")}</span>${this.clockInput("window_start", "card.starts")}
-                              </div>
-                              <div class="row"><span>${this.text("card.ends")}</span>${this.clockInput("window_end", "card.ends")}</div>`}
-                ${this.scheduleLimit(charger)}
-                <div class="row"><span>${this.text("card.afterwards")}</span>${this.afterwards("scheduled")}</div>
+                <span>${this.text(program.periods.length ? "program.otherwise" : "program.always_base")}</span
+                >${ruleText(program.base, words)}
             </div>`;
   }
-  /** The schedule's price limit, off or on with its price. */
-  scheduleLimit(charger) {
-    if (!this.entity("schedule_limit_on")) {
-      return A;
-    }
-    const limited = this.limited();
-    return b2`<div class="row">
-                <span>${this.text("card.price_limit")}</span>
-                ${this.choice(
-      [false, true].map((on) => [
-        this.text(on ? "card.limit_on" : "card.limit_off"),
-        limited === on,
-        () => void this.call("schedule_limit_on", "switch", on ? "turn_on" : "turn_off", {})
-      ])
-    )}
-            </div>
-            ${limited ? this.priceRow("schedule_limit", "card.only_under", charger) : A}`;
-  }
-  settingsDialog(charger) {
-    const mode = this.trying ?? this.entity("mode")?.state ?? "";
-    return this.hasSettings(mode) ? this.popup(
-      this.text(`mode.${mode}`),
-      b2`<div class="explanation">${this.explanation(mode, charger)}</div>
-                      ${this.fields(mode, charger)}
-                      ${this.trying ? b2`<button type="button" class="take" @click=${() => this.takeMode(mode)}>
-                                    ${this.text("card.take_into_use")}
-                                </button>` : A}`
-    ) : A;
-  }
-  /** A schedule left from last time would start at once, so its settings are shown before it is taken into use. */
-  chooseMode(mode) {
-    if (mode === "scheduled" && mode !== this.entity("mode")?.state) {
-      this.trying = mode;
-      void this.openDialog("settings");
-      return;
-    }
-    this.select("mode", mode);
-  }
-  takeMode(mode) {
-    this.select("mode", mode);
-    this.closeDialog();
-  }
-  priceRow(key, label, charger) {
-    const step = charger.price_scale < 1 ? 0.5 : 0.01;
-    return b2`<div class="row"><span>${this.text(label)}</span>${this.stepper(key, step, charger.price_unit ?? "")}</div>`;
+  words(charger) {
+    return {
+      text: (key, values) => this.text(key, values),
+      number: (value, digits, most) => this.number(value, digits, most),
+      format: (at, options) => this.format(at, options),
+      unit: charger.price_unit ?? ""
+    };
   }
   targetText() {
-    const kind = this.entity("target")?.state ?? "";
-    const value = this.value(`target_${kind}`);
-    const unit = { percent: "%", energy: "kWh", time: "h" }[kind];
-    return value === void 0 || !unit ? void 0 : `${this.number(value, 0, 2)} ${unit}`;
+    const unit = TARGET_UNITS[this.attribute("target")];
+    return unit && `${this.number(this.attribute("target_amount"), 0, 2)} ${unit}`;
   }
-  target() {
-    const targets = this.attribute("targets") ?? {};
-    const kind = this.entity("target")?.state ?? "";
-    const steps = { percent: [5, "%"], energy: [0.5, "kWh"], time: [0.5, "h"] };
-    const learning = Object.values(targets).includes("learning");
-    return b2`<div class="row">
-                <span>${this.text("card.target_label")}</span>
-                <span class="select"
-                    ><select
-                        aria-label=${this.text("card.target_label")}
-                        .value=${kind}
-                        @change=${(event) => this.select("target", event.target.value)}
-                    >
-                        ${Object.entries(targets).map(
-      ([target, known]) => b2`<option value=${target} ?selected=${target === kind} ?disabled=${known !== "ok"}>
-                                    ${this.text(`card.target_${target}`)}
-                                </option>`
-    )}</select
-                    ><ha-icon icon="mdi:chevron-down"></ha-icon
-                ></span>
-                ${steps[kind] ? this.stepper(`target_${kind}`, ...steps[kind]) : A}
-            </div>
-            ${learning ? b2`<div class="note">${this.text("card.learning")}</div>` : A}`;
-  }
-  afterwards(mode) {
-    const key = `after_${mode}`;
-    const entity = this.entity(key);
-    const options = entity?.attributes.options;
-    if (!entity || !Array.isArray(options)) {
-      return A;
-    }
-    return b2`<span class="select"
-            ><select
-                aria-label=${this.text(mode === "scheduled" ? "card.afterwards" : "card.when_leaves")}
-                @change=${(event) => this.select(key, event.target.value)}
-            >
-                ${options.map(
-      (option) => b2`<option value=${option} ?selected=${option === entity.state}>
-                            ${this.text(option !== "stay" ? `mode.${option}` : mode === "scheduled" ? "card.stays_scheduled" : `mode.${mode}`)}
-                        </option>`
-    )}</select
-            ><ha-icon icon="mdi:chevron-down"></ha-icon
-        ></span>`;
-  }
-  clockInput(key, label) {
-    return b2`<input
-            type="time"
-            aria-label=${this.text(label)}
-            .value=${this.entity(key)?.state.slice(0, 5) ?? ""}
-            @change=${(event) => {
-      const value = event.target.value;
-      if (value) {
-        void this.call(key, "time", "set_value", { time: `${value}:00` });
-      }
-    }}
-        />`;
-  }
-  stepper(key, step, unit) {
-    const value = this.value(key);
-    const attributes = this.entity(key)?.attributes ?? {};
-    const min = Number(attributes.min ?? 0);
-    const max = Number(attributes.max ?? 1e3);
-    const button = (direction) => {
-      const label = this.text(direction > 0 ? "card.more" : "card.less");
-      return b2`<button
-                type="button"
-                title=${label}
-                aria-label=${label}
-                ?disabled=${value === void 0 || (direction > 0 ? value >= max : value <= min)}
-                @click=${() => this.setNumber(key, stepped(value, step, direction, min, max))}
-            >
-                <ha-icon icon=${direction > 0 ? "mdi:plus" : "mdi:minus"}></ha-icon>
-            </button>`;
-    };
-    return b2`<span class="stepper"
-            >${button(-1)}<b>${value === void 0 ? "\u2013" : this.number(value, 0, 3)}<small> ${unit}</small></b
-            >${button(1)}</span
-        >`;
-  }
-  setNumber(key, value) {
-    const id = this.charger.entities[key];
-    this.pending = { ...this.pending, [id]: value };
-    window.setTimeout(() => {
-      if (this.pending[id] === value) {
-        this.pending = Object.fromEntries(Object.entries(this.pending).filter(([other]) => other !== id));
-      }
-    }, PENDING_MS);
-    void this.call(key, "number", "set_value", { value });
+  programDialog(charger) {
+    return this.dialogFrame(
+      b2`<ev-charge-programs
+                class="popup-content"
+                .charger=${charger}
+                .words=${this.words(charger)}
+                .targets=${this.attribute("targets") ?? {}}
+                .send=${this.send}
+                .close=${this.closeDialog}
+            ></ev-charge-programs>`,
+      this.text("program.list")
+    );
   }
   select(key, option) {
     if (option !== this.entity(key)?.state) {
@@ -4447,7 +5252,6 @@ var EvChargeCard = class extends i4 {
     try {
       await this.hass?.callService?.(domain, service, data, { entity_id: id });
     } catch {
-      this.pending = {};
       this.requestUpdate();
     }
   }
@@ -4769,23 +5573,41 @@ var EvChargeCard = class extends i4 {
   }
   // ---- The dialogs ----
   popup(title, content, aside = A) {
-    return b2`<dialog
-            class="popup"
-            aria-labelledby="dialog-title"
-            @close=${() => {
-      this.stopFollowing();
-      this.dialog = void 0;
-      this.trying = void 0;
-    }}
-            @click=${(event) => event.target === event.currentTarget && this.closeDialog()}
-        >
-            <div class="popup-content">
+    return this.dialogFrame(
+      b2`<div class="popup-content">
                 <div class="look-header">
-                    <span id="dialog-title" class="look-title">${title}</span>${aside}
+                    <span class="look-title">${title}</span>${aside}
                     ${this.iconButton("mdi:close", this.text("card.close"), this.closeDialog, "close")}
                 </div>
                 ${content}
-            </div>
+            </div>`,
+      title
+    );
+  }
+  get unsaved() {
+    return this.renderRoot.querySelector("ev-charge-programs")?.changed ?? false;
+  }
+  dialogFrame(content, label) {
+    return b2`<dialog
+            class="popup"
+            aria-label=${label}
+            @close=${() => {
+      this.stopFollowing();
+      this.dialog = void 0;
+    }}
+            @cancel=${this.keepUnsaved}
+            @keydown=${(event) => {
+      if (event.key === "Escape") {
+        this.keepUnsaved(event);
+      }
+    }}
+            @click=${(event) => {
+      if (event.target === event.currentTarget && !this.unsaved) {
+        this.closeDialog();
+      }
+    }}
+        >
+            ${content}
         </dialog>`;
   }
   async openDialog(which) {
@@ -4797,6 +5619,7 @@ var EvChargeCard = class extends i4 {
     const dialog = this.renderRoot.querySelector(".popup");
     if (dialog) {
       this.openOver(dialog);
+      dialog.querySelector("ev-charge-programs")?.requestUpdate();
     }
   }
   // ---- Texts ----
@@ -4809,10 +5632,6 @@ var EvChargeCard = class extends i4 {
   /** A moment's clock, with its weekday unless it is within the next 18 hours. */
   time(at) {
     return at - this.now < 18 * HOUR_MS2 ? this.clockText(at) : `${this.clockText(at)} (${this.format(at, { weekday: "short" })})`;
-  }
-  entityClock(value) {
-    const at = Date.parse(`2000-01-01T${value}Z`);
-    return Number.isNaN(at) ? "\u2013" : this.format(at, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
   }
   number(value, digits, most = digits) {
     return new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: most }).format(value);
@@ -4966,13 +5785,7 @@ __decorateClass([
 ], EvChargeCard.prototype, "dialog", 2);
 __decorateClass([
   r5()
-], EvChargeCard.prototype, "trying", 2);
-__decorateClass([
-  r5()
 ], EvChargeCard.prototype, "modeForm", 2);
-__decorateClass([
-  r5()
-], EvChargeCard.prototype, "pending", 2);
 __decorateClass([
   r5()
 ], EvChargeCard.prototype, "headroom", 2);

@@ -69,7 +69,7 @@ export class EvChargeCardEditor extends LitElement {
             layoutField(LAYOUTS, text),
             { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
             shownField(
-                PARTS.filter((part) => part !== "show_legend" || shows("show_chart")),
+                PARTS.filter((part) => part !== "show_legend" || (shows("show_chart") && config.chart !== "timeline")),
                 (part) => text(`editor.${part}`),
             ),
             ...(shows("show_chart")
