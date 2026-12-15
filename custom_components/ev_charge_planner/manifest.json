@@ -1,0 +1,22 @@
+{
+  "domain": "ev_charge_planner",
+  "name": "EV charge planner",
+  "categories": [
+    "energy.ev_charging"
+  ],
+  "codeowners": [
+    "@jesmak"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "lovelace",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/jesmak/ev_charge_planner",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/jesmak/ev_charge_planner/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}
