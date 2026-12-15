@@ -23,8 +23,6 @@ CONF_FULL_STATES = "full_states"
 CONF_ADVANCED = "advanced"
 CONF_START_ON_PLUG = "start_on_plug"
 CONF_REASSERT = "reassert"
-CONF_FALLBACK_START = "fallback_start"
-CONF_FALLBACK_STOP = "fallback_stop"
 
 # The car
 CONF_PLUG_ENTITY = "plug_entity"

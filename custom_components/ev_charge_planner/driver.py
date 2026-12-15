@@ -13,8 +13,6 @@ from homeassistant.helpers.script import Script, async_validate_actions_config
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_FALLBACK_START,
-    CONF_FALLBACK_STOP,
     CONF_METHOD,
     CONF_PLUG_ENTITY,
     CONF_START_ACTION,
@@ -30,7 +28,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Driver:
-    """Runs the user's start and stop until the charger confirms, and the fallback when it doesn't."""
+    """Runs the user's start and stop until the charger confirms, and tells when it doesn't."""
 
     def __init__(
         self,
@@ -57,7 +55,7 @@ class Driver:
 
     async def async_prepare(self) -> None:
         """Validate the user's actions."""
-        for key in (CONF_START_ACTION, CONF_STOP_ACTION, CONF_FALLBACK_START, CONF_FALLBACK_STOP):
+        for key in (CONF_START_ACTION, CONF_STOP_ACTION):
             if actions := self._options.get(key):
                 sequence = await async_validate_actions_config(self._hass, cv.SCRIPT_SCHEMA(actions))
                 self._scripts[key] = Script(self._hass, sequence, f"EV charge planner {key}", DOMAIN)
@@ -107,12 +105,6 @@ class Driver:
             # Nothing to stop, or nothing to start, at a charger that can't be reached.
             self._set_problem(False)
             return
-        if script := self._scripts.get(CONF_FALLBACK_START if wanted else CONF_FALLBACK_STOP):
-            _LOGGER.warning("The charger didn't %s, trying the fallback", "start" if wanted else "stop")
-            await self._async_run(script.async_run(context=Context()))
-            if await self._async_wait(lambda: self._charging() == wanted):
-                self._set_problem(False)
-                return
         # Without a plug sensor, a charger that can't be reached may only have no car on it.
         unplugged = self._allowed() is None and not self._options.get(CONF_PLUG_ENTITY) and not self._charging()
         self._set_problem(not self._full() and not unplugged)

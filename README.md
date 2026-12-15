@@ -26,8 +26,8 @@ known, a target can be a battery level. Coming prices let it choose the cheapest
 Charging control can be turned off with a switch. The planner then sends no commands, changes no modes and leaves the
 charger as it is, until control is turned on again.
 
-It checks that the charger does what it was told, tries again and runs a fallback when it doesn't. It also keeps every
-charge with its energy and cost.
+It checks that the charger does what it was told, tries again when it doesn't, and tells with a sensor when trying again
+doesn't help. It also keeps every charge with its energy and cost.
 
 A dashboard card, the [EV charge card](#ev-charge-card), comes with the integration.
 
@@ -64,7 +64,6 @@ Each charger is an entry of its own. Every setting besides the name can be chang
 | Whether the battery is full                          | entity  | When the battery is full, charging stopping isn't treated as a fault                                                                 |               |
 | Charging doesn't start automatically when plugged in | boolean | Sends a charging command after the cable is plugged in, for chargers that don't start on their own                                   | off           |
 | How often to check the charger                       | minutes | If the charger isn't in the state it should be in, it is put back                                                                    | 25            |
-| Fallback if charging doesn't start, or stop          | actions | Run after three failed attempts, such as starting through the car's own integration                                                  |               |
 | Starting charging, stopping charging                 | actions | With control of your own, what to do to start and to stop                                                                            |               |
 | Whether charging is allowed                          | entity  | With control of your own, used to check whether the start or the stop worked                                                         |               |
 

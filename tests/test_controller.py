@@ -86,15 +86,11 @@ async def test_a_missing_price_charges_only_in_the_safe_window(hass, charger: Ch
     assert hass.states.get(SWITCH).state == expected
 
 
-async def test_three_tries_and_then_the_fallback(hass, charger: Charger, setup) -> None:
+async def test_three_tries_and_then_a_problem(hass, charger: Charger, setup) -> None:
     charger.obeys = False
-    fallback = []
-    hass.services.async_register("example", "start", lambda call: fallback.append(call))
-    await setup(fallback_start=[{"action": "example.start"}])
+    await setup()
     await charger.pass_time(5, step=0.5)
     assert charger.calls == ["on"] * 3
-    assert len(fallback) == 1
-    await charger.pass_time(2)
     assert hass.states.get("binary_sensor.car_problem").state == "on"
     assert hass.states.get("binary_sensor.car_problem").attributes["reason"] == "not_starting"
     assert status(hass) == "not_responding"
@@ -547,19 +543,15 @@ async def test_a_reached_target_has_nothing_planned(hass, charger: Charger, setu
     assert (told.state, told.attributes["planned_energy"], told.attributes["finish"]) == ("target_reached", None, None)
 
 
-async def test_the_fallback_stop_runs_when_stopping_fails(hass, charger: Charger, setup) -> None:
+async def test_a_stop_that_fails_is_a_problem(hass, charger: Charger, setup) -> None:
     charger.set(SWITCH, "on")
     charger.set("binary_sensor.charging", "on")
-    calls = []
-    hass.services.async_register("example", "stop", lambda call: calls.append(call))
-    await setup(fallback_stop=[{"action": "example.stop"}])
+    await setup()
     charger.obeys = False
     await choose(hass, "select.car_mode", "blocked")
-    await charger.pass_time(5, step=0.5)
-    assert len(calls) == 1
-    charger.set("binary_sensor.charging", "off")
-    await charger.pass_time(1)
-    assert hass.states.get("binary_sensor.car_problem").state == "off"
+    await charger.pass_time(7)
+    problem = hass.states.get("binary_sensor.car_problem")
+    assert (problem.state, problem.attributes["reason"]) == ("on", "not_stopping")
 
 
 async def test_a_price_in_whole_currency(hass, charger: Charger, setup) -> None:

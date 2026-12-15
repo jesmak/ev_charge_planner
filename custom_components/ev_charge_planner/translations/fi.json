@@ -34,15 +34,11 @@
             "name": "Lisäasetukset",
             "data": {
               "start_on_plug": "Lataus ei käynnisty automaattisesti kaapelia kytkettäessä",
-              "reassert": "Kuinka usein laturin tila varmistetaan",
-              "fallback_start": "Varatoiminto, jos lataus ei käynnisty",
-              "fallback_stop": "Varatoiminto, jos lataus ei pysähdy"
+              "reassert": "Kuinka usein laturin tila varmistetaan"
             },
             "data_description": {
               "start_on_plug": "Kaikki laturit eivät lähetä latauskäskyä automaattisesti, kun kaapeli kytketään. Kun tämä asetus on päällä ja valittu lataustapa sallii latauksen, integraatio lähettää erillisen latauskäskyn kaapelin kytkemisen jälkeen.",
-              "reassert": "Jos laturi on eri tilassa kuin sen pitäisi, se ohjataan takaisin oikeaan tilaan",
-              "fallback_start": "Suoritetaan, kun kolme käynnistysyritystä on epäonnistunut. Voit esimerkiksi käynnistää latauksen toissijaisesti auton oman integraation kautta.",
-              "fallback_stop": "Suoritetaan, kun kolme pysäytysyritystä on epäonnistunut. Voit esimerkiksi keskeyttää latauksen toissijaisesti auton oman integraation kautta."
+              "reassert": "Jos laturi on eri tilassa kuin sen pitäisi, se ohjataan takaisin oikeaan tilaan"
             }
           }
         }
@@ -175,15 +171,11 @@
             "name": "Lisäasetukset",
             "data": {
               "start_on_plug": "Lataus ei käynnisty automaattisesti kaapelia kytkettäessä",
-              "reassert": "Kuinka usein laturin tila varmistetaan",
-              "fallback_start": "Varatoiminto, jos lataus ei käynnisty",
-              "fallback_stop": "Varatoiminto, jos lataus ei pysähdy"
+              "reassert": "Kuinka usein laturin tila varmistetaan"
             },
             "data_description": {
               "start_on_plug": "Kaikki laturit eivät lähetä latauskäskyä automaattisesti, kun kaapeli kytketään. Kun tämä asetus on päällä ja valittu lataustapa sallii latauksen, integraatio lähettää erillisen latauskäskyn kaapelin kytkemisen jälkeen.",
-              "reassert": "Jos laturi on eri tilassa kuin sen pitäisi, se ohjataan takaisin oikeaan tilaan",
-              "fallback_start": "Suoritetaan, kun kolme käynnistysyritystä on epäonnistunut. Voit esimerkiksi käynnistää latauksen toissijaisesti auton oman integraation kautta.",
-              "fallback_stop": "Suoritetaan, kun kolme pysäytysyritystä on epäonnistunut. Voit esimerkiksi keskeyttää latauksen toissijaisesti auton oman integraation kautta."
+              "reassert": "Jos laturi on eri tilassa kuin sen pitäisi, se ohjataan takaisin oikeaan tilaan"
             }
           }
         }

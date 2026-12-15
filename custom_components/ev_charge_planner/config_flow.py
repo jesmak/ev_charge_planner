@@ -38,8 +38,6 @@ from .const import (
     CONF_CHARGING_STATES,
     CONF_ENERGY_ENTITY,
     CONF_ESTIMATE,
-    CONF_FALLBACK_START,
-    CONF_FALLBACK_STOP,
     CONF_FIXED_PRICE,
     CONF_FULL_ENTITY,
     CONF_FULL_STATES,
@@ -82,7 +80,7 @@ from .const import (
 )
 from .prices import SLOT, read_prices
 
-_ADVANCED = (CONF_START_ON_PLUG, CONF_REASSERT, CONF_FALLBACK_START, CONF_FALLBACK_STOP)
+_ADVANCED = (CONF_START_ON_PLUG, CONF_REASSERT)
 _ANY = EntitySelector()
 _SENSOR = EntitySelector(EntitySelectorConfig(domain="sensor"))
 _STATES = SelectSelector(SelectSelectorConfig(options=[], custom_value=True, multiple=True))
@@ -127,8 +125,6 @@ def charger_schema(values: Mapping[str, Any], creating: bool) -> vol.Schema:
                 {
                     vol.Required(CONF_START_ON_PLUG, default=values.get(CONF_START_ON_PLUG, False)): BooleanSelector(),
                     vol.Required(CONF_REASSERT, default=values.get(CONF_REASSERT, DEFAULT_REASSERT)): _number(10, 240, 1, "min"),
-                    _optional(CONF_FALLBACK_START, values): ActionSelector(),
-                    _optional(CONF_FALLBACK_STOP, values): ActionSelector(),
                 }
             ),
             {"collapsed": True},
@@ -194,14 +190,6 @@ def planning_schema(values: Mapping[str, Any]) -> vol.Schema:
     )
 
 
-async def _check_actions(hass: HomeAssistant, values: Mapping[str, Any], keys: tuple[str, ...], errors: dict[str, str], field: str) -> None:
-    for key in keys:
-        try:
-            await async_validate_actions_config(hass, cv.SCRIPT_SCHEMA(values.get(key) or []))
-        except (vol.Invalid, HomeAssistantError):
-            errors[field or key] = "invalid_action"
-
-
 def _counts_energy(values: Mapping[str, Any]) -> bool:
     return bool(values.get(CONF_ENERGY_ENTITY) or values.get(CONF_POWER_ENTITY))
 
@@ -215,14 +203,17 @@ async def check_charger(hass: HomeAssistant, values: Mapping[str, Any]) -> dict[
         errors[CONF_FULL_STATES] = "required"
     if (values.get(CONF_LEARN) or values.get(CONF_ESTIMATE)) and not _counts_energy(values):
         errors[CONF_ENERGY_ENTITY] = "required"
-    await _check_actions(hass, values, (CONF_FALLBACK_START, CONF_FALLBACK_STOP), errors, "base")
     return errors
 
 
 async def check_actions(hass: HomeAssistant, values: Mapping[str, Any]) -> dict[str, str]:
     """Return the actions' errors."""
     errors = {key: "required" for key in (CONF_START_ACTION, CONF_STOP_ACTION) if not values.get(key)}
-    await _check_actions(hass, values, (CONF_START_ACTION, CONF_STOP_ACTION), errors, "")
+    for key in (CONF_START_ACTION, CONF_STOP_ACTION):
+        try:
+            await async_validate_actions_config(hass, cv.SCRIPT_SCHEMA(values.get(key) or []))
+        except (vol.Invalid, HomeAssistantError):
+            errors[key] = "invalid_action"
     return errors
 
 

@@ -34,15 +34,11 @@
             "name": "Advanced",
             "data": {
               "start_on_plug": "Charging doesn't start automatically when the cable is plugged in",
-              "reassert": "How often to check the charger",
-              "fallback_start": "Fallback if charging doesn't start",
-              "fallback_stop": "Fallback if charging doesn't stop"
+              "reassert": "How often to check the charger"
             },
             "data_description": {
               "start_on_plug": "Not all chargers send a charging command automatically when the cable is plugged in. When this is on and the chosen mode allows charging, the integration sends a separate charging command after the cable is plugged in.",
-              "reassert": "If the charger isn't in the state it should be in, it is put back",
-              "fallback_start": "Run after three failed attempts to start. For example, you can start charging through the car's own integration instead.",
-              "fallback_stop": "Run after three failed attempts to stop. For example, you can stop charging through the car's own integration instead."
+              "reassert": "If the charger isn't in the state it should be in, it is put back"
             }
           }
         }
@@ -175,15 +171,11 @@
             "name": "Advanced",
             "data": {
               "start_on_plug": "Charging doesn't start automatically when the cable is plugged in",
-              "reassert": "How often to check the charger",
-              "fallback_start": "Fallback if charging doesn't start",
-              "fallback_stop": "Fallback if charging doesn't stop"
+              "reassert": "How often to check the charger"
             },
             "data_description": {
               "start_on_plug": "Not all chargers send a charging command automatically when the cable is plugged in. When this is on and the chosen mode allows charging, the integration sends a separate charging command after the cable is plugged in.",
-              "reassert": "If the charger isn't in the state it should be in, it is put back",
-              "fallback_start": "Run after three failed attempts to start. For example, you can start charging through the car's own integration instead.",
-              "fallback_stop": "Run after three failed attempts to stop. For example, you can stop charging through the car's own integration instead."
+              "reassert": "If the charger isn't in the state it should be in, it is put back"
             }
           }
         }
