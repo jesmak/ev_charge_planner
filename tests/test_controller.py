@@ -339,6 +339,37 @@ async def test_an_estimate_counts_up_from_the_settled_reading(hass, charger: Cha
     assert hass.states.get("sensor.car_status").attributes["state_of_charge"] == 60
 
 
+@pytest.mark.parametrize(("car_says", "resumed"), [(60, 70), (100, 100)])
+async def test_full_lasts_past_a_pause_only_when_the_car_says_so(hass, charger: Charger, setup, car_says, resumed) -> None:
+    def level() -> float:
+        return hass.states.get("sensor.car_status").attributes["state_of_charge"]
+
+    def charge(charging: bool) -> None:
+        charger.set("binary_sensor.charging", "on" if charging else "off")
+        charger.set("sensor.charger_status", "Charging" if charging else "Waiting")
+
+    charger.set("binary_sensor.plug", "off")
+    await setup(estimate=True)
+    charger.set("binary_sensor.plug", "on")
+    charge(True)
+    await charger.pass_time(20)
+    charger.set("sensor.energy", 7, unit_of_measurement="kWh")
+    await charger.settle()
+    assert level() == 70
+    charger.set("sensor.soc", car_says)
+    await charger.settle()
+    assert level() == resumed
+    charge(False)
+    await charger.settle()
+    assert level() == 100
+    charge(True)
+    await charger.settle()
+    assert level() == resumed
+    charger.set("binary_sensor.plug", "off")
+    await charger.settle()
+    assert level() == car_says
+
+
 async def test_a_charger_alone_has_only_what_it_can_do(hass, charger: Charger, setup) -> None:
     only = {key: None for key in ("charging_entity", "power_entity", "energy_entity", "full_entity", "full_states", "plug_entity")}
     only |= {key: None for key in ("location_entity", "soc_entity", "capacity", "price_entity", "charging_power")}
