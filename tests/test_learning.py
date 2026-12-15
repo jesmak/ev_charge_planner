@@ -77,11 +77,23 @@ def test_an_estimate_survives_a_restart():
     assert restored.soc == 35
 
 
-def test_only_the_charger_can_say_full_when_it_is_able_to():
+def test_the_cars_own_100_settles_it_for_good():
+    soc = estimate()
+    soc.add_reading(START + timedelta(minutes=10), 100)
+    soc.add_reading(START + timedelta(minutes=12), 20)
+    assert soc.soc == 20
+    soc.add_energy(50)
+    soc.add_reading(START + timedelta(hours=2), 100)
+    soc.add_reading(START + timedelta(hours=3), 0)
+    soc.set_full(False)
+    assert SocEstimate.restore(20, True, soc.as_dict()).soc == 100
+
+
+def test_counting_alone_never_says_full_where_the_charger_can():
     soc = estimate()
     soc.add_energy(50)
     assert soc.soc == 99
-    soc.set_full()
+    soc.set_full(True)
     assert soc.soc == 100
     without = estimate(has_full_state=False)
     without.add_energy(50)

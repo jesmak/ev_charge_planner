@@ -774,11 +774,13 @@ class Controller:
             return
         if self.charging():
             self.session.end = now
+            if self._estimate:
+                self._estimate.set_full(False)
         self.session.held = self.session.held or self._held
         if self.full():
             self.session.full = True
             if self._estimate:
-                self._estimate.set_full()
+                self._estimate.set_full(True)
             self._end_session(now)
         elif not self.options.get(CONF_PLUG_ENTITY) and is_idle(self.session, now, _IDLE_END):
             self._end_session(now)

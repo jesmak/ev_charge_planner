@@ -70,38 +70,44 @@ def learned_slow_extra(lessons: Sequence[Lesson]) -> timedelta | None:
 class SocEstimate:
     """The state of charge while plugged in, for a car whose own figure doesn't keep up."""
 
-    def __init__(self, capacity: float, settled_at: datetime, soc: float, has_full_state: bool, full: bool = False) -> None:
+    def __init__(
+        self, capacity: float, settled_at: datetime, soc: float, has_full_state: bool, full: bool = False, confirmed: bool = False
+    ) -> None:
         """Start from the car's figure, which is believed until settled_at."""
         self._capacity = capacity
         self._settled_at = settled_at
         self._soc = soc
-        # Only a charger that tells when the battery is full can settle the last percent.
+        # Where the charger tells when the battery is full, counting alone can't settle the last percent.
         self._ceiling = 99.0 if has_full_state else 100.0
         self._full = full
+        self._confirmed = confirmed
 
     @property
     def soc(self) -> float:
         """Return the estimate."""
-        return 100.0 if self._full else min(self._soc, self._ceiling)
+        return 100.0 if self._full or self._confirmed else min(self._soc, self._ceiling)
 
     def add_energy(self, energy: float) -> None:
         """Take in energy that the charger has given."""
         self._soc = min(100.0, self._soc + energy / self._capacity * 100)
 
     def add_reading(self, moment: datetime, soc: float) -> None:
-        """Take in the car's figure: any while settling, only a higher one after that."""
+        """Take in the car's figure: any while settling, only a higher one after that, where 100 % means full until unplugged."""
         if moment <= self._settled_at or soc > self._soc:
             self._soc = soc
+        if moment > self._settled_at and soc >= 100:
+            self._confirmed = True
 
-    def set_full(self) -> None:
-        """Take in that the charger says the battery is full."""
-        self._full = True
+    def set_full(self, full: bool) -> None:
+        """Take in whether the charger says the battery is full, which it may also say of a car that has paused charging."""
+        self._full = full
 
     def as_dict(self) -> dict[str, Any]:
         """Return the estimate for storage."""
-        return {"settled_at": self._settled_at.isoformat(), "soc": self._soc, "full": self._full}
+        return {"settled_at": self._settled_at.isoformat(), "soc": self._soc, "full": self._full, "confirmed": self._confirmed}
 
     @classmethod
     def restore(cls, capacity: float, has_full_state: bool, data: Mapping[str, Any]) -> SocEstimate:
         """Return a stored estimate."""
-        return cls(capacity, datetime.fromisoformat(data["settled_at"]), data["soc"], has_full_state, data["full"])
+        settled_at = datetime.fromisoformat(data["settled_at"])
+        return cls(capacity, settled_at, data["soc"], has_full_state, data["full"], data.get("confirmed", False))
