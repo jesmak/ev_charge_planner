@@ -685,8 +685,11 @@ describe("the card", () => {
             const gone = await without("not_found", { layout });
             expect(find(gone, ".look-message")?.textContent.trim()).toBe("Charger not found");
             expect(find(gone, ".look-header, .look-disc")).toBeNull();
-            const down = await without("unknown_error", { layout });
-            expect(find(down, ".look-message")?.textContent.trim()).toBe("The charger's data is not available right now");
+            // A charger that isn't loaded, as while Home Assistant starts, isn't gone.
+            for (const code of ["not_loaded", "unknown_error"]) {
+                const down = await without(code, { layout });
+                expect(find(down, ".look-message")?.textContent.trim()).toBe("The charger's data is not available right now");
+            }
         }
         const own = await without("not_found", { title: "Garage", icon: "mdi:car" });
         expect(find(own, ".look-title")?.textContent).toBe("Garage");
