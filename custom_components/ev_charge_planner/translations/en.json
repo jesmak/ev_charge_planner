@@ -131,6 +131,9 @@
       "not_found": "The entity isn't available right now",
       "unreadable_prices": "The sensor's coming prices can't be read",
       "needs_energy": "Needs the charger's power or energy sensor. Add it to the charger's settings first."
+    },
+    "create_entry": {
+      "default": "The EV charging card's resource has now been added. Refresh your browser to make the card usable and visible in the card picker."
     }
   },
   "options": {

@@ -4,7 +4,7 @@
  * its chart, or its list without one, has what the rows leave over.
  */
 import { rowsHeight } from "./list-size";
-import { carEntities, historyView, isHistory, ownTitle, showsPart } from "./types";
+import { carEntities, hasIcon, historyView, isHistory, ownTitle, showsPart } from "./types";
 import type { EvChargeCardConfig } from "./types";
 
 /** A row of a sections view with the gap under it, and the gap alone. */
@@ -31,7 +31,8 @@ export const TILE = 48;
 export const TILE_GAP = 8;
 const TOTALS = 60;
 export const HISTORY_CHART = 138;
-export const MESSAGE = 18;
+/** The history's line when there is nothing to draw, as high as its icon. */
+export const MESSAGE = 20;
 
 /** A day's line with the rule over it, and a charge's line under it with the room under the last one. */
 const DAY = 41;
@@ -81,7 +82,7 @@ const tiles = (count: number) => {
 
 /** Whether there is anything to put in the header. */
 export function hasHeader(config: EvChargeCardConfig, buttons: boolean): boolean {
-    return ownTitle(config) !== "" || buttons;
+    return ownTitle(config) !== "" || hasIcon(config) || buttons;
 }
 
 /** The heights of the card's parts but the history's list. `empty` is a history with no charges. */
@@ -90,7 +91,7 @@ export function partHeights(config: EvChargeCardConfig, traits: Traits, empty: b
     const battery = shows("show_battery") && traits.battery;
     const curve = overPrices(config, traits);
     return [
-        ...(hasHeader(config, traits.buttons) ? [HEADER + (shows("show_status") && ownTitle(config) !== "" ? SUB : 0)] : []),
+        ...(hasHeader(config, traits.buttons) ? [HEADER + (!isHistory(config) && ownTitle(config) !== "" ? SUB : 0)] : []),
         ...(battery ? [BATTERY] : []),
         ...(shows("show_plan") ? [PLAN + (battery ? 0 : PROGRESS)] : []),
         ...(shows("show_chart")

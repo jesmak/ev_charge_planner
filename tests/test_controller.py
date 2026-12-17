@@ -291,6 +291,10 @@ async def test_the_card_gets_the_sessions_over_the_websocket(hass, charger: Char
     assert [session["energy"] for session in (await client.receive_json())["result"]] == [2]
     await client.send_json_auto_id({"type": "ev_charge_planner/charger", "entry_id": "gone"})
     assert (await client.receive_json())["error"]["code"] == "not_found"
+    # One that exists but isn't loaded, as while Home Assistant starts, isn't gone.
+    await hass.config_entries.async_unload(entry.entry_id)
+    await client.send_json_auto_id({"type": "ev_charge_planner/charger", "entry_id": entry.entry_id})
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
 
 
 async def test_a_reload_keeps_the_session_and_the_settings(hass, charger: Charger, setup) -> None:

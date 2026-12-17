@@ -3,8 +3,6 @@ import { LitElement, html, nothing, svg } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
-import { GestureDetector, isTappable } from "./actions";
-import type { Gesture } from "./actions";
 import {
     SLOT_MS,
     clock,
@@ -24,10 +22,12 @@ import {
 import type { Day, Sentence, Slot } from "./charging";
 import { CARD_VERSION, DOMAIN } from "./const";
 import "./editor";
+import { ScrollFade } from "./fade";
+import { dateFormat, numberFormat } from "./format";
 import type { HassEntity, HomeAssistant } from "./hass";
 import { gridRows, heightStyle, listHeight, rowsHeight, validHeight, validListRows, validRows } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
-import { lineRest, markBar, measureLine, placeDialog, revealIn } from "./look";
+import { lineRest, markBar, measureLine, nothingToShow, placeDialog, problem, revealIn } from "./look";
 import type { LineFit, LinePart } from "./look";
 import {
     LEGEND_SHARE,
@@ -68,10 +68,12 @@ import {
     CHARTS,
     DEFAULT_HISTORY_DAYS,
     HISTORY_VIEWS,
+    ICON_MODES,
     LAYOUTS,
     MAX_HISTORY_DAYS,
     carEntities,
     historyView,
+    iconModeOf,
     isHistory,
     ownTitle,
     showsPart,
@@ -102,6 +104,8 @@ const MODE_ICONS: Record<string, string> = {
     always: "mdi:lightning-bolt",
     blocked: "mdi:cancel",
 };
+/** The history alone has no status to tell with its icon. */
+const HISTORY_ICON = "mdi:history";
 
 type ModeForm = "both" | "text" | "icon";
 
@@ -162,7 +166,6 @@ export class EvChargeCard extends LitElement {
     private trendsAt = 0;
     /** Whether the charger has a battery level, kept through a moment its status can't be read. */
     private hasBattery = true;
-    private readonly gestures = new Map<string, GestureDetector>();
     /** Set while a touch on a figure's chart shows its popup, so the touch isn't also a tap on the figure. */
     private chartTouched = false;
     /** The whole card, drawn in the line's dialog while it is open. */
@@ -183,6 +186,11 @@ export class EvChargeCard extends LitElement {
             this.pointedFigure = undefined;
         }
     };
+
+    constructor() {
+        super();
+        new ScrollFade(this, () => this.renderRoot.querySelectorAll<HTMLElement>(".look-scroll"));
+    }
 
     public static getConfigElement(): HTMLElement {
         return document.createElement("ev-charge-card-editor");
@@ -210,6 +218,8 @@ export class EvChargeCard extends LitElement {
             ...(known(config.chart, CHARTS) ? [] : ["chart"]),
             ...(known(config.chart_rows, CHART_ROWS) ? [] : ["chart_rows"]),
             ...(known(config.read_only, [true, false]) ? [] : ["read_only"]),
+            ...(known(config.icon_mode, ICON_MODES) ? [] : ["icon_mode"]),
+            ...(known(config.icon_color, [true, false]) ? [] : ["icon_color"]),
         ];
         if (strange.length) {
             throw fail("invalid_option", strange.join(", "));
@@ -262,11 +272,11 @@ export class EvChargeCard extends LitElement {
     }
 
     /**
-     * The chart and the modes need about a phone's section, so the card takes a whole section. Left to itself it has rows
+     * The chart and the modes need about a phone's section, so the card takes a whole section, and one at the most. Left to itself it has rows
      * by its settings, so it asks for none, which fits the cell to it.
      */
     public getGridOptions(): Record<string, unknown> {
-        const columns = { columns: 12, min_columns: 12 };
+        const columns = { columns: 12, min_columns: 12, max_columns: 12 };
         if (this.isLine()) {
             return { ...columns, rows: 1, min_rows: 1, max_rows: 1 };
         }
@@ -363,8 +373,6 @@ export class EvChargeCard extends LitElement {
         this.renderRoot.querySelector<HTMLDialogElement>("dialog[open]")?.close();
         this.resizes?.disconnect();
         this.observed = undefined;
-        this.gestures.forEach((gestures) => gestures.dispose());
-        this.gestures.clear();
         this.pointed = undefined;
         this.pointedDay = undefined;
         this.pointedFigure = undefined;
@@ -484,24 +492,39 @@ export class EvChargeCard extends LitElement {
         if (!this.hass || !config) {
             return nothing;
         }
-        const message = !config.charger ? "no_charger" : charger ? undefined : (this.failed ?? "");
         const line = this.isLine();
         const height = line ? "height: 56px" : heightStyle(config, this.layout) || `height: ${this.ownHeight()}px`;
         const classes = [
             ...(this.narrow ? ["narrow"] : []),
-            ...(line ? ["line"] : []),
+            ...(line ? ["line"] : ["look-dims"]),
             ...(this.held() ? ["held"] : []),
             ...(this.sliding ? ["sliding", "look-sliding"] : []),
         ];
         return html`<ha-card class=${classes.join(" ")} style=${height}>
-            ${
-                charger && message === undefined
-                    ? line
-                        ? this.line(charger)
-                        : this.whole(charger)
-                    : html`<div class="message">${message ? this.text(`common.${message}`) : nothing}</div>`
-            }
+            ${charger ? (line ? this.line(charger) : this.whole(charger)) : this.without(line)}
         </ha-card>`;
+    }
+
+    /** Why there is no charger to show, under what the configuration itself gives the header. Nothing while it is read. */
+    private without(line: boolean): TemplateResult | typeof nothing {
+        const reason = !this.config?.charger
+            ? problem("setup", this.text("common.no_charger"), { beside: line })
+            : this.failed === "not_found"
+              ? problem("missing", this.text("common.not_found"), { beside: line })
+              : this.failed
+                ? problem("unavailable", this.text("common.unavailable"), { beside: line })
+                : nothing;
+        if (line) {
+            return html`<div class="look-line look-line-inset">${reason}</div>`;
+        }
+        const title = ownTitle(this.config);
+        const disc = iconModeOf(this.config) === "custom" ? this.disc() : nothing;
+        return html`${
+            title || disc !== nothing
+                ? html`<div class="look-header">${disc}<span class="look-title" title=${title || nothing}>${title}</span></div>`
+                : nothing
+        }
+        ${reason}`;
     }
 
     private whole(charger: Charger): TemplateResult {
@@ -619,26 +642,39 @@ export class EvChargeCard extends LitElement {
         </span>`;
     }
 
-    /** The status is the title, or under one the user has given. Hidden, the header has only its buttons. */
+    /** The icon of the status in its colour, or the user's own. Without a status it is the history's, and plain. */
+    private disc(said?: Sentence): TemplateResult | typeof nothing {
+        const icon = iconModeOf(this.config) === "custom" ? this.config?.icon?.trim() : (said?.icon ?? HISTORY_ICON);
+        const color = this.config?.icon_color === false ? undefined : said?.color;
+        return icon
+            ? html`<div class="look-disc ${said?.blinks ? "blinks" : ""}" style=${color ? `--look-state: ${color}` : nothing}>
+                  <ha-icon .icon=${icon}></ha-icon>
+              </div>`
+            : nothing;
+    }
+
+    /** The status is the title, or under one the user has given. With the title hidden the icon and the buttons stay. */
     private header(charger: Charger): TemplateResult | typeof nothing {
         if (!hasHeader(this.config!, this.hasButtons())) {
             return nothing;
         }
         const buttons = this.config?.read_only ? nothing : this.buttons(charger);
         const own = ownTitle(this.config);
-        if (!this.shows("show_status") || own === "") {
-            const history = isHistory(this.config);
-            const title = own ?? (history ? this.text("card.charges") : charger.name);
+        if (isHistory(this.config)) {
+            const title = own ?? this.text("card.charges");
             return html`<div class="look-header">
-                <span class="look-title" title=${title}>${title}</span>${history ? this.daysLabel() : buttons}
+                ${this.disc()}<span class="look-title" title=${title}>${title}</span>${this.daysLabel()}
             </div>`;
         }
         const said = this.said(charger);
+        if (own === "") {
+            return html`<div class="look-header">${this.disc(said)}<span class="look-title"></span>${buttons}</div>`;
+        }
         const title = own ?? said.title;
         const detail = own ? [said.title, said.detail].filter(Boolean).join(" · ") : said.detail;
-        return html`<div class="head" style="--look-state: ${said.color}">
+        return html`<div class="head">
             <div class="look-header">
-                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                ${this.disc(said)}
                 <span class="look-title" role=${own ? nothing : "status"} title=${title}>${title}</span>${buttons}
             </div>
             <div class="look-sub" role=${own ? "status" : nothing} title=${detail ?? nothing}>${detail ?? nothing}</div>
@@ -785,7 +821,6 @@ export class EvChargeCard extends LitElement {
         const label = [own, said.title, said.detail].filter(Boolean).join(", ");
         return html`<div
                 class="look-line look-line-inset look-fit-${this.lineFit.rest}"
-                style="--look-state: ${said.color}"
                 role="button"
                 tabindex="0"
                 aria-haspopup="dialog"
@@ -798,7 +833,7 @@ export class EvChargeCard extends LitElement {
                     }
                 }}
             >
-                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                ${this.disc(said)}
                 <span class="look-line-main">${own || said.title}</span>
                 ${lineRest(rest, this.lineFit)}
             </div>
@@ -1297,32 +1332,25 @@ export class EvChargeCard extends LitElement {
         const value = entity ? this.stateText(entity) : DASH;
         const content = html`<div class="tile-text"><span>${name}</span><b>${value}</b></div>
             ${hours ? this.trend(id, hours, index) : nothing}`;
-        if (!entity || !isTappable(this.config ?? {})) {
+        if (!entity) {
             return html`<div class="tile" title="${name} ${value}">${content}</div>`;
         }
-        const gestures = this.gesturesFor(id);
         return html`<button
             type="button"
             class="tile"
             aria-label="${name} ${value}"
             @pointerdown=${(event: PointerEvent) => {
                 this.chartTouched = event.pointerType === "touch" && (event.target as Element).closest(".mini") !== null;
-                if (!this.chartTouched) {
-                    gestures.pointerDown(event);
-                }
             }}
-            @pointerup=${() => gestures.pointerUp()}
             @pointercancel=${() => {
                 // A touch on the chart that became a scroll ends here, with no click to clear the mark.
                 this.chartTouched = false;
-                gestures.pointerUp();
             }}
-            @pointerleave=${() => gestures.pointerUp()}
             @click=${() => {
                 if (this.chartTouched) {
                     this.chartTouched = false;
                 } else {
-                    gestures.click();
+                    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
                 }
             }}
         >
@@ -1332,29 +1360,6 @@ export class EvChargeCard extends LitElement {
 
     private stateText(entity: HassEntity, value?: string): string {
         return this.hass?.formatEntityState?.(entity, value) ?? value ?? entity.state;
-    }
-
-    private gesturesFor(entity: string): GestureDetector {
-        let detector = this.gestures.get(entity);
-        if (!detector) {
-            detector = new GestureDetector(
-                () => this.config,
-                (gesture) => this.act(entity, gesture),
-            );
-            this.gestures.set(entity, detector);
-        }
-        return detector;
-    }
-
-    private act(entity: string, gesture: Gesture): void {
-        const { tap_action, hold_action, double_tap_action } = this.config ?? {};
-        this.dispatchEvent(
-            new CustomEvent("hass-action", {
-                detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
-                bubbles: true,
-                composed: true,
-            }),
-        );
     }
 
     /** The chart beside a figure, over its latest hours. Empty until its entity has had a number. */
@@ -1497,11 +1502,13 @@ export class EvChargeCard extends LitElement {
 
     private history(charger: Charger): TemplateResult {
         if (!this.sessions) {
-            return html`<div class="message">${this.text(this.sessionsFailed ? "common.unavailable" : "card.loading")}</div>`;
+            return this.sessionsFailed
+                ? nothingToShow("mdi:cloud-off-outline", this.text("card.history_failed"))
+                : html`<div class="message">${this.text("card.loading")}</div>`;
         }
         const shown = this.shownSessions();
         if (!shown.length) {
-            return html`<div class="message">${this.text("card.no_sessions")}</div>`;
+            return nothingToShow(HISTORY_ICON, this.text("card.no_sessions"));
         }
         const priced = charger.price_kind !== "none";
         const counted = charger.counts_energy;
@@ -1785,7 +1792,7 @@ export class EvChargeCard extends LitElement {
     // ---- Texts ----
 
     private format(at: number, options: Intl.DateTimeFormatOptions): string {
-        return new Intl.DateTimeFormat(this.language(), { timeZone: this.zone(), ...options }).format(at);
+        return dateFormat(this.language(), { timeZone: this.zone(), ...options }).format(at);
     }
 
     private clockText(at: number): string {
@@ -1798,12 +1805,12 @@ export class EvChargeCard extends LitElement {
     }
 
     private number(value: number, digits: number, most = digits): string {
-        return new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: most }).format(value);
+        return numberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: most }).format(value);
     }
 
     private money(value: number): string {
         try {
-            return new Intl.NumberFormat(this.language(), { style: "currency", currency: this.charger!.currency }).format(value);
+            return numberFormat(this.language(), { style: "currency", currency: this.charger!.currency }).format(value);
         } catch {
             // A currency Home Assistant has that isn't a code.
             return `${this.number(value, 2)} ${this.charger!.currency}`;

@@ -1,5 +1,6 @@
 /** The programs the charging follows: what they say, and what keeps one from being saved. */
 import { clock, lower, upper } from "./charging";
+import { dateFormat } from "./format";
 import type { Period, Program, Rule } from "./types";
 
 const DAY = 24 * 60;
@@ -138,7 +139,7 @@ function doing(rule: Rule, words: Words, end: string): string {
 
 /** What the program does at a moment in the zone, and what it does after that when it is something else. */
 export function outlook(program: Program, at: number, zone: string | undefined, words: Words): string {
-    const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
+    const weekday = dateFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
     const now = WEEKDAYS.indexOf(weekday) * DAY + minutes(clock(at, zone));
     // Sunday's period may reach into Monday, where the week's minutes start again.
     const periodAt = (minute: number) =>

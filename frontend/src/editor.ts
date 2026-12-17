@@ -1,6 +1,6 @@
 /**
  * The card's visual editor, in the shared order: the layout, the title, the charger, the parts shown with each one's
- * settings, and the interactions. A setting the parts have no use for is hidden and stays in the configuration. The line
+ * settings. A setting the parts have no use for is hidden and stays in the configuration. The line
  * opens the whole card, so it has the same settings. The history alone has only its own. The card's height is set in YAML only.
  */
 import { LitElement, html, nothing } from "lit";
@@ -15,7 +15,6 @@ import {
     editorListStyle,
     editorTools,
     helperOf,
-    interactionsSection,
     layoutField,
     listRowsField,
     shownField,
@@ -26,13 +25,27 @@ import { heightStyle } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
 import { CHART_ROWS, DEFAULT_CHART_ROWS } from "./size";
 import { MAX_TREND_HOURS } from "./trend";
-import { CHARTS, DEFAULT_HISTORY_DAYS, HISTORY_VIEWS, LAYOUTS, MAX_HISTORY_DAYS, PARTS, isHistory, showsPart } from "./types";
+import {
+    CHARTS,
+    DEFAULT_HISTORY_DAYS,
+    HISTORY_VIEWS,
+    ICON_MODES,
+    LAYOUTS,
+    MAX_HISTORY_DAYS,
+    PARTS,
+    hasIcon,
+    iconModeOf,
+    isHistory,
+    showsPart,
+} from "./types";
 import type { CarEntity, EvChargeCardConfig, Part } from "./types";
 
 type FormData = Record<string, unknown>;
 
 const DEFAULTS: FormData = {
     layout: "full",
+    icon_mode: "auto",
+    icon_color: true,
     chart: "prices",
     chart_rows: DEFAULT_CHART_ROWS,
     show_history_totals: true,
@@ -70,6 +83,10 @@ export class EvChargeCardEditor extends LitElement {
         const header = [
             layoutField(LAYOUTS, text),
             { name: "title", selector: { text: {} } },
+            dropdown("icon_mode", ICON_MODES, text),
+            ...(iconModeOf(config) === "custom" ? [{ name: "icon", selector: { icon: {} } }] : []),
+            // The history alone has no status to colour its icon by.
+            ...(hasIcon(config) && !isHistory(config) ? [{ name: "icon_color", selector: { boolean: {} } }] : []),
             { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } },
         ];
         const readOnly = { name: "read_only", selector: { boolean: {} } };
@@ -101,7 +118,6 @@ export class EvChargeCardEditor extends LitElement {
             // Read only, there is no button to open it with.
             ...(shows("show_history") && !config.read_only ? history(false) : []),
             readOnly,
-            ...(shows("show_car") && this.figures().length ? [interactionsSection()] : []),
         ];
         return html`${this.form(first, this.data(), (value) => this.changed(value))} ${shows("show_car") ? this.car() : nothing}
         ${this.form(last, this.data(), (value) => this.changed(value))}`;
@@ -114,7 +130,9 @@ export class EvChargeCardEditor extends LitElement {
             .schema=${schema}
             .computeLabel=${(entry: { name: string }) => this.text(`editor.${entry.name}`)}
             .computeHelper=${(entry: { name: string }) =>
-                helperOf((key) => this.text(key), entry.name === "title" && isHistory(this.config) ? "title_history" : entry.name)}
+                entry.name === "title" && isHistory(this.config)
+                    ? helperOf((key) => this.text(key), "title_history", this.text("card.charges"))
+                    : helperOf((key) => this.text(key), entry.name)}
             @value-changed=${(event: CustomEvent<{ value: FormData }>) => {
                 event.stopPropagation();
                 changed({ ...event.detail.value });
@@ -125,7 +143,7 @@ export class EvChargeCardEditor extends LitElement {
     /** The defaults are shown in the form but left out of the configuration. */
     private data(): FormData {
         const parts = isHistory(this.config) ? {} : { shown: PARTS.filter((part) => showsPart(this.config, part)) };
-        return { ...DEFAULTS, ...this.config, ...parts };
+        return { ...DEFAULTS, ...this.config, icon_mode: iconModeOf(this.config), ...parts };
     }
 
     private changed({ shown, ...value }: FormData): void {
@@ -133,6 +151,10 @@ export class EvChargeCardEditor extends LitElement {
         const offered = PARTS.filter((part) => part !== "show_legend" || showsPart(this.config, "show_chart"));
         for (const part of Array.isArray(shown) ? offered : []) {
             value[part] = (shown as string[]).includes(part) ? undefined : false;
+        }
+        // The card's own icon needs no icon, and one kept in the YAML would turn the mode back.
+        if (value.icon_mode === "auto") {
+            delete value.icon;
         }
         for (const [key, set] of Object.entries(value)) {
             if (set === undefined || set === null || set === "" || DEFAULTS[key] === set) {
