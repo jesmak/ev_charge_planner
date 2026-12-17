@@ -92,7 +92,9 @@ async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<st
     card.setConfig({ type: "custom:ev-charge-card", charger: "entry", ...config });
     card.hass = { states: entities, callWS: callWS as never, callService, language: "en" };
     document.body.append(card);
-    await vi.waitFor(() => expect(card.renderRoot.querySelector(".modes, .history, .look-header, .look-line, .message")).not.toBeNull());
+    await vi.waitFor(() =>
+        expect(card.renderRoot.querySelector(".modes, .history, .look-header, .look-line, .look-message")).not.toBeNull(),
+    );
     await card.updateComplete;
     return { card, callWS, callService };
 }
@@ -104,6 +106,7 @@ async function openSettings(card: EvChargeCard) {
     await card.updateComplete;
     const editor = card.renderRoot.querySelector("ev-charge-programs");
     await editor?.updateComplete;
+    expect(editor?.renderRoot.querySelector(".look-scroll")?.classList.contains("fades")).toBe(true);
     return editor!;
 }
 
@@ -122,6 +125,8 @@ describe("the configuration", () => {
         expect(set({ rows: 2 })).toThrow(/at least \d+, height at least \d{3},/);
         expect(set({ layout: "off" as never })).toThrow();
         expect(set({ read_only: "yes" })).toThrow("read_only");
+        expect(set({ icon_mode: "state" })).toThrow("icon_mode");
+        expect(set({ icon_color: "red" })).toThrow("icon_color");
         expect(set({ history_days: 0 })).toThrow();
         expect(set({ history_view: "both" as never })).toThrow();
         expect(set({ car_entities: "sensor.range" })).toThrow();
@@ -132,8 +137,12 @@ describe("the configuration", () => {
 
     it("asks for the charger when it has none", async () => {
         const { card, callWS } = await mount({ charger: undefined });
-        expect(find(card, ".message")?.textContent).toContain("Choose the charger");
+        expect(find(card, ".look-message")?.textContent.trim()).toBe("Select a charger in the card's settings");
+        expect(find(card, ".look-header")).toBeNull();
         expect(callWS).not.toHaveBeenCalled();
+        const line = (await mount({ charger: undefined, layout: "line", title: "Garage" })).card;
+        expect(find(line, ".look-line")?.textContent.trim()).toBe("Select a charger in the card's settings");
+        expect(find(line, ".look-line")?.hasAttribute("role")).toBe(false);
     });
 
     it("hides the parts switched off", async () => {
@@ -328,10 +337,7 @@ describe("the card", () => {
     it("opens a figure's own entity, but not at a touch on its chart, which shows a value", async () => {
         const { card } = await mount({ car_entities: [{ entity: "sensor.fuel", chart_hours: 10 }] }, { "sensor.fuel": "70" });
         const opened: string[] = [];
-        card.addEventListener("hass-action", (event) => {
-            const { config, action } = (event as CustomEvent<{ config: { entity: string }; action: string }>).detail;
-            opened.push(`${action} ${config.entity}`);
-        });
+        card.addEventListener("hass-more-info", (event) => opened.push((event as CustomEvent<{ entityId: string }>).detail.entityId));
         const chart = find(card, ".mini")!;
         chart.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
         const press = (target: HTMLElement, pointerType: string) => {
@@ -346,7 +352,7 @@ describe("the card", () => {
         press(chart, "mouse");
         press(find(card, ".tile-text")!, "touch");
         await card.updateComplete;
-        expect(opened).toEqual(["tap sensor.fuel", "tap sensor.fuel"]);
+        expect(opened).toEqual(["sensor.fuel", "sensor.fuel"]);
         // A touch elsewhere closes the popup.
         expect(find(card, ".tiles .look-tip")).toBeNull();
     });
@@ -561,6 +567,43 @@ describe("the card", () => {
         expect(said).toContain("80 % by 7:00 AM when under 30 c/kWh");
     });
 
+    describe("the icon", () => {
+        const disc = (card: EvChargeCard) => {
+            const found = find(card, ".look-disc");
+            return found && [found.querySelector<HTMLElement & { icon: string }>("ha-icon")!.icon, found.getAttribute("style")];
+        };
+        const colour = "--look-state: var(--error-color, #db4437)";
+
+        it("is the status's in its colour, the user's own, or none, in both layouts", async () => {
+            const states = { "sensor.status": "not_responding" };
+            for (const layout of ["full", "line"] as const) {
+                const shown = async (config: Partial<EvChargeCardConfig>) => disc((await mount({ layout, ...config }, states)).card);
+                const [own, style] = (await shown({}))!;
+                expect(own).toMatch(/^mdi:/);
+                expect(style).toBe(colour);
+                expect(await shown({ icon_color: false })).toEqual([own, null]);
+                expect(await shown({ icon: "mdi:car" })).toEqual(["mdi:car", colour]);
+                expect(await shown({ icon: "mdi:car", icon_color: false })).toEqual(["mdi:car", null]);
+                expect(await shown({ icon: "mdi:car", icon_mode: "auto" })).toEqual([own, colour]);
+                expect(await shown({ icon_mode: "custom" })).toBeNull();
+            }
+        });
+
+        it("stays when the title is hidden, and goes on its own", async () => {
+            const { card } = await mount({ title: " " });
+            expect(disc(card)).not.toBeNull();
+            expect(find(card, ".look-title")?.textContent).toBe("");
+            expect(find(card, ".look-sub")).toBeNull();
+        });
+
+        it("is the history's own and plain in its layout", async () => {
+            const shown = async (config: Partial<EvChargeCardConfig>) => disc((await mount({ layout: "history", ...config })).card);
+            expect(await shown({})).toEqual(["mdi:history", null]);
+            expect(await shown({ icon: "mdi:car" })).toEqual(["mdi:car", null]);
+            expect(await shown({ icon_mode: "custom" })).toBeNull();
+        });
+    });
+
     it("has the status under a title of its own, and hides the header and the power button", async () => {
         const changes = { entities: { ...base.entities, enabled: "switch.enabled" } };
         const header = async (config: Partial<EvChargeCardConfig>) => {
@@ -576,7 +619,7 @@ describe("the card", () => {
         expect(await header({ title: "Garage" })).toEqual({ title: "Garage", sub: `${plain.title} · ${plain.sub}`, power: true });
         expect(await header({ show_power: false })).toEqual({ ...plain, power: false });
         expect(await header({ title: " " })).toEqual({ title: undefined, sub: undefined, power: true });
-        const { card } = await mount({ title: " ", read_only: true }, { "switch.enabled": "on" }, changes);
+        const { card } = await mount({ title: " ", icon_mode: "custom", read_only: true }, { "switch.enabled": "on" }, changes);
         expect(find(card, "ha-card")!.firstElementChild?.className).not.toContain("look-header");
     });
 
@@ -629,12 +672,45 @@ describe("the card", () => {
         expect(new Set(types(callWS))).toEqual(new Set(["ev_charge_planner/charger", "ev_charge_planner/sessions"]));
     });
 
-    it("says when the charger is gone", async () => {
-        const card = document.createElement("ev-charge-card");
-        card.setConfig({ type: "custom:ev-charge-card", charger: "gone" });
-        card.hass = { states: {}, language: "en", callWS: () => Promise.reject({ code: "not_found" }) };
-        document.body.append(card);
-        await vi.waitFor(() => expect(find(card, ".message")?.textContent).toContain("was not found"));
+    it("says when the charger is gone or can't be read, under only its own icon and title", async () => {
+        const without = async (code: string, config: Partial<EvChargeCardConfig> = {}) => {
+            const card = document.createElement("ev-charge-card");
+            card.setConfig({ type: "custom:ev-charge-card", charger: "gone", ...config });
+            card.hass = { states: {}, language: "en", callWS: () => Promise.reject({ code }) };
+            document.body.append(card);
+            await vi.waitFor(() => expect(find(card, ".look-message")).not.toBeNull());
+            return card;
+        };
+        for (const layout of ["full", "line", "history"] as const) {
+            const gone = await without("not_found", { layout });
+            expect(find(gone, ".look-message")?.textContent.trim()).toBe("Charger not found");
+            expect(find(gone, ".look-header, .look-disc")).toBeNull();
+            const down = await without("unknown_error", { layout });
+            expect(find(down, ".look-message")?.textContent.trim()).toBe("The charger's data is not available right now");
+        }
+        const own = await without("not_found", { title: "Garage", icon: "mdi:car" });
+        expect(find(own, ".look-title")?.textContent).toBe("Garage");
+        expect(find(own, ".look-disc")?.hasAttribute("style")).toBe(false);
+        expect(find(own, ".buttons")).toBeNull();
+        expect(find(await without("not_found", { title: " " }), ".look-header")).toBeNull();
+    });
+
+    it("is one section wide at the most, and dims itself under its dialogs but not as a line", async () => {
+        for (const layout of ["full", "line", "history"] as const) {
+            const { card } = await mount({ layout });
+            expect(card.getGridOptions()).toMatchObject({ columns: 12, min_columns: 12, max_columns: 12 });
+            expect(find(card, "ha-card")?.classList.contains("look-dims")).toBe(layout !== "line");
+        }
+    });
+
+    it("makes no formatter anew when it is drawn again", async () => {
+        const car_entities = [{ entity: "sensor.fuel", chart_hours: 10 }];
+        const { card } = await mount({ car_entities }, { "sensor.fuel": "70", "sensor.status": "charging" }, { session });
+        const made = [vi.spyOn(Intl, "DateTimeFormat"), vi.spyOn(Intl, "NumberFormat")];
+        card.requestUpdate();
+        await card.updateComplete;
+        made.forEach((spy) => expect(spy).not.toHaveBeenCalled());
+        made.forEach((spy) => spy.mockRestore());
     });
 });
 
@@ -660,7 +736,7 @@ describe("the history", () => {
             return [".look-title", ".buttons", ".modes", ".totals", ".day-chart", ".days"].filter((part) => find(card, part));
         };
         expect(await shown({})).toEqual([".look-title", ".totals", ".day-chart"]);
-        expect(await shown({ title: " ", history_view: "none" })).toEqual([".totals"]);
+        expect(await shown({ title: " ", icon_mode: "custom", history_view: "none" })).toEqual([".totals"]);
         expect(await shown({ show_history_totals: false, history_view: "list" })).toEqual([".look-title", ".days"]);
     });
 
@@ -694,6 +770,7 @@ describe("the history", () => {
         const { card } = await mount({ layout: "history", history_view: "list" });
         await vi.waitFor(() => expect(find(card, ".day")).not.toBeNull());
         expect(find(card, ".fold")?.hasAttribute("inert")).toBe(true);
+        expect(find(card, ".days")?.classList.contains("fades")).toBe(true);
         find(card, ".day button")!.click();
         await card.updateComplete;
         expect(find(card, ".fold")?.hasAttribute("inert")).toBe(false);
@@ -753,7 +830,7 @@ describe("reading", () => {
             const callWS = vi.fn((): Promise<unknown> => Promise.reject({ code: "not_found" }));
             card.hass = { states: {}, language: "en", callWS: callWS as never };
             document.body.append(card);
-            await vi.waitFor(() => expect(find(card, ".message")?.textContent).toContain("was not found"));
+            await vi.waitFor(() => expect(find(card, ".look-message")?.textContent.trim()).toBe("Charger not found"));
             callWS.mockImplementation(() => Promise.resolve(base));
             vi.advanceTimersByTime(10_000);
             await vi.waitFor(() => expect(find(card, ".look-header")).not.toBeNull());
@@ -776,7 +853,7 @@ describe("reading", () => {
         await card.updateComplete;
         expect(find(card, ".look-header")).not.toBeNull();
         card.setConfig({ type: "custom:ev-charge-card", charger: "other", show_history: false });
-        await vi.waitFor(() => expect(find(card, ".message")?.textContent).toContain("isn't available"));
+        await vi.waitFor(() => expect(find(card, ".look-message")?.textContent).toContain("is not available"));
     });
 
     it("leaves out the answer of a charger no longer chosen", async () => {
@@ -809,6 +886,16 @@ describe("reading", () => {
             String(message.type).endsWith("sessions") ? Promise.reject(new Error()) : Promise.resolve(base);
         card.hass = { states: {}, language: "en", callWS: callWS as never };
         document.body.append(card);
-        await vi.waitFor(() => expect(find(card, ".message")?.textContent).toContain("isn't available"));
+        await vi.waitFor(() => expect(find(card, ".look-message")?.textContent.trim()).toBe("The history is not available right now"));
+    });
+
+    it("says when the history has no charges", async () => {
+        const card = document.createElement("ev-charge-card");
+        card.setConfig({ type: "custom:ev-charge-card", charger: "entry", layout: "history" });
+        const callWS = (message: Record<string, unknown>) => Promise.resolve(String(message.type).endsWith("sessions") ? [] : base);
+        card.hass = { states: {}, language: "en", callWS: callWS as never };
+        document.body.append(card);
+        await vi.waitFor(() => expect(find(card, ".look-message")?.textContent.trim()).toBe("No charging history"));
+        expect(find(card, ".history")).toBeNull();
     });
 });

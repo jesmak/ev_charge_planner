@@ -52,8 +52,12 @@ def async_register(hass: HomeAssistant) -> None:
 
 def _controller(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Controller | None:
     entry = hass.config_entries.async_get_entry(msg["entry_id"])
-    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+    if entry is None or entry.domain != DOMAIN:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "No such charger")
+        return None
+    if entry.state is not ConfigEntryState.LOADED:
+        # Such as while Home Assistant starts. The card then says that the charger is unavailable, not that it is gone.
+        connection.send_error(msg["id"], "not_loaded", "The charger isn't loaded")
         return None
     return entry.runtime_data
 

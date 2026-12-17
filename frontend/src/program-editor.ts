@@ -5,6 +5,7 @@ import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 
 import { lower, stepped } from "./charging";
+import { ScrollFade } from "./fade";
 import { markBar, revealIn } from "./look";
 import { TARGET_UNITS, dayName, otherwiseText, parts, problem, ruleText, whenText } from "./programs";
 import type { Words } from "./programs";
@@ -53,6 +54,11 @@ export class ProgramEditor extends LitElement {
     /** Whether something changed would be lost by closing. */
     public get changed(): boolean {
         return this.draft !== undefined && JSON.stringify(this.draft) !== this.opened;
+    }
+
+    constructor() {
+        super();
+        new ScrollFade(this, () => this.renderRoot.querySelectorAll<HTMLElement>(".look-scroll"));
     }
 
     protected willUpdate(): void {

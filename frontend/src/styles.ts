@@ -1,12 +1,15 @@
 import { css } from "lit";
 
-import { lookDialog, lookHeader, lookLine, lookPlot, lookScroll, lookTip } from "./look";
+import { fadeStyles } from "./fade";
+import { lookDialog, lookHeader, lookLine, lookMessage, lookPlot, lookScroll, lookTip } from "./look";
 import { PLOT_SIDE, plotStyles } from "./plot";
 import { HISTORY_CHART, LIST_LEAST, MESSAGE, PART_GAP, TILE, TILE_GAP } from "./size";
 
 export const cardStyles = [
     lookHeader,
     lookScroll,
+    fadeStyles,
+    lookMessage,
     lookLine,
     lookPlot,
     lookTip,
@@ -86,13 +89,7 @@ export const cardStyles = [
             line-height: ${MESSAGE}px;
             color: var(--secondary-text-color);
         }
-        ha-card.line > .message {
-            padding: 18px 12px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .look-line {
+        .look-line[role="button"] {
             cursor: pointer;
         }
         .look-line:focus-visible {
@@ -820,9 +817,6 @@ export const cardStyles = [
         }
         .popup[open] {
             display: flex;
-        }
-        .popup::backdrop {
-            background: rgba(0, 0, 0, 0.2);
         }
         .popup-content {
             flex: 1 1 auto;

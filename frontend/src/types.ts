@@ -1,4 +1,4 @@
-import type { ActionConfig, LovelaceCardConfig } from "./hass";
+import type { LovelaceCardConfig } from "./hass";
 import type { SizeConfig } from "./list-size";
 
 /** The whole card, one row that opens it, or the history alone. */
@@ -14,7 +14,6 @@ export const MAX_HISTORY_DAYS = 60;
 
 /** The card's parts in its order, each shown unless set to false. The last is the button that opens the history. */
 export const PARTS = [
-    "show_status",
     "show_power",
     "show_battery",
     "show_plan",
@@ -32,19 +31,21 @@ export type Part = (typeof PARTS)[number];
 export const HISTORY_VIEWS = ["chart", "list", "none"] as const;
 export type HistoryView = (typeof HISTORY_VIEWS)[number];
 
-/** What a tap, a hold and a double tap on one of the car's figures do, each for the figure's own entity. */
-export interface ActionsConfig {
-    tap_action?: ActionConfig;
-    hold_action?: ActionConfig;
-    double_tap_action?: ActionConfig;
-}
+/** `auto` is the icon of the charging status, or the history's own, `custom` is `icon`, and no icon without one. */
+export const ICON_MODES = ["auto", "custom"] as const;
+export type IconMode = (typeof ICON_MODES)[number];
 
-export interface EvChargeCardConfig extends LovelaceCardConfig, SizeConfig, ActionsConfig, Partial<Record<Part, boolean>> {
+export interface EvChargeCardConfig extends LovelaceCardConfig, SizeConfig, Partial<Record<Part, boolean>> {
     /** The charger's config entry. */
     charger?: string;
     layout?: Layout;
-    /** The status, or the charger's name without one, when undefined. Only spaces hides the header but its buttons. */
+    /** The status when undefined, and over the status when given. Only spaces hides both. */
     title?: string | null;
+    icon_mode?: IconMode | null;
+    /** The user's own icon, with `icon_mode: custom`. */
+    icon?: string | null;
+    /** Whether the icon takes the colour of the status. Left out, it does. */
+    icon_color?: boolean | null;
     chart?: ChartKind;
     /** The price chart's height in a sections view's rows, its axis included. */
     chart_rows?: number | null;
@@ -76,6 +77,16 @@ export function historyView(config: EvChargeCardConfig | undefined, counted: boo
 /** The title given, trimmed. Empty to hide the header, undefined for the card's own. */
 export function ownTitle(config: EvChargeCardConfig | undefined): string | undefined {
     return config?.title == null ? undefined : String(config.title).trim();
+}
+
+/** An icon without a mode is the user's own. */
+export function iconModeOf(config: EvChargeCardConfig | undefined): IconMode {
+    return config?.icon_mode ?? (config?.icon?.trim() ? "custom" : "auto");
+}
+
+/** Whether the header has an icon, its own or the user's. */
+export function hasIcon(config: EvChargeCardConfig | undefined): boolean {
+    return iconModeOf(config) === "auto" || Boolean(config?.icon?.trim());
 }
 
 export interface CarEntity {

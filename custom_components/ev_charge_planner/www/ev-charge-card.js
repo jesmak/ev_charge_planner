@@ -597,61 +597,6 @@ function r5(r7) {
   return n4({ ...r7, state: true, attribute: false });
 }
 
-// src/actions.ts
-var HOLD_MS = 500;
-var DOUBLE_TAP_MS = 250;
-function hasAction(action) {
-  return action !== void 0 && action.action !== "none";
-}
-function isTappable(config) {
-  return config.tap_action === void 0 || hasAction(config.tap_action) || hasAction(config.hold_action) || hasAction(config.double_tap_action);
-}
-var GestureDetector = class {
-  constructor(config, fire) {
-    this.config = config;
-    this.fire = fire;
-    this.held = false;
-  }
-  pointerDown(event) {
-    this.held = false;
-    clearTimeout(this.holdTimer);
-    if (event.button === 0 && hasAction(this.config()?.hold_action)) {
-      this.holdTimer = setTimeout(() => {
-        this.held = true;
-        this.fire("hold");
-      }, HOLD_MS);
-    }
-  }
-  pointerUp() {
-    clearTimeout(this.holdTimer);
-  }
-  click() {
-    if (this.held) {
-      this.held = false;
-      return;
-    }
-    if (!hasAction(this.config()?.double_tap_action)) {
-      this.fire("tap");
-      return;
-    }
-    if (this.tapTimer !== void 0) {
-      clearTimeout(this.tapTimer);
-      this.tapTimer = void 0;
-      this.fire("double_tap");
-      return;
-    }
-    this.tapTimer = setTimeout(() => {
-      this.tapTimer = void 0;
-      this.fire("tap");
-    }, DOUBLE_TAP_MS);
-  }
-  dispose() {
-    clearTimeout(this.holdTimer);
-    clearTimeout(this.tapTimer);
-    this.tapTimer = void 0;
-  }
-};
-
 // src/scale.ts
 function niceUp(value) {
   if (!(value > 0)) {
@@ -895,10 +840,10 @@ var CARD_VERSION = "1.0.0";
 var DOMAIN = "ev_charge_planner";
 
 // src/editor-parts.ts
-function helperOf(text, name) {
+function helperOf(text, name, title = "") {
   const key = `editor.${name}_helper`;
   const helper = text(key);
-  return helper === key ? void 0 : helper;
+  return helper === key ? void 0 : helper.replace("{title}", () => title);
 }
 function dropdown(name, values, text) {
   return {
@@ -912,18 +857,6 @@ function layoutField(layouts, text) {
 }
 function listRowsField(held) {
   return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
-}
-function interactionsSection() {
-  return {
-    type: "expandable",
-    name: "interactions",
-    flatten: true,
-    schema: [
-      { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
-      { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
-      { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
-    ]
-  };
 }
 function shownField(offered, label) {
   return {
@@ -1193,9 +1126,9 @@ var en_default = {
     invalid_history_days: "Invalid history_days. It must be a whole number from 1 to 60.",
     invalid_car_entities: "Invalid car_entities. It must be a list of entities.",
     invalid_chart_hours: "Invalid chart_hours. It must be a number from 1 to 100.",
-    no_charger: "Choose the charger in the card's settings",
-    not_found: "The charger was not found. It may have been removed, or the integration isn't loaded.",
-    unavailable: "The charger's data isn't available right now",
+    no_charger: "Select a charger in the card's settings",
+    not_found: "Charger not found",
+    unavailable: "The charger's data is not available right now",
     invalid_option: "Unknown value in {options}",
     invalid_size: "Invalid height. rows must be a whole number of at least {options}, height at least {pixels}, and list_rows a positive whole number."
   },
@@ -1259,6 +1192,7 @@ var en_default = {
     cost: "Cost",
     mean_price: "Average price",
     no_sessions: "No charging history",
+    history_failed: "The history is not available right now",
     close: "Close",
     plan: "Plan",
     so_far: "{cost} so far",
@@ -1348,9 +1282,14 @@ var en_default = {
     history_days: "Length of the charging history in days",
     car_entities: "Car's figures",
     title: "Title",
-    title_helper: "Left empty, the title shown is the charging status or, when the status isn't shown, the charger's name. With a title of your own, the status is shown under it. If a space is set as its content, the title, the icon and the status are hidden.",
-    title_history_helper: "Left empty, the title shown is Charges. If a space is set as its content, the whole header is hidden.",
-    show_status: "Charging status",
+    title_helper: "Left empty, the title shown is the charging status. With a title of your own, the status is shown under it. If a space is set as its content, the title and the status are hidden. With no title, icon or buttons the whole header is hidden.",
+    title_history_helper: "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
+    icon_mode: "Icon",
+    icon_mode_auto: "Automatic",
+    icon_mode_custom: "Custom",
+    icon: "Custom icon",
+    icon_helper: "Left empty, no icon is shown",
+    icon_color: "Colour the icon by state",
     show_power: "Power button of the charging control",
     show_battery: "Battery level",
     show_plan: "Energy and cost of the plan and the charge",
@@ -1385,11 +1324,7 @@ var en_default = {
     chart_hours_helper: "Left empty, no chart is shown",
     move_up: "Move up",
     move_down: "Move down",
-    remove: "Remove",
-    interactions: "Interactions",
-    tap_action: "Tap",
-    hold_action: "Hold",
-    double_tap_action: "Double tap"
+    remove: "Remove"
   },
   short: {
     always: "Charges at any price",
@@ -1408,7 +1343,7 @@ var fi_default = {
     invalid_car_entities: "Virheellinen car_entities. Sen on oltava lista entiteeteist\xE4.",
     invalid_chart_hours: "Virheellinen chart_hours. Sen on oltava luku v\xE4lilt\xE4 1\u2013100.",
     no_charger: "Valitse laturi kortin asetuksista",
-    not_found: "Laturia ei l\xF6ytynyt. Se on ehk\xE4 poistettu, tai integraatiota ei ole ladattu.",
+    not_found: "Laturia ei l\xF6ydy",
     unavailable: "Laturin tiedot eiv\xE4t ole juuri nyt saatavilla",
     invalid_option: "Tuntematon arvo asetuksessa {options}",
     invalid_size: "Virheellinen korkeus. Arvon rows on oltava kokonaisluku ja v\xE4hint\xE4\xE4n {options}, arvon height v\xE4hint\xE4\xE4n {pixels} ja arvon list_rows positiivinen kokonaisluku."
@@ -1473,6 +1408,7 @@ var fi_default = {
     cost: "Hinta",
     mean_price: "Keskihinta",
     no_sessions: "Ei lataushistoriaa",
+    history_failed: "Historia ei ole juuri nyt saatavilla",
     close: "Sulje",
     plan: "Suunnitelma",
     so_far: "{cost} t\xE4h\xE4n asti",
@@ -1562,9 +1498,14 @@ var fi_default = {
     history_days: "Lataushistorian pituus p\xE4iviss\xE4",
     car_entities: "Auton tiedot",
     title: "Otsikko",
-    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n latauksen tila tai, jos tilaa ei n\xE4ytet\xE4, laturin nimi. Oman otsikon kanssa tila n\xE4ytet\xE4\xE4n otsikon alla. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko, kuvake ja tila piilotetaan.",
-    title_history_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n Lataukset. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, koko otsikkorivi piilotetaan.",
-    show_status: "Latauksen tila",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n latauksen tila. Oman otsikon kanssa tila n\xE4ytet\xE4\xE4n otsikon alla. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko ja tila piilotetaan. Ilman otsikkoa, kuvaketta ja painikkeita koko otsikkorivi piilotetaan.",
+    title_history_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n {title}. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta koko otsikkorivi piilotetaan.",
+    icon_mode: "Kuvake",
+    icon_mode_auto: "Automaattinen",
+    icon_mode_custom: "Oma",
+    icon: "Oma kuvake",
+    icon_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 kuvaketta ei n\xE4ytet\xE4",
+    icon_color: "V\xE4rit\xE4 kuvake tilan mukaan",
     show_power: "Latauksen ohjauksen virtapainike",
     show_battery: "Akun varaustaso",
     show_plan: "Suunnitelman ja latauksen energia ja hinta",
@@ -1599,11 +1540,7 @@ var fi_default = {
     chart_hours_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 kuvaajaa ei n\xE4ytet\xE4",
     move_up: "Siirr\xE4 yl\xF6s",
     move_down: "Siirr\xE4 alas",
-    remove: "Poista",
-    interactions: "Toiminnot",
-    tap_action: "Napautus",
-    hold_action: "Pitk\xE4 painallus",
-    double_tap_action: "Kaksoisnapautus"
+    remove: "Poista"
   },
   short: {
     always: "Lataa s\xE4hk\xF6n hinnasta riippumatta",
@@ -1652,7 +1589,6 @@ var CHARTS = ["prices", "timeline"];
 var DEFAULT_HISTORY_DAYS = 14;
 var MAX_HISTORY_DAYS = 60;
 var PARTS = [
-  "show_status",
   "show_power",
   "show_battery",
   "show_plan",
@@ -1665,6 +1601,7 @@ var PARTS = [
   "show_history"
 ];
 var HISTORY_VIEWS = ["chart", "list", "none"];
+var ICON_MODES = ["auto", "custom"];
 function isHistory(config) {
   return config?.layout === "history";
 }
@@ -1677,6 +1614,12 @@ function historyView(config, counted) {
 }
 function ownTitle(config) {
   return config?.title == null ? void 0 : String(config.title).trim();
+}
+function iconModeOf(config) {
+  return config?.icon_mode ?? (config?.icon?.trim() ? "custom" : "auto");
+}
+function hasIcon(config) {
+  return iconModeOf(config) === "auto" || Boolean(config?.icon?.trim());
 }
 function carEntities(config) {
   return (config?.car_entities ?? []).map((entry) => typeof entry === "string" ? { entity: entry } : entry).filter((entry) => Boolean(entry?.entity));
@@ -1700,7 +1643,7 @@ var TILE = 48;
 var TILE_GAP = 8;
 var TOTALS = 60;
 var HISTORY_CHART = 138;
-var MESSAGE = 18;
+var MESSAGE = 20;
 var DAY = 41;
 var CHARGE = 24;
 var CHARGES_END = 8;
@@ -1720,14 +1663,14 @@ var tiles = (count) => {
   return lines ? [lines * TILE + (lines - 1) * TILE_GAP] : [];
 };
 function hasHeader(config, buttons) {
-  return ownTitle(config) !== "" || buttons;
+  return ownTitle(config) !== "" || hasIcon(config) || buttons;
 }
 function partHeights(config, traits, empty, fill = "preferred") {
   const shows = (part) => showsPart(config, part);
   const battery = shows("show_battery") && traits.battery;
   const curve = overPrices(config, traits);
   return [
-    ...hasHeader(config, traits.buttons) ? [HEADER + (shows("show_status") && ownTitle(config) !== "" ? SUB : 0)] : [],
+    ...hasHeader(config, traits.buttons) ? [HEADER + (!isHistory(config) && ownTitle(config) !== "" ? SUB : 0)] : [],
     ...battery ? [BATTERY] : [],
     ...shows("show_plan") ? [PLAN + (battery ? 0 : PROGRESS)] : [],
     ...shows("show_chart") ? curve ? [chartHeight(fill === "least" ? CHART_ROWS[0] : config.chart_rows ?? DEFAULT_CHART_ROWS)] : [STRIP + (traits.forecast ? STRIP_PRICES : 0)] : [],
@@ -1866,6 +1809,8 @@ function midnights(from, to, zone) {
 // src/editor.ts
 var DEFAULTS = {
   layout: "full",
+  icon_mode: "auto",
+  icon_color: true,
   chart: "prices",
   chart_rows: DEFAULT_CHART_ROWS,
   show_history_totals: true,
@@ -1897,6 +1842,10 @@ var EvChargeCardEditor = class extends i4 {
     const header = [
       layoutField(LAYOUTS, text),
       { name: "title", selector: { text: {} } },
+      dropdown("icon_mode", ICON_MODES, text),
+      ...iconModeOf(config) === "custom" ? [{ name: "icon", selector: { icon: {} } }] : [],
+      // The history alone has no status to colour its icon by.
+      ...hasIcon(config) && !isHistory(config) ? [{ name: "icon_color", selector: { boolean: {} } }] : [],
       { name: "charger", required: true, selector: { config_entry: { integration: DOMAIN } } }
     ];
     const readOnly = { name: "read_only", selector: { boolean: {} } };
@@ -1924,8 +1873,7 @@ var EvChargeCardEditor = class extends i4 {
     const last = [
       // Read only, there is no button to open it with.
       ...shows("show_history") && !config.read_only ? history(false) : [],
-      readOnly,
-      ...shows("show_car") && this.figures().length ? [interactionsSection()] : []
+      readOnly
     ];
     return b2`${this.form(first, this.data(), (value) => this.changed(value))} ${shows("show_car") ? this.car() : A}
         ${this.form(last, this.data(), (value) => this.changed(value))}`;
@@ -1936,7 +1884,7 @@ var EvChargeCardEditor = class extends i4 {
             .data=${data}
             .schema=${schema}
             .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-            .computeHelper=${(entry) => helperOf((key) => this.text(key), entry.name === "title" && isHistory(this.config) ? "title_history" : entry.name)}
+            .computeHelper=${(entry) => entry.name === "title" && isHistory(this.config) ? helperOf((key) => this.text(key), "title_history", this.text("card.charges")) : helperOf((key) => this.text(key), entry.name)}
             @value-changed=${(event) => {
       event.stopPropagation();
       changed({ ...event.detail.value });
@@ -1946,12 +1894,15 @@ var EvChargeCardEditor = class extends i4 {
   /** The defaults are shown in the form but left out of the configuration. */
   data() {
     const parts2 = isHistory(this.config) ? {} : { shown: PARTS.filter((part) => showsPart(this.config, part)) };
-    return { ...DEFAULTS, ...this.config, ...parts2 };
+    return { ...DEFAULTS, ...this.config, icon_mode: iconModeOf(this.config), ...parts2 };
   }
   changed({ shown, ...value }) {
     const offered = PARTS.filter((part) => part !== "show_legend" || showsPart(this.config, "show_chart"));
     for (const part of Array.isArray(shown) ? offered : []) {
       value[part] = shown.includes(part) ? void 0 : false;
+    }
+    if (value.icon_mode === "auto") {
+      delete value.icon;
     }
     for (const [key, set] of Object.entries(value)) {
       if (set === void 0 || set === null || set === "" || DEFAULTS[key] === set) {
@@ -2059,6 +2010,149 @@ if (!customElements.get("ev-charge-card-editor")) {
   customElements.define("ev-charge-card-editor", EvChargeCardEditor);
 }
 
+// src/fade.ts
+var fadeStyles = i`
+    .fades {
+        --fade-length: min(24px, 25%);
+        scroll-padding-block: calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)) var(--fade-length, 24px);
+    }
+
+    .fade-top {
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
+            ),
+            linear-gradient(#000, #000);
+    }
+
+    .fade-bottom {
+        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px)), linear-gradient(#000, #000);
+    }
+
+    .fade-top.fade-bottom {
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
+                #000 calc(100% - var(--fade-length, 24px)),
+                transparent
+            ),
+            linear-gradient(#000, #000);
+    }
+
+    /*
+     * The fade stops short of the part's own scrollbar, which a second layer keeps whole. --look-bar is what the bar
+     * takes, from look.ts, and nothing in a card without it.
+     */
+    .fade-top,
+    .fade-bottom {
+        mask-size:
+            calc(100% - var(--look-bar, 0px)) 100%,
+            var(--look-bar, 0px) 100%;
+        mask-position:
+            0 0,
+            100% 0;
+        mask-repeat: no-repeat;
+    }
+
+    /* Over the card's own scrollbar style, whatever its selector. */
+    .scroll-hidden {
+        scrollbar-width: none !important;
+    }
+
+    .scroll-hidden::-webkit-scrollbar {
+        display: none;
+    }
+`;
+function markFade(part) {
+  const hidden = part.scrollHeight - part.clientHeight;
+  part.classList.toggle("fade-top", hidden > 1 && part.scrollTop > 1);
+  part.classList.toggle("fade-bottom", hidden > 1 && hidden - part.scrollTop > 1);
+}
+var onScroll = (event) => markFade(event.currentTarget);
+var ScrollFade = class {
+  constructor(host, parts2, hidesBar = () => false) {
+    this.host = host;
+    this.parts = parts2;
+    this.hidesBar = hidesBar;
+    /** Each followed part with the children whose size it watches. */
+    this.followed = /* @__PURE__ */ new Map();
+    this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const part = this.followed.has(target) ? target : target.parentElement;
+        if (part && this.followed.has(part)) {
+          markFade(part);
+        }
+      }
+    });
+    host.addController(this);
+  }
+  hostConnected() {
+    if (this.host.hasUpdated) {
+      this.follow();
+    }
+  }
+  hostUpdated() {
+    if (this.host.isConnected) {
+      this.follow();
+    }
+  }
+  hostDisconnected() {
+    for (const part of [...this.followed.keys()]) {
+      this.forget(part);
+    }
+  }
+  follow() {
+    const hidesBar = this.hidesBar();
+    const now = new Set(this.parts());
+    for (const part of [...this.followed.keys()]) {
+      if (!now.has(part)) {
+        this.forget(part);
+      }
+    }
+    for (const part of now) {
+      if (!this.followed.has(part)) {
+        part.addEventListener("scroll", onScroll, { passive: true });
+        this.resized?.observe(part);
+      }
+      part.classList.add("fades");
+      part.classList.toggle("scroll-hidden", hidesBar);
+      const before = this.followed.get(part) ?? [];
+      const children = [...part.children];
+      before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
+      children.filter((child) => !before.includes(child)).forEach((child) => this.resized?.observe(child));
+      this.followed.set(part, children);
+      markFade(part);
+    }
+  }
+  forget(part) {
+    this.followed.get(part)?.forEach((child) => this.resized?.unobserve(child));
+    this.followed.delete(part);
+    part.removeEventListener("scroll", onScroll);
+    this.resized?.unobserve(part);
+    part.classList.remove("fades", "fade-top", "fade-bottom", "scroll-hidden");
+  }
+};
+
+// src/format.ts
+var made = /* @__PURE__ */ new Map();
+function once(key, make) {
+  const known = made.get(key) ?? make();
+  made.set(key, known);
+  return known;
+}
+function dateFormat(language, options) {
+  return once(`date ${language} ${JSON.stringify(options)}`, () => new Intl.DateTimeFormat(language, options));
+}
+function numberFormat(language, options) {
+  return once(`number ${language} ${JSON.stringify(options)}`, () => new Intl.NumberFormat(language, options));
+}
+
 // src/look.ts
 var lookHeader = /* @__PURE__ */ (() => i`
     .look-header {
@@ -2121,7 +2215,7 @@ var lookScroll = /* @__PURE__ */ (() => i`
         overflow-y: auto;
         scrollbar-gutter: stable;
         scrollbar-color: auto;
-        --look-before-bar: max(6px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        --look-before-bar: max(4px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
         margin-inline-end: calc(-1 * (var(--look-before-bar) + var(--look-bar, 0px)));
         padding-inline-end: var(--look-before-bar);
     }
@@ -2382,6 +2476,208 @@ var lookTip = /* @__PURE__ */ (() => i`
         display: none;
     }
 `)();
+var PROBLEM_ICONS = {
+  /** Nothing has been chosen in the card's settings yet. */
+  setup: "mdi:cog-outline",
+  /** What is chosen doesn't exist, or the card can't draw it. */
+  missing: "mdi:help-circle-outline",
+  /** It exists, but has no data right now. */
+  unavailable: "mdi:cloud-off-outline"
+};
+var IDS_GAP_PX = 6;
+var IDS_EDGE_PX = 8;
+var lookMessage = /* @__PURE__ */ (() => i`
+    .look-message {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+
+    .look-message > ha-icon {
+        flex: none;
+        display: flex;
+    }
+
+    .look-message-text {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .look-header + .look-message:not(.look-middle) {
+        margin-top: 8px;
+    }
+
+    .look-message.look-middle {
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .look-message.look-middle:not(.look-beside) {
+        flex-direction: column;
+        gap: 6px;
+        --mdc-icon-size: 24px;
+    }
+
+    .look-plot > .look-message.look-middle {
+        position: absolute;
+        inset: 0;
+        padding: 0 12px;
+    }
+
+    /* Beside its icon the text has one line, and the button after it stays whole. */
+    .look-message.look-beside .look-message-text {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .look-message.look-beside .look-message-words {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* A 24 px target that leaves the line 18 px high. */
+    .look-ids-button {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 24px;
+        height: 24px;
+        margin: -3px 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        vertical-align: middle;
+        line-height: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-ids-button ha-icon {
+        display: flex;
+    }
+
+    .look-ids-button.look-pinned {
+        background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+    }
+
+    .look-ids-button:focus-visible {
+        outline: 2px solid var(--primary-color);
+    }
+
+    @media (hover: hover) {
+        .look-ids-button:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+        }
+    }
+
+    /* The tooltip's box, in the top layer, where no card clips it. */
+    .look-ids {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        max-width: calc(100vw - 16px);
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        text-align: start;
+        overflow-wrap: anywhere;
+        user-select: text;
+    }
+`)();
+var shownIds;
+function hideIds() {
+  shownIds?.togglePopover(false);
+}
+function showIds(button) {
+  const popup = button.nextElementSibling;
+  popup.togglePopover(true);
+  const at = button.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = popup;
+  const left = Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - IDS_EDGE_PX);
+  const above = at.top - IDS_GAP_PX - height;
+  popup.style.left = `${Math.max(left, IDS_EDGE_PX)}px`;
+  popup.style.top = `${above >= IDS_EDGE_PX ? above : at.bottom + IDS_GAP_PX}px`;
+  shownIds = popup;
+  window.addEventListener("scroll", hideIds, true);
+}
+function enterIds(event) {
+  const button = event.currentTarget;
+  button.popoverTargetElement = button.nextElementSibling;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) showIds(button);
+}
+function leaveIds(event) {
+  const button = event.currentTarget;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) {
+    button.nextElementSibling.togglePopover(false);
+  }
+}
+function pinIds(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.classList.toggle("look-pinned")) showIds(button);
+  else button.nextElementSibling.togglePopover(false);
+}
+function closingIds(event) {
+  if (event.newState !== "closed") return;
+  const popup = event.currentTarget;
+  popup.previousElementSibling?.classList.remove("look-pinned");
+  if (shownIds === popup) {
+    shownIds = void 0;
+    window.removeEventListener("scroll", hideIds, true);
+  }
+}
+function idsInfo(ids) {
+  return b2`<button
+            class="look-ids-button"
+            type="button"
+            aria-label=${ids.join(", ")}
+            @pointerenter=${enterIds}
+            @pointerleave=${leaveIds}
+            @click=${pinIds}
+        >
+            <ha-icon icon="mdi:information-outline"></ha-icon>
+        </button>
+        <div class="look-ids" popover="auto" @beforetoggle=${closingIds} @click=${(event) => event.stopPropagation()}>
+            ${ids.map((id) => b2`<div>${id}</div>`)}
+        </div>`;
+}
+function message(classes, icon, text, ids) {
+  return b2`<div class="look-message ${classes}">
+        <ha-icon icon=${icon}></ha-icon>
+        <div class="look-message-text">
+            <span class="look-message-words" title=${classes.includes("look-beside") ? text : A}>${text}</span>
+            ${ids.length ? idsInfo(ids) : A}
+        </div>
+    </div>`;
+}
+function problem(kind, text, { ids = [], beside = false } = {}) {
+  return message(beside ? "look-middle look-beside" : "look-middle", PROBLEM_ICONS[kind], text, ids);
+}
+function nothingToShow(icon, text, { middle = false, beside = false } = {}) {
+  return message(`${middle ? "look-middle" : ""} ${middle && beside ? "look-beside" : ""}`.trim(), icon, text, []);
+}
 var DIALOG_MIN_PX = 320;
 var DIALOG_EDGE_PX = 8;
 var lookDialog = /* @__PURE__ */ (() => i`
@@ -2391,6 +2687,8 @@ var lookDialog = /* @__PURE__ */ (() => i`
         margin: 0;
         box-sizing: border-box;
         flex-direction: column;
+        /* The browser's own limit leaves a dialog narrower than its card in a narrow window. */
+        max-width: none;
         max-height: min(70vh, 480px);
         border: 1px solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
         border-radius: var(--ha-card-border-radius, 12px);
@@ -2413,6 +2711,31 @@ var lookDialog = /* @__PURE__ */ (() => i`
         background: rgba(0, 0, 0, 0.2);
     }
 
+    /* A dialog over a whole card dims that card alone. The backdrop stays, clear, as it takes the clicks beside it. */
+    .look-dims {
+        position: relative;
+    }
+
+    .look-dims dialog::backdrop {
+        background: none;
+    }
+
+    .look-dims:has(dialog:modal)::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        border-radius: inherit;
+        background: rgba(0, 0, 0, 0.6);
+        animation: look-dim-in var(--ha-animation-duration-normal, 250ms) ease;
+    }
+
+    @keyframes look-dim-in {
+        from {
+            opacity: 0;
+        }
+    }
+
     @keyframes look-dialog-in {
         from {
             opacity: 0;
@@ -2421,7 +2744,8 @@ var lookDialog = /* @__PURE__ */ (() => i`
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .look-dialog {
+        .look-dialog,
+        .look-dims:has(dialog:modal)::after {
             animation: none;
         }
     }
@@ -2657,7 +2981,7 @@ function spans(period) {
   const length = (minutes2(period.end) - start + DAY2) % DAY2 || DAY2;
   return period.days.map((day) => [day * DAY2 + start, day * DAY2 + start + length]);
 }
-function problem(program, others) {
+function problem2(program, others) {
   const name = program.name.trim();
   if (!name) {
     return "no_name";
@@ -2738,7 +3062,7 @@ function doing(rule, words, end) {
   return rule.kind === "price" ? words.text("program.charges_under", { limit }) : words.text("program.ready_under", { target: targetText(rule, words), time: clockText(end, words), limit });
 }
 function outlook(program, at, zone, words) {
-  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
+  const weekday = dateFormat("en-GB", { weekday: "short", timeZone: zone }).format(at);
   const now = WEEKDAYS.indexOf(weekday) * DAY2 + minutes2(clock(at, zone));
   const periodAt = (minute2) => program.periods.find(
     (period2) => spans(period2).some(([start2, end]) => [minute2, minute2 + WEEK].some((each) => start2 <= each && each < end))
@@ -2764,6 +3088,8 @@ function outlook(program, at, zone, words) {
 var cardStyles = [
   lookHeader,
   lookScroll,
+  fadeStyles,
+  lookMessage,
   lookLine,
   lookPlot,
   lookTip,
@@ -2843,13 +3169,7 @@ var cardStyles = [
             line-height: ${MESSAGE}px;
             color: var(--secondary-text-color);
         }
-        ha-card.line > .message {
-            padding: 18px 12px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .look-line {
+        .look-line[role="button"] {
             cursor: pointer;
         }
         .look-line:focus-visible {
@@ -3578,9 +3898,6 @@ var cardStyles = [
         .popup[open] {
             display: flex;
         }
-        .popup::backdrop {
-            background: rgba(0, 0, 0, 0.2);
-        }
         .popup-content {
             flex: 1 1 auto;
             min-width: 0;
@@ -4058,7 +4375,7 @@ function chooser(label, options, chosen, choose) {
 }
 var ProgramEditor = class extends i4 {
   constructor() {
-    super(...arguments);
+    super();
     this.targets = {};
     /** The draft as it was opened. */
     this.opened = "";
@@ -4091,6 +4408,7 @@ var ProgramEditor = class extends i4 {
       }
       await this.ask("delete_program", { program_id: this.draft.id });
     };
+    new ScrollFade(this, () => this.renderRoot.querySelectorAll(".look-scroll"));
   }
   /** Whether something changed would be lost by closing. */
   get changed() {
@@ -4183,7 +4501,7 @@ var ProgramEditor = class extends i4 {
   }
   program(draft) {
     const text = this.words.text;
-    const wrong = problem(draft, this.charger.programs) ?? this.failure;
+    const wrong = problem2(draft, this.charger.programs) ?? this.failure;
     return b2`<div class="body look-scroll">
                 <div class="row">
                     <span>${text("program.name")}</span>
@@ -4397,11 +4715,11 @@ var ProgramEditor = class extends i4 {
     this.change({ periods: this.draft.periods.filter((_2, at) => at !== index) });
     this.openPeriod = -1;
   }
-  async ask(command, message) {
+  async ask(command, message2) {
     this.busy = true;
     this.failure = void 0;
     try {
-      await this.send(command, message);
+      await this.send(command, message2);
       this.close();
     } catch {
       this.failure = "not_saved";
@@ -4462,6 +4780,7 @@ var MODE_ICONS = {
   always: "mdi:lightning-bolt",
   blocked: "mdi:cancel"
 };
+var HISTORY_ICON = "mdi:history";
 function limitPath(list, width, place) {
   return list.map(({ limit }, index) => {
     if (limit === void 0) {
@@ -4473,7 +4792,7 @@ function limitPath(list, width, place) {
 }
 var EvChargeCard = class extends i4 {
   constructor() {
-    super(...arguments);
+    super();
     this.sessionsFailed = false;
     this.now = Date.now();
     this.openDays = /* @__PURE__ */ new Set();
@@ -4492,7 +4811,6 @@ var EvChargeCard = class extends i4 {
     this.trendsAt = 0;
     /** Whether the charger has a battery level, kept through a moment its status can't be read. */
     this.hasBattery = true;
-    this.gestures = /* @__PURE__ */ new Map();
     /** Set while a touch on a figure's chart shows its popup, so the touch isn't also a tap on the figure. */
     this.chartTouched = false;
     // Measured at once, not in the next frame, so a resized card is never painted half settled.
@@ -4572,8 +4890,8 @@ var EvChargeCard = class extends i4 {
       bubble.style.top = `${over ? button.top - bubble.offsetHeight - BUBBLE_GAP : button.bottom + BUBBLE_GAP}px`;
     };
     /** Sends a change of the programs, and reads the charger after it. */
-    this.send = async (command, message) => {
-      await this.hass.callWS({ type: `${DOMAIN}/${command}`, entry_id: this.config.charger, ...message });
+    this.send = async (command, message2) => {
+      await this.hass.callWS({ type: `${DOMAIN}/${command}`, entry_id: this.config.charger, ...message2 });
       await this.read();
     };
     this.slid = (event) => {
@@ -4590,6 +4908,7 @@ var EvChargeCard = class extends i4 {
     this.closeDialog = () => {
       this.renderRoot.querySelector(".popup")?.close();
     };
+    new ScrollFade(this, () => this.renderRoot.querySelectorAll(".look-scroll"));
   }
   static getConfigElement() {
     return document.createElement("ev-charge-card-editor");
@@ -4614,7 +4933,9 @@ var EvChargeCard = class extends i4 {
       ...known(config.history_view, HISTORY_VIEWS) ? [] : ["history_view"],
       ...known(config.chart, CHARTS) ? [] : ["chart"],
       ...known(config.chart_rows, CHART_ROWS) ? [] : ["chart_rows"],
-      ...known(config.read_only, [true, false]) ? [] : ["read_only"]
+      ...known(config.read_only, [true, false]) ? [] : ["read_only"],
+      ...known(config.icon_mode, ICON_MODES) ? [] : ["icon_mode"],
+      ...known(config.icon_color, [true, false]) ? [] : ["icon_color"]
     ];
     if (strange.length) {
       throw fail("invalid_option", strange.join(", "));
@@ -4660,11 +4981,11 @@ var EvChargeCard = class extends i4 {
     return Math.ceil((this.isLine() ? 56 : rows ? rows * 64 - 8 : this.ownHeight()) / 50);
   }
   /**
-   * The chart and the modes need about a phone's section, so the card takes a whole section. Left to itself it has rows
+   * The chart and the modes need about a phone's section, so the card takes a whole section, and one at the most. Left to itself it has rows
    * by its settings, so it asks for none, which fits the cell to it.
    */
   getGridOptions() {
-    const columns = { columns: 12, min_columns: 12 };
+    const columns = { columns: 12, min_columns: 12, max_columns: 12 };
     if (this.isLine()) {
       return { ...columns, rows: 1, min_rows: 1, max_rows: 1 };
     }
@@ -4745,8 +5066,6 @@ var EvChargeCard = class extends i4 {
     this.renderRoot.querySelector("dialog[open]")?.close();
     this.resizes?.disconnect();
     this.observed = void 0;
-    this.gestures.forEach((gestures) => gestures.dispose());
-    this.gestures.clear();
     this.pointed = void 0;
     this.pointedDay = void 0;
     this.pointedFigure = void 0;
@@ -4846,18 +5165,28 @@ var EvChargeCard = class extends i4 {
     if (!this.hass || !config) {
       return A;
     }
-    const message = !config.charger ? "no_charger" : charger ? void 0 : this.failed ?? "";
     const line = this.isLine();
     const height = line ? "height: 56px" : heightStyle(config, this.layout) || `height: ${this.ownHeight()}px`;
     const classes = [
       ...this.narrow ? ["narrow"] : [],
-      ...line ? ["line"] : [],
+      ...line ? ["line"] : ["look-dims"],
       ...this.held() ? ["held"] : [],
       ...this.sliding ? ["sliding", "look-sliding"] : []
     ];
     return b2`<ha-card class=${classes.join(" ")} style=${height}>
-            ${charger && message === void 0 ? line ? this.line(charger) : this.whole(charger) : b2`<div class="message">${message ? this.text(`common.${message}`) : A}</div>`}
+            ${charger ? line ? this.line(charger) : this.whole(charger) : this.without(line)}
         </ha-card>`;
+  }
+  /** Why there is no charger to show, under what the configuration itself gives the header. Nothing while it is read. */
+  without(line) {
+    const reason = !this.config?.charger ? problem("setup", this.text("common.no_charger"), { beside: line }) : this.failed === "not_found" ? problem("missing", this.text("common.not_found"), { beside: line }) : this.failed ? problem("unavailable", this.text("common.unavailable"), { beside: line }) : A;
+    if (line) {
+      return b2`<div class="look-line look-line-inset">${reason}</div>`;
+    }
+    const title = ownTitle(this.config);
+    const disc = iconModeOf(this.config) === "custom" ? this.disc() : A;
+    return b2`${title || disc !== A ? b2`<div class="look-header">${disc}<span class="look-title" title=${title || A}>${title}</span></div>` : A}
+        ${reason}`;
   }
   whole(charger) {
     const list = slots(charger, this.now, this.zone());
@@ -4949,26 +5278,36 @@ var EvChargeCard = class extends i4 {
             ${this.shows("show_history") ? this.iconButton("mdi:history", this.text("card.history"), () => void this.openDialog("history")) : A}
         </span>`;
   }
-  /** The status is the title, or under one the user has given. Hidden, the header has only its buttons. */
+  /** The icon of the status in its colour, or the user's own. Without a status it is the history's, and plain. */
+  disc(said) {
+    const icon = iconModeOf(this.config) === "custom" ? this.config?.icon?.trim() : said?.icon ?? HISTORY_ICON;
+    const color = this.config?.icon_color === false ? void 0 : said?.color;
+    return icon ? b2`<div class="look-disc ${said?.blinks ? "blinks" : ""}" style=${color ? `--look-state: ${color}` : A}>
+                  <ha-icon .icon=${icon}></ha-icon>
+              </div>` : A;
+  }
+  /** The status is the title, or under one the user has given. With the title hidden the icon and the buttons stay. */
   header(charger) {
     if (!hasHeader(this.config, this.hasButtons())) {
       return A;
     }
     const buttons = this.config?.read_only ? A : this.buttons(charger);
     const own = ownTitle(this.config);
-    if (!this.shows("show_status") || own === "") {
-      const history = isHistory(this.config);
-      const title2 = own ?? (history ? this.text("card.charges") : charger.name);
+    if (isHistory(this.config)) {
+      const title2 = own ?? this.text("card.charges");
       return b2`<div class="look-header">
-                <span class="look-title" title=${title2}>${title2}</span>${history ? this.daysLabel() : buttons}
+                ${this.disc()}<span class="look-title" title=${title2}>${title2}</span>${this.daysLabel()}
             </div>`;
     }
     const said = this.said(charger);
+    if (own === "") {
+      return b2`<div class="look-header">${this.disc(said)}<span class="look-title"></span>${buttons}</div>`;
+    }
     const title = own ?? said.title;
     const detail = own ? [said.title, said.detail].filter(Boolean).join(" \xB7 ") : said.detail;
-    return b2`<div class="head" style="--look-state: ${said.color}">
+    return b2`<div class="head">
             <div class="look-header">
-                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                ${this.disc(said)}
                 <span class="look-title" role=${own ? A : "status"} title=${title}>${title}</span>${buttons}
             </div>
             <div class="look-sub" role=${own ? "status" : A} title=${detail ?? A}>${detail ?? A}</div>
@@ -5089,7 +5428,6 @@ var EvChargeCard = class extends i4 {
     const label = [own, said.title, said.detail].filter(Boolean).join(", ");
     return b2`<div
                 class="look-line look-line-inset look-fit-${this.lineFit.rest}"
-                style="--look-state: ${said.color}"
                 role="button"
                 tabindex="0"
                 aria-haspopup="dialog"
@@ -5102,7 +5440,7 @@ var EvChargeCard = class extends i4 {
       }
     }}
             >
-                <div class="look-disc ${said.blinks ? "blinks" : ""}"><ha-icon .icon=${said.icon}></ha-icon></div>
+                ${this.disc(said)}
                 <span class="look-line-main">${own || said.title}</span>
                 ${lineRest(rest, this.lineFit)}
             </div>
@@ -5469,31 +5807,24 @@ var EvChargeCard = class extends i4 {
     const value = entity ? this.stateText(entity) : DASH;
     const content = b2`<div class="tile-text"><span>${name}</span><b>${value}</b></div>
             ${hours ? this.trend(id, hours, index) : A}`;
-    if (!entity || !isTappable(this.config ?? {})) {
+    if (!entity) {
       return b2`<div class="tile" title="${name} ${value}">${content}</div>`;
     }
-    const gestures = this.gesturesFor(id);
     return b2`<button
             type="button"
             class="tile"
             aria-label="${name} ${value}"
             @pointerdown=${(event) => {
       this.chartTouched = event.pointerType === "touch" && event.target.closest(".mini") !== null;
-      if (!this.chartTouched) {
-        gestures.pointerDown(event);
-      }
     }}
-            @pointerup=${() => gestures.pointerUp()}
             @pointercancel=${() => {
       this.chartTouched = false;
-      gestures.pointerUp();
     }}
-            @pointerleave=${() => gestures.pointerUp()}
             @click=${() => {
       if (this.chartTouched) {
         this.chartTouched = false;
       } else {
-        gestures.click();
+        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
       }
     }}
         >
@@ -5502,27 +5833,6 @@ var EvChargeCard = class extends i4 {
   }
   stateText(entity, value) {
     return this.hass?.formatEntityState?.(entity, value) ?? value ?? entity.state;
-  }
-  gesturesFor(entity) {
-    let detector = this.gestures.get(entity);
-    if (!detector) {
-      detector = new GestureDetector(
-        () => this.config,
-        (gesture) => this.act(entity, gesture)
-      );
-      this.gestures.set(entity, detector);
-    }
-    return detector;
-  }
-  act(entity, gesture) {
-    const { tap_action, hold_action, double_tap_action } = this.config ?? {};
-    this.dispatchEvent(
-      new CustomEvent("hass-action", {
-        detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
-        bubbles: true,
-        composed: true
-      })
-    );
   }
   /** The chart beside a figure, over its latest hours. Empty until its entity has had a number. */
   trend(id, hours, index) {
@@ -5644,11 +5954,11 @@ var EvChargeCard = class extends i4 {
   }
   history(charger) {
     if (!this.sessions) {
-      return b2`<div class="message">${this.text(this.sessionsFailed ? "common.unavailable" : "card.loading")}</div>`;
+      return this.sessionsFailed ? nothingToShow("mdi:cloud-off-outline", this.text("card.history_failed")) : b2`<div class="message">${this.text("card.loading")}</div>`;
     }
     const shown = this.shownSessions();
     if (!shown.length) {
-      return b2`<div class="message">${this.text("card.no_sessions")}</div>`;
+      return nothingToShow(HISTORY_ICON, this.text("card.no_sessions"));
     }
     const priced = charger.price_kind !== "none";
     const counted = charger.counts_energy;
@@ -5873,7 +6183,7 @@ var EvChargeCard = class extends i4 {
   }
   // ---- Texts ----
   format(at, options) {
-    return new Intl.DateTimeFormat(this.language(), { timeZone: this.zone(), ...options }).format(at);
+    return dateFormat(this.language(), { timeZone: this.zone(), ...options }).format(at);
   }
   clockText(at) {
     return this.format(at, { hour: "numeric", minute: "2-digit" });
@@ -5883,11 +6193,11 @@ var EvChargeCard = class extends i4 {
     return at - this.now < 18 * HOUR_MS2 ? this.clockText(at) : `${this.clockText(at)} (${this.format(at, { weekday: "short" })})`;
   }
   number(value, digits, most = digits) {
-    return new Intl.NumberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: most }).format(value);
+    return numberFormat(this.language(), { minimumFractionDigits: digits, maximumFractionDigits: most }).format(value);
   }
   money(value) {
     try {
-      return new Intl.NumberFormat(this.language(), { style: "currency", currency: this.charger.currency }).format(value);
+      return numberFormat(this.language(), { style: "currency", currency: this.charger.currency }).format(value);
     } catch {
       return `${this.number(value, 2)} ${this.charger.currency}`;
     }

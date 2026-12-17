@@ -131,6 +131,9 @@
       "not_found": "Entiteettiä ei ole juuri nyt saatavilla",
       "unreadable_prices": "Anturin tulevia hintoja ei osata lukea",
       "needs_energy": "Vaatii laturin teho- tai energia-anturin. Lisää se ensin laturin asetuksiin."
+    },
+    "create_entry": {
+      "default": "Auton lataus -kortin resurssi on nyt lisätty. Päivitä selain, jotta kortti on käytettävissä ja näkyy korttivalitsimessa."
     }
   },
   "options": {

@@ -52,12 +52,21 @@ describe("the card's rows", () => {
         }
     });
 
-    it("leave a hidden header out, or its row alone for the buttons", () => {
+    it("have no status under the history's title", () => {
+        const history = (config: Partial<EvChargeCardConfig>) => partHeights(card({ layout: "history", ...config }), ALL, false)[0];
+        expect([history({}), history({ title: "Charges" }), partHeights(card(), ALL, false)[0]]).toEqual([32, 32, 46]);
+    });
+
+    it("leave a hidden header out, or its row alone for the icon or the buttons", () => {
         const parts = (title: string | undefined, buttons: boolean) => partHeights(card({ title }), { ...ALL, buttons }, false);
         const whole = parts(undefined, true);
         expect(parts("Garage", false)).toEqual(whole);
         expect(parts(" ", true)).toEqual([32, ...whole.slice(1)]);
-        expect(parts(" ", false)).toEqual(whole.slice(1));
+        expect(parts(" ", false)).toEqual([32, ...whole.slice(1)]);
+        const bare = card({ title: " ", icon_mode: "custom" });
+        expect(partHeights(bare, { ...ALL, buttons: true }, false)).toEqual([32, ...whole.slice(1)]);
+        expect(partHeights(bare, { ...ALL, buttons: false }, false)).toEqual(whole.slice(1));
+        expect(partHeights({ ...bare, icon: "mdi:car" }, { ...ALL, buttons: false }, false)).toEqual([32, ...whole.slice(1)]);
     });
 
     it("are whole", () => {
