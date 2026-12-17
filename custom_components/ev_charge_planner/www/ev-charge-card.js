@@ -3786,6 +3786,10 @@ var cardStyles = [
             margin-inline-start: -6px;
             padding-inline-start: 6px;
         }
+        /* The scrollbar is 1 px out of the padding's middle, so it stays off a row's lit area. */
+        .narrow .days {
+            --look-before-bar: 5px;
+        }
         .day + .day {
             border-top: 1px solid var(--divider-color);
         }
