@@ -4772,6 +4772,7 @@ if (!customElements.get("ev-charge-programs")) {
 // src/ev-charge-card.ts
 var READ_MS = 6e4;
 var RETRY_MS = 1e4;
+var SHOWN_ENTITIES = ["status", "problem", "enabled", "leaving", "mode", "program", "month_energy", "month_cost"];
 var TRENDS_MS = 6e5;
 var NARROW_PX = 400;
 var SLIDE_MS = 1e3;
@@ -4810,6 +4811,8 @@ var EvChargeCard = class extends i4 {
     /** Counts the reads started, so an answer that a later read has overtaken is dropped. */
     this.reads = 0;
     this.askedAt = 0;
+    /** Whether the status has changed since the charger was last asked for, to be read at the timer's next tick. */
+    this.behind = false;
     /** The entities and hours the charts were last read for, and when. */
     this.trendsOf = "";
     this.trendsAt = 0;
@@ -5044,7 +5047,7 @@ var EvChargeCard = class extends i4 {
     super.connectedCallback();
     this.timer = window.setInterval(() => {
       const now = Date.now();
-      if (now - this.askedAt < (this.failed ? RETRY_MS : READ_MS) - 1e3) {
+      if (!this.behind && now - this.askedAt < (this.failed ? RETRY_MS : READ_MS) - 1e3) {
         return;
       }
       this.now = now;
@@ -5082,18 +5085,24 @@ var EvChargeCard = class extends i4 {
       return true;
     }
     const before = changed.get("hass");
-    return !before || this.language(before) !== this.language() || before.config?.time_zone !== this.hass?.config?.time_zone || this.followed().some((id) => before.states[id] !== this.hass?.states[id]);
+    return !before || this.language(before) !== this.language() || before.config?.time_zone !== this.hass?.config?.time_zone || before.user?.is_admin !== this.hass?.user?.is_admin || this.followed().some((id) => before.states[id] !== this.hass?.states[id]);
   }
   followed() {
-    return [...Object.values(this.charger?.entities ?? {}), ...carEntities(this.config).map(({ entity }) => entity)];
+    return [
+      ...SHOWN_ENTITIES.flatMap((key) => this.charger?.entities[key] ?? []),
+      ...carEntities(this.config).map(({ entity }) => entity)
+    ];
   }
   willUpdate(changed) {
     const config = changed.get("config");
     const before = changed.get("hass");
     const told = ["status", "mode", "program"].flatMap((key) => this.charger?.entities[key] ?? []);
-    if (changed.has("config") && config?.charger !== this.config?.charger || changed.has("hass") && !before || before && told.some((id) => before.states[id] !== this.hass?.states[id])) {
+    const changedTold = before ? told.filter((id) => before.states[id] !== this.hass?.states[id]) : [];
+    if (changed.has("config") && config?.charger !== this.config?.charger || changed.has("hass") && !before || changedTold.some((id) => before?.states[id]?.state !== this.hass?.states[id]?.state)) {
       this.now = Date.now();
       void this.read();
+    } else if (changedTold.length) {
+      this.behind = true;
     }
     const targets = this.attribute("targets");
     if (targets) {
@@ -5713,7 +5722,7 @@ var EvChargeCard = class extends i4 {
     const mode = this.entity("mode")?.state ?? "always";
     return (mode === "program" ? this.program(charger)?.name : void 0) ?? this.text(`mode.${mode}`);
   }
-  /** The menu of the programs, and buttons that tell what the one in use does and open it for changes. */
+  /** The menu of the programs, and buttons that tell what the one in use does and, for an admin, open it for changes. */
   following(charger) {
     const entity = this.entity("program");
     const names = entity?.attributes.options ?? [];
@@ -5728,7 +5737,7 @@ var EvChargeCard = class extends i4 {
                 <ha-icon icon="mdi:information-outline"></ha-icon>
             </button>
             <div id="about" class="bubble" popover @toggle=${this.placeBubble}>${this.about(charger)}</div>
-            ${this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")}`;
+            ${this.hass?.user?.is_admin ? this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit") : A}`;
   }
   /** What the program does now and next, where there is nothing to press. */
   programNow(charger) {
@@ -6229,6 +6238,7 @@ var EvChargeCard = class extends i4 {
     }
     const read2 = ++this.reads;
     this.askedAt = Date.now();
+    this.behind = false;
     try {
       const charger = await hass.callWS({ type: `${DOMAIN}/charger`, entry_id: entry });
       if (read2 !== this.reads) {

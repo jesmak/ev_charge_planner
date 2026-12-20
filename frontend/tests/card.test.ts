@@ -90,7 +90,7 @@ async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<st
     const callService = vi.fn(() => Promise.resolve());
     const card = document.createElement("ev-charge-card");
     card.setConfig({ type: "custom:ev-charge-card", charger: "entry", ...config });
-    card.hass = { states: entities, callWS: callWS as never, callService, language: "en" };
+    card.hass = { states: entities, callWS: callWS as never, callService, language: "en", user: { is_admin: true } };
     document.body.append(card);
     await vi.waitFor(() =>
         expect(card.renderRoot.querySelector(".modes, .history, .look-header, .look-line, .look-message")).not.toBeNull(),
@@ -372,6 +372,47 @@ describe("the card", () => {
         await vi.waitFor(() => expect(find(card, ".mini .trend")?.getAttribute("d")).toMatch(/^M0 8H.*V92/));
     });
 
+    it("isn't drawn again for an entity of the charger it doesn't show", async () => {
+        const { card } = await mount(
+            {},
+            { "sensor.session_energy": "1.0" },
+            { entities: { ...base.entities, session_energy: "sensor.session_energy" } },
+        );
+        const drawn = vi.spyOn(card as unknown as { render: () => unknown }, "render");
+        const hass = card.hass!;
+        const energy = { entity_id: "sensor.session_energy", state: "1.1", attributes: {} };
+        card.hass = { ...hass, states: { ...hass.states, "sensor.session_energy": energy } };
+        await card.updateComplete;
+        expect(drawn).not.toHaveBeenCalled();
+    });
+
+    it("asks for the charger at once when the status changes, and at the next tick when only its attributes do", async () => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+        try {
+            const { card, callWS } = await mount();
+            const reads = () => callWS.mock.calls.filter(([message]) => message.type === "ev_charge_planner/charger").length;
+            const status = (state: string, power: number) => {
+                const hass = card.hass!;
+                const before = hass.states["sensor.status"]!;
+                const after = { ...before, state, attributes: { ...before.attributes, charging_power: power } };
+                card.hass = { ...hass, states: { ...hass.states, "sensor.status": after } };
+                return card.updateComplete;
+            };
+            const first = reads();
+            await status("charging", 11);
+            expect(reads()).toBe(first + 1);
+            await status("charging", 10.9);
+            await status("charging", 10.8);
+            expect(reads()).toBe(first + 1);
+            vi.advanceTimersByTime(10_000);
+            expect(reads()).toBe(first + 2);
+            vi.advanceTimersByTime(10_000);
+            expect(reads()).toBe(first + 2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("keeps its lines when the history can't be read, and reads it again in a minute", async () => {
         vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
         try {
@@ -544,6 +585,15 @@ describe("the card", () => {
         expect(modes.map((button) => button.disabled)).toEqual([true, true, true]);
         modes[1].click();
         expect(callService).not.toHaveBeenCalled();
+    });
+
+    it("lets only an admin open the programs for changes", async () => {
+        const { card } = await mount();
+        expect(find(card, ".setting .edit")).not.toBeNull();
+        card.hass = { ...card.hass!, user: { is_admin: false } };
+        await card.updateComplete;
+        expect(find(card, ".setting .edit")).toBeNull();
+        expect(find(card, ".setting select")).not.toBeNull();
     });
 
     it("has nothing to press when read only, and tells what the program does in words", async () => {

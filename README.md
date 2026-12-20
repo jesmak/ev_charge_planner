@@ -164,9 +164,10 @@ Only what there is data for is shown. Without coming prices the plan is drawn on
 Pointing at the chart, or tapping it, shows the quarter's price and what the plan does in it. The modes stay on one line
 at every width, with an icon and a text, the text alone or the icon alone, whichever fits.
 
-The line under the modes has the menu of the programs, and a button that tells what the one in use does. The pencil opens
-the program for changes, with its week as a picture. The arrow in its corner leads to the list of the programs, where a new
-one is made. Nothing changes before it is saved. With always on and blocked the line says what the mode does.
+The line under the modes has the menu of the programs, and a button that tells what the one in use does. The pencil,
+shown to an administrator, opens the program for changes, with its week as a picture. The arrow in its corner leads to the
+list of the programs, where a new one is made. Nothing changes before it is saved. With always on and blocked the line
+says what the mode does.
 
 <img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-light.png#gh-light-mode-only" width="400" alt="The program Ready by morning open for changes, with the week as a picture, a period for every night that charges to 90 % by 7:00 AM under 20 c/kWh, a period for weekend afternoons that charges all the time, and a price limit of 10 c/kWh at other times">
 <img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-dark.png#gh-dark-mode-only" width="400" alt="The program Ready by morning open for changes, with the week as a picture, a period for every night that charges to 90 % by 7:00 AM under 20 c/kWh, a period for weekend afternoons that charges all the time, and a price limit of 10 c/kWh at other times">
@@ -293,8 +294,8 @@ history_days: 30
 
 ## Data
 
-Everything is calculated in Home Assistant from your own entities. Nothing is sent anywhere. Charges are kept in Home
-Assistant's storage.
+Everything is calculated in Home Assistant from your own entities. Nothing is sent anywhere. The last 60 days of
+charges are kept in Home Assistant's storage.
 
 ## Translating
 

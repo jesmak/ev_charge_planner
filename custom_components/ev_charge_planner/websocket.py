@@ -115,6 +115,7 @@ def _change(connection: websocket_api.ActiveConnection, msg: dict[str, Any], cha
         connection.send_error(msg["id"], str(error), f"The program can't be used: {error}")
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/save_program", vol.Required("entry_id"): str, vol.Required("program"): _PROGRAM}
 )
@@ -125,6 +126,7 @@ def ws_save_program(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         _change(connection, msg, lambda: controller.save_program(msg["program"]).as_dict())
 
 
+@websocket_api.require_admin
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/delete_program", vol.Required("entry_id"): str, vol.Required("program_id"): str}
 )

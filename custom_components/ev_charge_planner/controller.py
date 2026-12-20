@@ -65,7 +65,7 @@ from .const import (
     Target,
 )
 from .driver import Driver
-from .learning import Lesson, SocEstimate, learn, learned_power, learned_slow_extra
+from .learning import SAMPLE_STEP, Lesson, SocEstimate, learn, learned_power, learned_slow_extra
 from .planner import Plan, PlanState, Window, floor_slot, needed_time, plan_ready_by, price_allows, slots_between
 from .prices import SLOT, read_prices
 from .programs import Kind, Period, Program, Rule, Stretch, stretches
@@ -81,6 +81,8 @@ _PAST_PRICES = timedelta(hours=36)
 # Without a plug sensor, a session is over when nothing has been charged for this long.
 _IDLE_END = timedelta(hours=6)
 _LESSONS = 20
+# The card shows at most MAX_HISTORY_DAYS (frontend/src/types.ts) of history, by local days, so a day more covers its first.
+_HISTORY_DAYS = 60
 _UNKNOWN = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 # How far ahead the plan is told.
@@ -171,6 +173,7 @@ class Controller:
             self.settings.update({key: value for key, value in data["settings"].items() if key in DEFAULTS})
             self.programs = [Program.from_dict(program) for program in data.get("programs", [])]
             self.sessions = [Session.from_dict(row) for row in data["sessions"]]
+            self._prune_sessions(dt_util.utcnow())
             self.session = Session.from_dict(data["session"]) if data["session"] else None
             self.lessons = [
                 Lesson(row["power"], None if row["slow_extra"] is None else timedelta(seconds=row["slow_extra"])) for row in data["lessons"]
@@ -751,7 +754,8 @@ class Controller:
             shown = power if power is not None else added / ((now - since) / timedelta(hours=1)) if added and now > since else None
             if not charging:
                 shown = 0.0
-            if shown is not None and (not self.session.samples or self.session.samples[-1][1] != shown):
+            last = self.session.samples[-1][1] if self.session.samples else None
+            if shown is not None and (last is None or abs(shown - last) > SAMPLE_STEP * max(shown, last)):
                 self.session.samples.append((now, shown))
 
     def _take(self, energy: float, since: datetime, now: datetime) -> None:
@@ -796,8 +800,14 @@ class Controller:
         session.samples = []
         if session.energy > 0 or not self.counts_energy:
             self.sessions.append(session)
+            self._prune_sessions(now)
             self._fire("session_ended", {**session.as_dict(), "energy": round(session.energy, 3)})
         self._save()
+
+    def _prune_sessions(self, now: datetime) -> None:
+        """Drop the sessions older than the card can show, but the last one, which the sensors tell of."""
+        oldest = now - timedelta(days=_HISTORY_DAYS + 1)
+        self.sessions = [session for session in self.sessions[:-1] if session.start >= oldest] + self.sessions[-1:]
 
     # The program
 

@@ -297,6 +297,37 @@ async def test_the_card_gets_the_sessions_over_the_websocket(hass, charger: Char
     assert (await client.receive_json())["error"]["code"] == "not_loaded"
 
 
+def stored_session(start: str) -> dict[str, Any]:
+    return {"start": start, "end": start, "energy": 1.0, "cost": 0.1, "held": False, "full": False}
+
+
+async def test_sessions_are_kept_as_long_as_the_card_can_show_them(hass, charger: Charger, setup, hass_storage) -> None:
+    entry = await setup()
+    await hass.config_entries.async_unload(entry.entry_id)
+    # It is 10 January, and the card shows at most 60 days back.
+    starts = ["2025-10-01T10:00:00+00:00", "2025-11-09T10:00:00+00:00", "2025-11-12T10:00:00+00:00"]
+    hass_storage[f"ev_charge_planner.{entry.entry_id}"]["data"]["sessions"] = [stored_session(start) for start in starts]
+    await hass.config_entries.async_setup(entry.entry_id)
+    await charger.settle()
+    controller = entry.runtime_data
+    assert [session.start.isoformat() for session in controller.sessions] == starts[2:]
+    charger.set("binary_sensor.charging", "on")
+    await charger.pass_time(3 * 24 * 60, step=60)
+    charger.set("sensor.energy", 5, unit_of_measurement="kWh")
+    await charger.settle()
+    charger.set("binary_sensor.charging", "off")
+    charger.set("binary_sensor.plug", "off")
+    await charger.settle()
+    assert [session.energy for session in controller.sessions] == [2]
+    # The last one is kept however old, as the sensors tell of it.
+    await hass.config_entries.async_unload(entry.entry_id)
+    hass_storage[f"ev_charge_planner.{entry.entry_id}"]["data"]["sessions"] = [stored_session(starts[0])]
+    await hass.config_entries.async_setup(entry.entry_id)
+    await charger.settle()
+    assert [session.start.isoformat() for session in entry.runtime_data.sessions] == starts[:1]
+    assert float(hass.states.get("sensor.car_session_energy").state) == 1
+
+
 async def test_a_reload_keeps_the_session_and_the_settings(hass, charger: Charger, setup) -> None:
     entry = await setup()
     program = await follow(hass, entry, under(8), period("21:00", "07:00", ready("percent", 90, 30), days=(0, 6)))
@@ -329,6 +360,15 @@ async def test_targets_wait_for_the_learned_power(hass, charger: Charger, setup)
     await charger.settle()
     assert hass.states.get("sensor.car_status").attributes["charging_power"] == pytest.approx(3.5, abs=0.05)
     assert hass.states.get("sensor.car_status").attributes["targets"] == {"percent": "ok", "energy": "ok", "time": "ok"}
+
+
+async def test_a_session_samples_the_power_only_when_it_moves_enough_to_learn_from(hass, charger: Charger, setup) -> None:
+    entry = await setup(charging_power=None, learn=True)
+    charger.set("binary_sensor.charging", "on")
+    for watts in (3500, 3520, 3490, 3510, 2000):
+        charger.set("sensor.power", watts, unit_of_measurement="W")
+        await charger.pass_time(1)
+    assert [power for _, power in entry.runtime_data.session.samples] == [0.0, 3.5, 2.0]
 
 
 async def test_an_estimate_counts_up_from_the_settled_reading(hass, charger: Charger, setup) -> None:
@@ -808,6 +848,21 @@ async def test_programs_are_edited_over_the_websocket(hass, charger: Charger, se
     await send("delete_program", program_id=first["id"])
     assert hass.states.get("select.car_leaving").state == "stay"
     assert hass.states.get("select.car_program").state == "Night"
+
+
+async def test_only_an_admin_edits_programs(hass, charger: Charger, setup, hass_ws_client, hass_read_only_access_token) -> None:
+    entry = await setup()
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+
+    async def send(command: str, **message: Any) -> Any:
+        await client.send_json_auto_id({"type": f"ev_charge_planner/{command}", "entry_id": entry.entry_id, **message})
+        answer = await client.receive_json()
+        return answer["result"] if answer["success"] else answer["error"]["code"]
+
+    first = (await send("charger"))["programs"][0]
+    assert await send("save_program", program={**first, "name": "Mine"}) == "unauthorized"
+    assert await send("delete_program", program_id=first["id"]) == "unauthorized"
+    assert [program.name for program in entry.runtime_data.programs] == ["By price"]
 
 
 async def test_settings_of_an_earlier_version_load(hass, charger: Charger, setup, hass_storage) -> None:

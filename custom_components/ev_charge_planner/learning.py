@@ -15,6 +15,9 @@ _SESSIONS = 5
 _STEADY_SHARE = 0.9
 # Below this share of the session's peak nothing is being charged: a pause, or a full battery's trickle.
 _IDLE_SHARE = 0.1
+# A power within this share of the last sample's is not sampled again, so a sensor's noise doesn't add a sample at every
+# reading. The learned power stays within about this share of the true one.
+SAMPLE_STEP = 0.02
 
 
 @dataclass(frozen=True)

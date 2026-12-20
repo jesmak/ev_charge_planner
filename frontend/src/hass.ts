@@ -20,6 +20,7 @@ export interface HomeAssistant {
     language?: string;
     locale?: { language?: string };
     config?: { time_zone?: string };
+    user?: { is_admin: boolean };
 }
 
 export interface LovelaceCardConfig {

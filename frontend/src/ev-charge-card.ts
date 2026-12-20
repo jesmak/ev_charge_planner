@@ -82,8 +82,13 @@ import type { CarEntity, Charger, EvChargeCardConfig, Part, Program, Session, Ta
 
 /** How often the charger is asked for again, besides when its status changes. */
 const READ_MS = 60_000;
-/** How often after a failure, as a restart is soon over. */
+/**
+ * How often after a failure, as a restart is soon over, and the longest wait for a read after the status's attributes
+ * changed, which they do at each power reading while charging.
+ */
 const RETRY_MS = 10_000;
+/** The integration's entities the card shows. Its event and session sensors it reads from the charger instead. */
+const SHOWN_ENTITIES = ["status", "problem", "enabled", "leaving", "mode", "program", "month_energy", "month_cost"];
 /** How often the figures' charts are read again. In between they grow with the states. */
 const TRENDS_MS = 600_000;
 /** A card narrower than this has 12 px of padding. */
@@ -159,6 +164,8 @@ export class EvChargeCard extends LitElement {
     /** Counts the reads started, so an answer that a later read has overtaken is dropped. */
     private reads = 0;
     private askedAt = 0;
+    /** Whether the status has changed since the charger was last asked for, to be read at the timer's next tick. */
+    private behind = false;
     /** The session the history was last read at. */
     private historyOf?: string;
     /** The entities and hours the charts were last read for, and when. */
@@ -344,7 +351,7 @@ export class EvChargeCard extends LitElement {
         super.connectedCallback();
         this.timer = window.setInterval(() => {
             const now = Date.now();
-            if (now - this.askedAt < (this.failed ? RETRY_MS : READ_MS) - 1_000) {
+            if (!this.behind && now - this.askedAt < (this.failed ? RETRY_MS : READ_MS) - 1_000) {
                 return;
             }
             this.now = now;
@@ -390,26 +397,34 @@ export class EvChargeCard extends LitElement {
             !before ||
             this.language(before) !== this.language() ||
             before.config?.time_zone !== this.hass?.config?.time_zone ||
+            before.user?.is_admin !== this.hass?.user?.is_admin ||
             this.followed().some((id) => before.states[id] !== this.hass?.states[id])
         );
     }
 
     private followed(): string[] {
-        return [...Object.values(this.charger?.entities ?? {}), ...carEntities(this.config).map(({ entity }) => entity)];
+        return [
+            ...SHOWN_ENTITIES.flatMap((key) => this.charger?.entities[key] ?? []),
+            ...carEntities(this.config).map(({ entity }) => entity),
+        ];
     }
 
     protected willUpdate(changed: PropertyValues): void {
         const config = changed.get("config") as EvChargeCardConfig | undefined;
         const before = changed.get("hass") as HomeAssistant | undefined;
-        // The plan is worked out again before the status changes, and the limits with the mode and the program.
+        // The plan is worked out again before the status changes, and the limits with the mode and the program. The
+        // status's attributes change at each power reading while charging, so those are read at the timer's next tick.
         const told = ["status", "mode", "program"].flatMap((key) => this.charger?.entities[key] ?? []);
+        const changedTold = before ? told.filter((id) => before.states[id] !== this.hass?.states[id]) : [];
         if (
             (changed.has("config") && config?.charger !== this.config?.charger) ||
             (changed.has("hass") && !before) ||
-            (before && told.some((id) => before.states[id] !== this.hass?.states[id]))
+            changedTold.some((id) => before?.states[id]?.state !== this.hass?.states[id]?.state)
         ) {
             this.now = Date.now();
             void this.read();
+        } else if (changedTold.length) {
+            this.behind = true;
         }
         const targets = this.attribute("targets") as Record<string, string> | undefined;
         if (targets) {
@@ -1197,7 +1212,7 @@ export class EvChargeCard extends LitElement {
         return (mode === "program" ? this.program(charger)?.name : undefined) ?? this.text(`mode.${mode}`);
     }
 
-    /** The menu of the programs, and buttons that tell what the one in use does and open it for changes. */
+    /** The menu of the programs, and buttons that tell what the one in use does and, for an admin, open it for changes. */
     private following(charger: Charger): TemplateResult {
         const entity = this.entity("program");
         const names = (entity?.attributes.options ?? []) as string[];
@@ -1212,7 +1227,11 @@ export class EvChargeCard extends LitElement {
                 <ha-icon icon="mdi:information-outline"></ha-icon>
             </button>
             <div id="about" class="bubble" popover @toggle=${this.placeBubble}>${this.about(charger)}</div>
-            ${this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")}`;
+            ${
+                this.hass?.user?.is_admin
+                    ? this.iconButton("mdi:pencil-outline", this.text("card.edit_program"), () => void this.openDialog("program"), "edit")
+                    : nothing
+            }`;
     }
 
     /** What the program does now and next, where there is nothing to press. */
@@ -1847,6 +1866,7 @@ export class EvChargeCard extends LitElement {
         }
         const read = ++this.reads;
         this.askedAt = Date.now();
+        this.behind = false;
         try {
             const charger = await hass.callWS<Charger>({ type: `${DOMAIN}/charger`, entry_id: entry });
             if (read !== this.reads) {

@@ -275,7 +275,7 @@ export function meanPrice(sessions: Session[]): number | undefined {
 /** The sessions of the last days, today included, the oldest first. */
 export function recent(sessions: Session[], days: number, now: number, zone: string | undefined): Session[] {
     const first = dayNumber(now, zone) - days + 1;
-    // All charges ever are kept, so most are told to be older without working out their day.
+    // Those plainly older are told so without working out their day.
     const oldest = now - (days + 1) * DAY_MS;
     return sessions.filter(({ start }) => Date.parse(start) >= oldest && dayNumber(Date.parse(start), zone) >= first);
 }
