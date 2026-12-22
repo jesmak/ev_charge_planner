@@ -69,6 +69,7 @@ from .learning import SAMPLE_STEP, Lesson, SocEstimate, learn, learned_power, le
 from .planner import Plan, PlanState, Window, floor_slot, needed_time, plan_ready_by, price_allows, slots_between
 from .prices import SLOT, read_prices
 from .programs import Kind, Period, Program, Rule, Stretch, stretches
+from .renames import with_new_id
 from .sessions import Session, is_idle
 
 _LOGGER = logging.getLogger(__name__)
@@ -249,6 +250,10 @@ class Controller:
             self._price_timer()
         self._driver.stop()
         await self._store.async_save(self._data())
+
+    def renamed(self, old: str, new: str) -> None:
+        """Keep the prices and where the car is when their entity's ID changes, as they are stored with it."""
+        self.options = with_new_id(self.options, old, new)
 
     async def async_remove(self) -> None:
         """Remove what was stored."""

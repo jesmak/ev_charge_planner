@@ -71,6 +71,8 @@ Each charger is an entry of its own. Every setting besides the name can be chang
 
 An entity that tells something can be a binary sensor, or any entity with the states that count as yes listed beside it.
 
+When an entity in the settings is renamed, the settings follow. The entities inside your own start and stop actions don't, so change the actions yourself after renaming one.
+
 ### Car
 
 | Name                                       | Type    | Description                                                                                                | Default |

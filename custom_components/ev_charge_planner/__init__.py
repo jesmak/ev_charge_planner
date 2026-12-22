@@ -11,6 +11,7 @@ from . import websocket
 from .card import async_add_card_resource, async_remove_card_resource, async_serve_card
 from .const import DOMAIN
 from .controller import Controller
+from .renames import async_follow_renames
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -29,6 +30,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the websocket commands and serve the card."""
     websocket.async_register(hass)
     await async_serve_card(hass)
+    async_follow_renames(hass, DOMAIN, lambda entry, old, new: entry.runtime_data.renamed(old, new))
     return True
 
 

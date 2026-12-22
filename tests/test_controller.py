@@ -957,3 +957,32 @@ async def test_no_reminder_while_the_plug_is_unknown_or_the_control_is_off(hass,
     await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.car_enabled"}, blocking=True)
     await charger.pass_time(1)
     assert told(hass)
+
+
+async def test_renamed_entities_are_followed_with_what_is_stored(hass, charger: Charger, setup) -> None:
+    registry = er.async_get(hass)
+    for entity_id in ("sensor.price", "device_tracker.car"):
+        domain, object_id = entity_id.split(".")
+        # Out of the way for a moment, as an ID with a state isn't given to a new entity.
+        state = hass.states.get(entity_id)
+        hass.states.async_remove(entity_id)
+        registry.async_get_or_create(domain, "test", object_id, suggested_object_id=object_id)
+        hass.states.async_set(entity_id, state.state, state.attributes)
+    entry = await setup()
+    prices = dict(entry.runtime_data.prices)
+    assert prices
+
+    # The new IDs have no state yet, so what is known comes from the storage.
+    for old_id, new_id in (("sensor.price", "sensor.renamed_price"), ("device_tracker.car", "device_tracker.renamed_car")):
+        registry.async_update_entity(old_id, new_entity_id=new_id)
+        hass.states.async_remove(old_id)
+        await charger.settle()
+    assert (entry.options["price_entity"], entry.options["location_entity"]) == ("sensor.renamed_price", "device_tracker.renamed_car")
+    assert entry.runtime_data.prices == prices
+
+    # The car was at home, so this is leaving.
+    leaving(entry)
+    await choose(hass, "select.car_mode", "always")
+    charger.set("device_tracker.renamed_car", "not_home")
+    await charger.settle()
+    assert hass.states.get("select.car_mode").state == "program"
