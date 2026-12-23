@@ -440,7 +440,7 @@ export class EvChargeCard extends LitElement {
                 this.now = Date.now();
                 this.trends = new Map(this.trends);
                 for (const id of news) {
-                    this.trends.set(id, [...(this.trends.get(id) ?? []), reading(this.now, this.hass?.states[id]?.state ?? "")]);
+                    this.trends.set(id, [...(this.trends.get(id) ?? []), this.latest(id)]);
                 }
             }
         }
@@ -1898,6 +1898,12 @@ export class EvChargeCard extends LitElement {
         return hours;
     }
 
+    /** An entity's state now, from the moment the recorder has for it too. */
+    private latest(id: string): Reading {
+        const entity = this.hass?.states[id];
+        return entity ? reading(Date.parse(entity.last_changed), entity.state) : reading(this.now, "");
+    }
+
     private async readTrends(): Promise<void> {
         const hours = this.trendHours();
         const wanted = JSON.stringify([...hours]);
@@ -1911,8 +1917,9 @@ export class EvChargeCard extends LitElement {
             const trends = await readTrends(this.hass, hours, asked);
             if (wanted === this.trendsOf && asked === this.trendsAt) {
                 for (const [id, readings] of trends) {
-                    // What came meanwhile may not be in the answer.
-                    readings.push(...(this.trends.get(id) ?? []).filter((entry) => entry.time > asked));
+                    // The recorder writes every five seconds, so the answer lacks what changed just before it, or meanwhile.
+                    const last = readings.at(-1)?.time ?? 0;
+                    readings.push(...(this.trends.get(id) ?? [this.latest(id)]).filter((entry) => entry.time > last));
                 }
                 this.now = Date.now();
                 this.trends = trends;

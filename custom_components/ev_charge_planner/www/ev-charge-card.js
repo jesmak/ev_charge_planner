@@ -5118,7 +5118,7 @@ var EvChargeCard = class extends i4 {
         this.now = Date.now();
         this.trends = new Map(this.trends);
         for (const id of news) {
-          this.trends.set(id, [...this.trends.get(id) ?? [], reading(this.now, this.hass?.states[id]?.state ?? "")]);
+          this.trends.set(id, [...this.trends.get(id) ?? [], this.latest(id)]);
         }
       }
     }
@@ -6267,6 +6267,11 @@ var EvChargeCard = class extends i4 {
     }
     return hours;
   }
+  /** An entity's state now, from the moment the recorder has for it too. */
+  latest(id) {
+    const entity = this.hass?.states[id];
+    return entity ? reading(Date.parse(entity.last_changed), entity.state) : reading(this.now, "");
+  }
   async readTrends() {
     const hours = this.trendHours();
     const wanted = JSON.stringify([...hours]);
@@ -6280,7 +6285,8 @@ var EvChargeCard = class extends i4 {
       const trends = await readTrends(this.hass, hours, asked);
       if (wanted === this.trendsOf && asked === this.trendsAt) {
         for (const [id, readings] of trends) {
-          readings.push(...(this.trends.get(id) ?? []).filter((entry) => entry.time > asked));
+          const last = readings.at(-1)?.time ?? 0;
+          readings.push(...(this.trends.get(id) ?? [this.latest(id)]).filter((entry) => entry.time > last));
         }
         this.now = Date.now();
         this.trends = trends;

@@ -76,7 +76,10 @@ async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<st
         },
     };
     const entities = Object.fromEntries(
-        Object.entries(all).map(([id, state]): [string, HassEntity] => [id, { entity_id: id, state, attributes: attributes[id] ?? {} }]),
+        Object.entries(all).map(([id, state]): [string, HassEntity] => [
+            id,
+            { entity_id: id, state, last_changed: new Date(started * 1000).toISOString(), attributes: attributes[id] ?? {} },
+        ]),
     );
     const callWS = vi.fn((message: Record<string, unknown>): Promise<unknown> =>
         Promise.resolve(
@@ -97,6 +100,12 @@ async function mount(config: Partial<EvChargeCardConfig> = {}, states: Record<st
     );
     await card.updateComplete;
     return { card, callWS, callService };
+}
+
+/** Hands the card a state that changed just now. */
+function change(card: EvChargeCard, id: string, state: string) {
+    const entity = { ...card.hass!.states[id]!, state, last_changed: new Date().toISOString() };
+    card.hass = { ...card.hass!, states: { ...card.hass!.states, [id]: entity } };
 }
 
 const find = (card: EvChargeCard, selector: string) => card.renderRoot.querySelector<HTMLElement>(selector);
@@ -365,11 +374,37 @@ describe("the card", () => {
         await card.updateComplete;
         const asked = answer;
         await new Promise((resolve) => setTimeout(resolve, 5));
-        const fuel = { ...card.hass!.states["sensor.fuel"]!, state: "50" };
-        card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.fuel": fuel } };
+        change(card, "sensor.fuel", "50");
         await card.updateComplete;
         asked({ "sensor.fuel": [{ s: "70", lu: started }] });
         await vi.waitFor(() => expect(find(card, ".mini .trend")?.getAttribute("d")).toMatch(/^M0 8H.*V92/));
+    });
+
+    it("keeps a state that came just before the history was read again, which the recorder hasn't written yet", async () => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+        try {
+            const { card, callWS } = await mount({ car_entities: [{ entity: "sensor.fuel", chart_hours: 10 }] }, { "sensor.fuel": "70" });
+            await vi.waitFor(() => expect(find(card, ".mini .trend")).not.toBeNull());
+            const reads = () => callWS.mock.calls.filter(([message]) => message.type === "history/history_during_period").length;
+            vi.advanceTimersByTime(655_000);
+            expect(reads()).toBe(1);
+            change(card, "sensor.fuel", "50");
+            await card.updateComplete;
+            vi.advanceTimersByTime(5_000);
+            expect(reads()).toBe(2);
+            await new Promise((resolve) => setTimeout(resolve));
+            await card.updateComplete;
+            expect(find(card, ".mini .trend")?.getAttribute("d")).toMatch(/V50H1000$/);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("has a state that came just before the history was first read", async () => {
+        const { card } = await mount({}, { "sensor.fuel": "70" });
+        change(card, "sensor.fuel", "50");
+        card.setConfig({ type: "custom:ev-charge-card", charger: "entry", car_entities: [{ entity: "sensor.fuel", chart_hours: 10 }] });
+        await vi.waitFor(() => expect(find(card, ".mini .trend")?.getAttribute("d")).toMatch(/V50H1000$/));
     });
 
     it("isn't drawn again for an entity of the charger it doesn't show", async () => {
@@ -380,7 +415,7 @@ describe("the card", () => {
         );
         const drawn = vi.spyOn(card as unknown as { render: () => unknown }, "render");
         const hass = card.hass!;
-        const energy = { entity_id: "sensor.session_energy", state: "1.1", attributes: {} };
+        const energy = { entity_id: "sensor.session_energy", state: "1.1", last_changed: "", attributes: {} };
         card.hass = { ...hass, states: { ...hass.states, "sensor.session_energy": energy } };
         await card.updateComplete;
         expect(drawn).not.toHaveBeenCalled();
@@ -694,7 +729,7 @@ describe("the card", () => {
         const line = async (status: string) => {
             const { card } = await mount();
             const states = { ...card.hass!.states };
-            states["sensor.status"] = { entity_id: "sensor.status", state: status, attributes: { charging_power: 3.5 } };
+            states["sensor.status"] = { entity_id: "sensor.status", state: status, last_changed: "", attributes: { charging_power: 3.5 } };
             card.hass = { ...card.hass!, states };
             await card.updateComplete;
             return find(card, ".plan-line b")?.textContent;
@@ -900,7 +935,7 @@ describe("reading", () => {
     it("keeps what it has over a failure, and drops it for another charger", async () => {
         const { card, callWS } = await mount({ show_history: false });
         callWS.mockRejectedValue({ code: "unknown_error" });
-        const status: HassEntity = { entity_id: "sensor.status", state: "charging", attributes: {} };
+        const status: HassEntity = { entity_id: "sensor.status", state: "charging", last_changed: "", attributes: {} };
         card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.status": status } };
         await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(2));
         await card.updateComplete;
@@ -926,7 +961,7 @@ describe("reading", () => {
     it("isn't drawn again for states it doesn't show", async () => {
         const { card } = await mount();
         const update = vi.spyOn(card as unknown as { render(): unknown }, "render");
-        const other: HassEntity = { entity_id: "sensor.other", state: "1", attributes: {} };
+        const other: HassEntity = { entity_id: "sensor.other", state: "1", last_changed: "", attributes: {} };
         card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.other": other } };
         await card.updateComplete;
         expect(update).not.toHaveBeenCalled();
