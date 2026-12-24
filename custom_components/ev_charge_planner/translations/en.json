@@ -77,7 +77,7 @@
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
-          "free_entity": "Such as the charger's status sensor. Needed if the car is charged elsewhere too. Otherwise a car plugged in there looks like it is plugged into this charger.",
+          "free_entity": "Such as the charger's status sensor. Needed so that charging the car elsewhere doesn't confuse the integration. If you only charge at your own charger, you can leave this empty.",
           "free_states": "The states in which no car is plugged into the charger, such as Ready. If the entity you chose is a binary sensor and true means a car is plugged in, the state is off.",
           "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
           "home_zone": "The zone where the car is charged",
@@ -221,7 +221,7 @@
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
-          "free_entity": "Such as the charger's status sensor. Needed if the car is charged elsewhere too. Otherwise a car plugged in there looks like it is plugged into this charger.",
+          "free_entity": "Such as the charger's status sensor. Needed so that charging the car elsewhere doesn't confuse the integration. If you only charge at your own charger, you can leave this empty.",
           "free_states": "The states in which no car is plugged into the charger, such as Ready. If the entity you chose is a binary sensor and true means a car is plugged in, the state is off.",
           "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
           "home_zone": "The zone where the car is charged",
