@@ -64,6 +64,8 @@
         "data": {
           "plug_entity": "Tieto siitä, onko auto kytketty laturiin",
           "plug_states": "Tilat, joissa auto on kytketty laturiin",
+          "free_entity": "Tieto siitä, onko laturi vapaana",
+          "free_states": "Tilat, joissa laturi on vapaana",
           "location_entity": "Auton sijainti",
           "home_zone": "Kotisijainti",
           "soc_entity": "Akun varaustaso",
@@ -75,6 +77,8 @@
         "data_description": {
           "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
           "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
+          "free_entity": "Esimerkiksi laturin tila-anturi. Tarvitaan, jottei auton lataaminen muualla sotke integraation toimintaa. Jos lataat pelkästään omalla laturillasi, voit jättää asettamatta.",
+          "free_states": "Tilat, joissa laturiin ei ole kytketty autoa, esimerkiksi Ready. Jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty, tila on off.",
           "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista tai muistutuksen kytkemättä jääneestä autosta",
           "home_zone": "Alue, jossa autoa ladataan",
           "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",
@@ -204,6 +208,8 @@
         "data": {
           "plug_entity": "Tieto siitä, onko auto kytketty laturiin",
           "plug_states": "Tilat, joissa auto on kytketty laturiin",
+          "free_entity": "Tieto siitä, onko laturi vapaana",
+          "free_states": "Tilat, joissa laturi on vapaana",
           "location_entity": "Auton sijainti",
           "home_zone": "Kotisijainti",
           "soc_entity": "Akun varaustaso",
@@ -215,6 +221,8 @@
         "data_description": {
           "plug_entity": "Jos jätät tyhjäksi, auton oletetaan olevan aina kytkettynä",
           "plug_states": "Jätä tyhjäksi, jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty.",
+          "free_entity": "Esimerkiksi laturin tila-anturi. Tarvitaan, jottei auton lataaminen muualla sotke integraation toimintaa. Jos lataat pelkästään omalla laturillasi, voit jättää asettamatta.",
+          "free_states": "Tilat, joissa laturiin ei ole kytketty autoa, esimerkiksi Ready. Jos valitsemasi entiteetti on binäärianturi ja true tarkoittaa, että auto on kytketty, tila on off.",
           "location_entity": "Tarvitaan, jos haluat lataustavan vaihtuvan auton lähtiessä kotisijainnista tai muistutuksen kytkemättä jääneestä autosta",
           "home_zone": "Alue, jossa autoa ladataan",
           "capacity": "Kuinka paljon energiaa laturista kuluu, kun akku ladataan tyhjästä täyteen. Lukeman tulisi olla hieman akun kapasiteettia suurempi, koska osa energiasta menee hukkaan.",

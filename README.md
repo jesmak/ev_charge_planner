@@ -78,6 +78,7 @@ When an entity in the settings is renamed, the settings follow. The entities ins
 | Name                                       | Type    | Description                                                                                                | Default |
 | ------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------- | ------- |
 | Whether the car is plugged in              | entity  | If left empty, the car is assumed to be always plugged in                                                  |         |
+| Whether the charger is free                | entity  | For a car that is charged elsewhere too, with the states in which no car is plugged into the charger       |         |
 | Car's location                             | entity  | Needed for changing the mode when the car leaves, and for the reminder                                     |         |
 | Home location                              | entity  | The zone where the car is charged                                                                          | Home    |
 | Battery level                              | entity  | The sensor that shows the battery level in percent                                                         |         |
@@ -85,6 +86,9 @@ When an entity in the settings is renamed, the settings follow. The entities ins
 | Calculate the battery level while charging | boolean | For a car that doesn't update its battery level while charging                                             | off     |
 | Time for the battery level to update       | minutes | How long to wait after plugging in before calculating the battery level                                    | 15      |
 | Reminder of a car left unplugged           | minutes | How long the car may be home unplugged before the `not_plugged_in` event. Left empty, there is no reminder |         |
+
+A car's own plug sensor is on at any charger. Without knowing whether yours is free, a car plugged in elsewhere looks like
+it is plugged into yours, and your charger can be reported as not responding.
 
 A car left unplugged is one that comes home and isn't plugged in. While it is so, the status is _Home, not plugged in_ and
 the card's icon blinks in red. The time is counted from the car coming home, as a car's location often tells of a trip

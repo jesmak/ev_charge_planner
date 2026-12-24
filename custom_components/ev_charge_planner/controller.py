@@ -24,6 +24,8 @@ from .const import (
     CONF_ENERGY_ENTITY,
     CONF_ESTIMATE,
     CONF_FIXED_PRICE,
+    CONF_FREE_ENTITY,
+    CONF_FREE_STATES,
     CONF_FULL_ENTITY,
     CONF_FULL_STATES,
     CONF_HOME_ZONE,
@@ -228,6 +230,7 @@ class Controller:
                 CONF_ENERGY_ENTITY,
                 CONF_FULL_ENTITY,
                 CONF_PLUG_ENTITY,
+                CONF_FREE_ENTITY,
                 CONF_LOCATION_ENTITY,
                 CONF_SOC_ENTITY,
                 CONF_PRICE_ENTITY,
@@ -674,12 +677,21 @@ class Controller:
         for listener in list(self._listeners):
             listener()
 
+    def _on_charger(self) -> bool | None:
+        """Tell whether the car is plugged into this charger, None when it can't be told."""
+        free = self._is(CONF_FREE_ENTITY, CONF_FREE_STATES)
+        if free:
+            # A car that says it is plugged in is plugged in elsewhere, or hasn't told yet that it was unplugged here.
+            return False
+        plugged = self._is(CONF_PLUG_ENTITY, CONF_PLUG_STATES)
+        return None if plugged and free is None and self.options.get(CONF_FREE_ENTITY) else plugged
+
     def _follow_plug(self, now: datetime) -> None:
         if not self.options.get(CONF_PLUG_ENTITY):
             self._plugged = True
             self._read_soc(now)
             return
-        plugged = self._is(CONF_PLUG_ENTITY, CONF_PLUG_STATES)
+        plugged = self._on_charger()
         was, self._plugged = self._plugged, self._plugged if plugged is None else plugged
         if self._plugged != was:
             # Whatever the charger told last was about another visit.
@@ -695,7 +707,7 @@ class Controller:
             self._end_session(now)
             self._estimate = None
         self._read_soc(now)
-        if self._plugged:
+        if self._plugged or self._is(CONF_PLUG_ENTITY, CONF_PLUG_STATES):
             self._arrived = None
 
     @property

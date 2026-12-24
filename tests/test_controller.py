@@ -68,6 +68,40 @@ async def test_nothing_is_commanded_with_no_car(hass, charger: Charger, setup) -
     assert hass.states.get("binary_sensor.car_problem").state == "off"
 
 
+FREE = {"free_entity": "sensor.charger_status", "free_states": ["Ready"]}
+
+
+async def test_a_car_plugged_in_elsewhere_leaves_the_charger_alone(hass, charger: Charger, setup) -> None:
+    charger.obeys = False
+    charger.set("binary_sensor.plug", "off")
+    charger.set(SWITCH, "unavailable")
+    await setup(**FREE)
+    charger.set("binary_sensor.plug", "on")
+    await charger.pass_time(20)
+    assert (charger.calls, status(hass)) == ([], "not_plugged")
+    assert hass.states.get("binary_sensor.car_problem").state == "off"
+
+
+async def test_a_car_is_on_the_charger_once_the_charger_is_not_free(hass, charger: Charger, setup) -> None:
+    charger.set("binary_sensor.plug", "off")
+    await setup(**FREE, start_on_plug=True)
+    charger.set("binary_sensor.plug", "on")
+    await charger.pass_time(1)
+    assert charger.calls == []
+    charger.set("sensor.charger_status", "Paused")
+    await charger.settle()
+    assert (charger.calls, status(hass)) == (["on"], "waiting_for_car")
+    # A charger that can't be read for a while still has the car.
+    charger.set("sensor.charger_status", "unavailable")
+    await charger.pass_time(5)
+    assert status(hass) == "waiting_for_car"
+    # The charger tells of the unplugging before the car, or while the car can't be read.
+    charger.set("binary_sensor.plug", "unavailable")
+    charger.set("sensor.charger_status", "Ready")
+    await charger.settle()
+    assert status(hass) == "not_plugged"
+
+
 async def test_price_mode_follows_the_limit(hass, charger: Charger, setup) -> None:
     entry = await setup()
     await follow(hass, entry, under(6))
@@ -931,6 +965,14 @@ async def test_unplugging_at_home_is_not_forgetting(hass, charger: Charger, setu
     charger.set("device_tracker.car", "unavailable")
     await charger.pass_time(1)
     charger.set("device_tracker.car", "home")
+    await charger.pass_time(15)
+    assert (status(hass), told(hass)) == ("not_plugged", False)
+
+
+async def test_a_car_plugged_in_at_home_but_not_to_the_charger_is_not_forgotten(hass, charger: Charger, setup) -> None:
+    await setup(**FREE, remind=10)
+    await arrive(charger)
+    charger.set("binary_sensor.plug", "on")
     await charger.pass_time(15)
     assert (status(hass), told(hass)) == ("not_plugged", False)
 

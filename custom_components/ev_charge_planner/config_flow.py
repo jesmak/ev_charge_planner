@@ -39,6 +39,8 @@ from .const import (
     CONF_ENERGY_ENTITY,
     CONF_ESTIMATE,
     CONF_FIXED_PRICE,
+    CONF_FREE_ENTITY,
+    CONF_FREE_STATES,
     CONF_FULL_ENTITY,
     CONF_FULL_STATES,
     CONF_HOME_ZONE,
@@ -151,6 +153,8 @@ def car_schema(values: Mapping[str, Any]) -> vol.Schema:
         {
             _optional(CONF_PLUG_ENTITY, values): _ANY,
             _optional(CONF_PLUG_STATES, values): _STATES,
+            _optional(CONF_FREE_ENTITY, values): _ANY,
+            _optional(CONF_FREE_STATES, values): _STATES,
             _optional(CONF_LOCATION_ENTITY, values): _entity("device_tracker", "person"),
             vol.Required(CONF_HOME_ZONE, default=values.get(CONF_HOME_ZONE, DEFAULT_HOME_ZONE)): _entity("zone"),
             _optional(CONF_SOC_ENTITY, values): _SENSOR,
@@ -222,6 +226,8 @@ async def check_car(hass: HomeAssistant, values: Mapping[str, Any]) -> dict[str,
     needed = {CONF_PLUG_ENTITY, CONF_LOCATION_ENTITY} if values.get(CONF_REMIND) else set()
     if values[CONF_ESTIMATE]:
         needed |= {CONF_PLUG_ENTITY, CONF_SOC_ENTITY, CONF_CAPACITY}
+    if values.get(CONF_FREE_ENTITY):
+        needed |= {CONF_PLUG_ENTITY, CONF_FREE_STATES}
     errors = {key: "required" for key in needed if not values.get(key)}
     if values[CONF_ESTIMATE] and not _counts_energy(values):
         errors[CONF_ESTIMATE] = "needs_energy"

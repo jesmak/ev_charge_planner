@@ -64,6 +64,8 @@
         "data": {
           "plug_entity": "Whether the car is plugged in",
           "plug_states": "States in which the car is plugged in",
+          "free_entity": "Whether the charger is free",
+          "free_states": "States in which the charger is free",
           "location_entity": "Car's location",
           "home_zone": "Home location",
           "soc_entity": "Battery level",
@@ -75,6 +77,8 @@
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
+          "free_entity": "Such as the charger's status sensor. Needed if the car is charged elsewhere too. Otherwise a car plugged in there looks like it is plugged into this charger.",
+          "free_states": "The states in which no car is plugged into the charger, such as Ready. If the entity you chose is a binary sensor and true means a car is plugged in, the state is off.",
           "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
           "home_zone": "The zone where the car is charged",
           "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",
@@ -204,6 +208,8 @@
         "data": {
           "plug_entity": "Whether the car is plugged in",
           "plug_states": "States in which the car is plugged in",
+          "free_entity": "Whether the charger is free",
+          "free_states": "States in which the charger is free",
           "location_entity": "Car's location",
           "home_zone": "Home location",
           "soc_entity": "Battery level",
@@ -215,6 +221,8 @@
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
           "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
+          "free_entity": "Such as the charger's status sensor. Needed if the car is charged elsewhere too. Otherwise a car plugged in there looks like it is plugged into this charger.",
+          "free_states": "The states in which no car is plugged into the charger, such as Ready. If the entity you chose is a binary sensor and true means a car is plugged in, the state is off.",
           "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
           "home_zone": "The zone where the car is charged",
           "capacity": "How much energy the charger gives when the battery is charged from empty to full. It should be slightly more than the battery's capacity, as some of the energy is lost.",

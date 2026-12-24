@@ -27,6 +27,8 @@ CONF_REASSERT = "reassert"
 # The car
 CONF_PLUG_ENTITY = "plug_entity"
 CONF_PLUG_STATES = "plug_states"
+CONF_FREE_ENTITY = "free_entity"
+CONF_FREE_STATES = "free_states"
 CONF_LOCATION_ENTITY = "location_entity"
 CONF_HOME_ZONE = "home_zone"
 DEFAULT_HOME_ZONE = "zone.home"
