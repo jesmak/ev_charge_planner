@@ -6,7 +6,7 @@ from pathlib import Path
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.ev_charge_planner.const import DOMAIN
+from custom_components.ev_charging_programs.const import DOMAIN
 
 from .conftest import SWITCH, Charger
 
@@ -115,3 +115,16 @@ async def test_control_is_changed_to_own_actions_and_back(hass, charger: Charger
     await hass.async_block_till_done()
     assert "start_action" not in entry.options
     assert "allowed_entity" not in entry.options
+
+
+async def test_a_command_on_plug_in_needs_the_plug_sensor(hass, charger: Charger, setup) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    on_plug = ADVANCED | {"start_on_plug": True}
+    result = await step(hass, hass.config_entries.flow, result, name="Car", method="switch", switch=SWITCH, advanced=on_plug)
+    result = await step(hass, hass.config_entries.flow, result, estimate=False, settle=15)
+    assert result["errors"] == {"plug_entity": "required"}
+    entry = await setup(plug_entity=None)
+    flow = hass.config_entries.options
+    result = await step(hass, flow, await flow.async_init(entry.entry_id), next_step_id="charger")
+    result = await step(hass, flow, result, method="switch", switch=SWITCH, advanced=on_plug)
+    assert result["errors"] == {"base": "needs_plug"}

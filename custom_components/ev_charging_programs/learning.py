@@ -113,4 +113,4 @@ class SocEstimate:
     def restore(cls, capacity: float, has_full_state: bool, data: Mapping[str, Any]) -> SocEstimate:
         """Return a stored estimate."""
         settled_at = datetime.fromisoformat(data["settled_at"])
-        return cls(capacity, settled_at, data["soc"], has_full_state, data["full"], data.get("confirmed", False))
+        return cls(capacity, settled_at, data["soc"], has_full_state, data["full"], data["confirmed"])

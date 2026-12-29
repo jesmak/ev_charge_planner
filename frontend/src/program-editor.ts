@@ -1,12 +1,12 @@
 /** The programs in the card's dialog: their list, and one of them being changed. */
 import { LitElement, html, nothing } from "lit";
-import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
+import type { CSSResultGroup, TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 
 import { lower, stepped } from "./charging";
 import { ScrollFade } from "./fade";
-import { markBar, revealIn } from "./look";
+import { markBar, revealIn, slideSwitch } from "./look";
 import { TARGET_UNITS, dayName, otherwiseText, parts, problem, ruleText, whenText } from "./programs";
 import type { Words } from "./programs";
 import { cardStyles } from "./styles";
@@ -21,6 +21,8 @@ const AMOUNTS: Record<Target, [number, number, number, number]> = {
     time: [3, 0.5, 0.25, 48],
 };
 const LIMIT_MOST = 1000;
+/** The longest a period's slide can take, as no end is told of one that doesn't run. */
+const SLIDE_MS = 1_000;
 
 /** A setting with a few choices that are too long or too many for buttons. */
 export function chooser(label: string, options: [string, string, boolean?][], chosen: string, choose: (value: string) => void) {
@@ -47,6 +49,8 @@ export class ProgramEditor extends LitElement {
     /** The draft as it was opened. */
     private opened = "";
     @state() private openPeriod = -1;
+    @state() private sliding = false;
+    private slideTimer?: number;
     @state() private deleting = false;
     @state() private busy = false;
     @state() private failure?: string;
@@ -67,13 +71,13 @@ export class ProgramEditor extends LitElement {
         }
     }
 
-    protected updated(changed: PropertyValues): void {
-        const scroller = this.renderRoot.querySelector<HTMLElement>(".look-scroll");
-        markBar(this, scroller);
-        const open = this.renderRoot.querySelector<HTMLElement>(".period.open");
-        if (changed.has("openPeriod") && scroller && open) {
-            revealIn(scroller, open, open);
-        }
+    protected updated(): void {
+        markBar(this, this.renderRoot.querySelector<HTMLElement>(".look-scroll"));
+    }
+
+    public disconnectedCallback(): void {
+        super.disconnectedCallback();
+        window.clearTimeout(this.slideTimer);
     }
 
     protected render(): TemplateResult {
@@ -97,7 +101,7 @@ export class ProgramEditor extends LitElement {
 
     private list(): TemplateResult {
         const text = this.words.text;
-        return html`<div class="body look-scroll">
+        return html`<div class="body list look-scroll">
                 ${this.charger.programs.map(
                     (program) =>
                         html`<button type="button" class="listing" @click=${() => this.edit(program)}>
@@ -106,7 +110,7 @@ export class ProgramEditor extends LitElement {
                                 ${this.lines(program).map((line) => html`<small>${line}</small>`)}
                             </span>
                             ${program.id === this.charger.program ? html`<em>${text("program.in_use")}</em>` : nothing}
-                            <ha-icon icon="mdi:chevron-right"></ha-icon>
+                            <span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
                         </button>`,
                 )}
             </div>
@@ -176,7 +180,7 @@ export class ProgramEditor extends LitElement {
     private program(draft: Program): TemplateResult {
         const text = this.words.text;
         const wrong = problem(draft, this.charger.programs) ?? this.failure;
-        return html`<div class="body look-scroll">
+        return html`<div class="body look-scroll ${this.sliding ? "sliding" : ""}">
                 <div class="row">
                     <span>${text("program.name")}</span>
                     <input
@@ -251,58 +255,81 @@ export class ProgramEditor extends LitElement {
                 }}
             />`;
         return html`<div class="period ${open ? "open" : ""}">
-            <button type="button" class="summary" aria-expanded=${open} @click=${() => (this.openPeriod = open ? -1 : index)}>
+            <button type="button" class="summary" aria-expanded=${open} @click=${() => this.togglePeriod(index)}>
                 <i class="kind-${rule.kind}"></i>
                 <span><b>${whenText(period, this.words)}</b><small>${ruleText(rule, this.words, period.end)}</small></span>
-                <ha-icon .icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
+                <span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
             </button>
-            ${
-                open
-                    ? html`<div class="fields">
-                          <div class="row">
-                              <span>${text("program.days")}</span>
-                              <span class="week-days" role="group" aria-label=${text("program.days")}>
-                                  ${DAYS.map((day) => {
-                                      const on = period.days.includes(day);
-                                      const days = on ? period.days.filter((other) => other !== day) : [...period.days, day].sort();
-                                      return html`<button
-                                          type="button"
-                                          class=${on ? "on" : ""}
-                                          aria-pressed=${on}
-                                          aria-label=${dayName(day, this.words, "long")}
-                                          title=${dayName(day, this.words, "long")}
-                                          @click=${() => this.changePeriod(index, { days })}
-                                      >
-                                          ${dayName(day, this.words)}
-                                      </button>`;
-                                  })}
-                              </span>
-                          </div>
-                          <div class="row">
-                              <span>${text("program.clock")}</span><span class="clocks">${clock("start")}–${clock("end")}</span>
-                          </div>
-                          <div class="row">
-                              <span>${text("program.charging")}</span>
-                              ${chooser(
-                                  text("program.charging"),
-                                  KINDS.filter((kind) => kind !== "price" || this.priced() || kind === rule.kind).map((kind) => [
-                                      kind,
-                                      text(`program.kind_${kind}`),
-                                  ]),
-                                  rule.kind,
-                                  (kind) => this.changePeriod(index, { rule: this.freshRule(kind as Rule["kind"]) }),
-                              )}
-                          </div>
-                          ${rule.kind === "ready" ? this.ready(rule, index) : nothing}
-                          ${rule.kind === "price" ? this.limit(rule.limit, (limit) => this.changePeriod(index, { rule: { ...rule, limit } })) : nothing}
-                          <button type="button" class="link remove" @click=${() => this.removePeriod(index)}>
-                              ${text("program.delete_period")}
-                          </button>
-                      </div>`
-                    : nothing
-            }
+            <div class="fold" ?inert=${!open} @transitionend=${this.slid}>
+                <div>
+                    <div class="fields">
+                        <div class="row">
+                            <span>${text("program.days")}</span>
+                            <span class="week-days" role="group" aria-label=${text("program.days")}>
+                                ${DAYS.map((day) => {
+                                    const on = period.days.includes(day);
+                                    const days = on ? period.days.filter((other) => other !== day) : [...period.days, day].sort();
+                                    return html`<button
+                                        type="button"
+                                        class=${on ? "on" : ""}
+                                        aria-pressed=${on}
+                                        aria-label=${dayName(day, this.words, "long")}
+                                        title=${dayName(day, this.words, "long")}
+                                        @click=${() => this.changePeriod(index, { days })}
+                                    >
+                                        ${dayName(day, this.words)}
+                                    </button>`;
+                                })}
+                            </span>
+                        </div>
+                        <div class="row">
+                            <span>${text("program.clock")}</span><span class="clocks">${clock("start")}–${clock("end")}</span>
+                        </div>
+                        <div class="row">
+                            <span>${text("program.charging")}</span>
+                            ${chooser(
+                                text("program.charging"),
+                                KINDS.filter((kind) => kind !== "price" || this.priced() || kind === rule.kind).map((kind) => [
+                                    kind,
+                                    text(`program.kind_${kind}`),
+                                ]),
+                                rule.kind,
+                                (kind) => this.changePeriod(index, { rule: this.freshRule(kind as Rule["kind"]) }),
+                            )}
+                        </div>
+                        ${rule.kind === "ready" ? this.ready(rule, index) : nothing}
+                        ${rule.kind === "price" ? this.limit(rule.limit, (limit) => this.changePeriod(index, { rule: { ...rule, limit } })) : nothing}
+                        <button type="button" class="link remove" @click=${() => this.removePeriod(index)}>
+                            ${text("program.delete_period")}
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>`;
     }
+
+    private togglePeriod(index: number): void {
+        this.openPeriod = this.openPeriod === index ? -1 : index;
+        this.sliding = true;
+        window.clearTimeout(this.slideTimer);
+        this.slideTimer = window.setTimeout(this.slideEnded, SLIDE_MS);
+    }
+
+    private readonly slid = (event: TransitionEvent): void => {
+        if (event.propertyName === "grid-template-rows" && event.target === event.currentTarget) {
+            this.slideEnded();
+        }
+    };
+
+    private readonly slideEnded = (): void => {
+        window.clearTimeout(this.slideTimer);
+        this.sliding = false;
+        const scroller = this.renderRoot.querySelector<HTMLElement>(".look-scroll");
+        const open = this.renderRoot.querySelector<HTMLElement>(".period.open");
+        if (scroller && open) {
+            revealIn(scroller, open, open);
+        }
+    };
 
     private freshRule(kind: Rule["kind"]): Rule {
         if (kind === "price") {
@@ -333,10 +360,7 @@ export class ProgramEditor extends LitElement {
                 this.priced() || limited
                     ? html`<div class="row">
                               <span>${text("card.price_limit")}</span>
-                              ${this.choice([
-                                  [text("card.limit_off"), !limited, () => set({ limit: null })],
-                                  [text("card.limit_on"), limited, () => limited || set({ limit: this.usualLimit() })],
-                              ])}
+                              ${slideSwitch(limited, text("card.price_limit"), () => set({ limit: limited ? null : this.usualLimit() }))}
                           </div>
                           ${limited ? this.limit(rule.limit!, (limit) => set({ limit })) : nothing}`
                     : nothing
@@ -347,12 +371,13 @@ export class ProgramEditor extends LitElement {
         const text = this.words.text;
         const { base } = draft;
         const price = base.kind === "price";
+        const when = text(draft.periods.length ? "program.otherwise" : "program.always_base");
         return html`<div class="period">
             <div class="row">
-                <b>${text(draft.periods.length ? "program.otherwise" : "program.always_base")}</b>
+                <b>${when}</b>
                 ${
                     this.priced() || price
-                        ? this.choice([
+                        ? this.pills(when, [
                               [text("program.kind_none"), !price, () => this.change({ base: { kind: "none" } })],
                               [text("program.kind_price"), price, () => price || this.change({ base: this.freshRule("price") })],
                           ])
@@ -371,13 +396,11 @@ export class ProgramEditor extends LitElement {
         </div>`;
     }
 
-    private choice(options: [string, boolean, () => void][]): TemplateResult {
-        return html`<span class="segments" role="group">
+    private pills(label: string, options: [string, boolean, () => void][]): TemplateResult {
+        return html`<span class="look-pills" role="group" aria-label=${label}>
             ${options.map(
-                ([label, on, act]) =>
-                    html`<button type="button" class="segment ${on ? "on" : ""}" aria-pressed=${on} title=${label} @click=${act}>
-                        <span>${label}</span>
-                    </button>`,
+                ([name, on, act]) =>
+                    html`<button type="button" class="look-pill ${on ? "on" : ""}" aria-pressed=${on} @click=${act}>${name}</button>`,
             )}
         </span>`;
     }
@@ -427,6 +450,8 @@ export class ProgramEditor extends LitElement {
         const periods = this.draft!.periods;
         this.change({ periods: [...periods, { days: [...DAYS], start: "21:00", end: "07:00", rule: this.freshRule("ready") }] });
         this.openPeriod = periods.length;
+        // A new one is drawn open, with no slide to wait for.
+        void this.updateComplete.then(this.slideEnded);
     };
 
     private removePeriod(index: number): void {

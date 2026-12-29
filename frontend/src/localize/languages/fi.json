@@ -1,8 +1,8 @@
 {
     "common": {
         "name": "Auton lataus",
-        "description": "Mitä auton lataus tekee ja miksi, EV charge planner -integraatiosta",
-        "invalid_configuration": "Virheellinen määritys.",
+        "description": "Mitä auton lataus tekee ja miksi, EV charging programs -integraatiosta",
+        "invalid_configuration": "Virheellinen määritys",
         "invalid_history_days": "Virheellinen history_days. Sen on oltava kokonaisluku väliltä 1–60.",
         "invalid_car_entities": "Virheellinen car_entities. Sen on oltava lista entiteeteistä.",
         "invalid_chart_hours": "Virheellinen chart_hours. Sen on oltava luku väliltä 1–100.",
@@ -103,8 +103,6 @@
         "turn_on": "Ota ohjaus käyttöön",
         "turn_off": "Ohjaus pois päältä",
         "loading": "Ladataan…",
-        "limit_off": "Ei käytössä",
-        "limit_on": "Käytössä",
         "only_under": "Lataa vain alle",
         "about_program": "Ohjelman sisältö",
         "leaving": "Auton lähtiessä vaihda tilaksi",

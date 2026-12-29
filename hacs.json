@@ -1,7 +1,7 @@
 {
-  "name": "EV charge planner",
+  "name": "EV charging programs",
   "render_readme": true,
   "zip_release": true,
-  "filename": "ev_charge_planner.zip",
+  "filename": "ev_charging_programs.zip",
   "homeassistant": "2026.9.3"
 }

@@ -3,4 +3,4 @@ declare const __CARD_VERSION__: string;
 
 export const CARD_VERSION = __CARD_VERSION__;
 
-export const DOMAIN = "ev_charge_planner";
+export const DOMAIN = "ev_charging_programs";

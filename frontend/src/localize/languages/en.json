@@ -1,8 +1,8 @@
 {
     "common": {
         "name": "EV charging",
-        "description": "What the car's charging does and why, from the EV charge planner integration",
-        "invalid_configuration": "Invalid configuration.",
+        "description": "What the car's charging does and why, from the EV charging programs integration",
+        "invalid_configuration": "Invalid configuration",
         "invalid_history_days": "Invalid history_days. It must be a whole number from 1 to 60.",
         "invalid_car_entities": "Invalid car_entities. It must be a list of entities.",
         "invalid_chart_hours": "Invalid chart_hours. It must be a number from 1 to 100.",
@@ -103,8 +103,6 @@
         "turn_on": "Turn control on",
         "turn_off": "Turn control off",
         "loading": "Loading…",
-        "limit_off": "Off",
-        "limit_on": "On",
         "only_under": "Charge only under",
         "about_program": "What the program does",
         "leaving": "When the car leaves, change to",

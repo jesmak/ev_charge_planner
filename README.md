@@ -1,18 +1,20 @@
-# EV charge planner
+# EV charging programs
 
 Home Assistant integration that decides when an electric car charges, by price, by the time of the week or as you say,
 with the charger and the car you already have in Home Assistant.
 
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-light.png#gh-light-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38">
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-dark.png#gh-dark-mode-only" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/dashboard-light.png" width="1280" alt="A dashboard with two cars and the charges of one. The family car at 42 % waits to charge from 1:45 AM to a target of 90 %, with the cheapest quarters of the night in green on the price curve, and its range and odometer. The small car at 61 % is charging at any price, with the charge on a timeline and its power, energy and average price. The family car's last 14 days as bars coloured by price, 279.7 kWh for €34.38">
+</picture>
 
 The data in the pictures is made up.
 
 ## What is it?
 
-EV charge planner starts and stops charging through a switch or through actions of your own, so it works with any
+EV charging programs starts and stops charging through a switch or through actions of your own, so it works with any
 charger or car that Home Assistant can control. It has three charging modes:
 
 - **Program** follows a program of yours, such as charging under a price limit by day and having the car full by morning
@@ -36,17 +38,17 @@ A dashboard card, the [EV charge card](#ev-charge-card), comes with the integrat
 ### With the Marketplace
 
 1. Open Settings › Marketplace, choose Add from link and paste `https://github.com/jesmak/ev_charge_planner`
-2. Open EV charge planner in the Marketplace and choose Install
+2. Open EV charging programs in the Marketplace and choose Install
 3. Restart Home Assistant
-4. In Settings, open Devices & services, add an integration and choose EV charge planner
+4. In Settings, open Devices & services, add an integration and choose EV charging programs
 5. Refresh your browser to make the EV charging card usable and visible in the card picker
 
 ### Manual
 
-1. Copy `custom_components/ev_charge_planner` from the source code of the [latest release][releases] to the
+1. Copy `custom_components/ev_charging_programs` from the source code of the [latest release][releases] to the
    `config/custom_components` folder of your Home Assistant installation
 2. Restart Home Assistant
-3. In Settings, open Devices & services, add an integration and choose EV charge planner
+3. In Settings, open Devices & services, add an integration and choose EV charging programs
 4. Refresh your browser to make the EV charging card usable and visible in the card picker
 
 ## Settings
@@ -70,6 +72,7 @@ Each charger is an entry of its own. Every setting besides the name can be chang
 | Whether charging is allowed                          | entity  | With control of your own, used to check whether the start or the stop worked                                                         |               |
 
 An entity that tells something can be a binary sensor, or any entity with the states that count as yes listed beside it.
+Whether the battery is full and whether the charger is free always need their states, for a binary sensor `on` or `off`.
 
 When an entity in the settings is renamed, the settings follow. The entities inside your own start and stop actions don't, so change the actions yourself after renaming one.
 
@@ -106,7 +109,8 @@ charging is blocked or the charging control is off.
 
 Coming prices are read from `prices_today` and `prices_tomorrow`, with `time` and `price` in each row, or from
 `raw_today` and `raw_tomorrow`, with `start` and `value`. The form tells which prices it found. A sensor without them
-can be followed by a price limit, but the cheapest times can't be chosen in advance.
+can be followed by a price limit, but the cheapest times can't be chosen in advance, and what the limit lets charge isn't
+known before each quarter comes.
 
 ### Planning
 
@@ -158,25 +162,32 @@ The Charging event entity has three events. `session_ended` comes when a charge 
 
 ## EV charge card
 
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-waiting-light.png#gh-light-mode-only" width="400" alt="The card waiting to charge, with the battery at 42 % and a target of 90 %, a plan of 30.3 kWh for about €1.88, the price curve with the planned quarters in green, the price limit as a dashed line and the ready-by time, the three modes, the program Ready by morning, and the car's range and odometer with their charts">
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-waiting-dark.png#gh-dark-mode-only" width="400" alt="The card waiting to charge, with the battery at 42 % and a target of 90 %, a plan of 30.3 kWh for about €1.88, the price curve with the planned quarters in green, the price limit as a dashed line and the ready-by time, the three modes, the program Ready by morning, and the car's range and odometer with their charts">
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-charging-light.png#gh-light-mode-only" width="400" alt="The card charging at 7.4 kW on always on, with the battery at 61 %, 12.3 of 29.0 kWh charged, the charge on a timeline whose lower half has the prices from green to red, and the charge's power, energy, finish and average price">
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-charging-dark.png#gh-dark-mode-only" width="400" alt="The card charging at 7.4 kW on always on, with the battery at 61 %, 12.3 of 29.0 kWh charged, the charge on a timeline whose lower half has the prices from green to red, and the charge's power, energy, finish and average price">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-waiting-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-waiting-light.png" width="400" alt="The card waiting to charge, with the battery at 42 % and a target of 90 %, a plan of 30.3 kWh for about €1.88, the price curve with the planned quarters in green, the price limit as a dashed line and the ready-by time, the three modes, the program Ready by morning, and the car's range and odometer with their charts">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-charging-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-charging-light.png" width="400" alt="The card charging at 7.4 kW on always on, with the battery at 61 %, 12.3 of 29.0 kWh charged, the charge on a timeline whose lower half has the prices from green to red, and the charge's power, energy, finish and average price">
+</picture>
 
 The card shows what charging does and why, its plan, the modes, the programs, the car's figures and the history.
 The plan is drawn over the price curve, or on a low timeline whose lower half has the prices from green to red.
 Only what there is data for is shown. Without coming prices the plan is drawn on a timeline without them.
 
-Pointing at the chart, or tapping it, shows the quarter's price and what the plan does in it. The modes stay on one line
-at every width, with an icon and a text, the text alone or the icon alone, whichever fits.
+Pointing at the chart, or tapping it, shows the quarter's price and what the plan does in it. On every chart the arrow
+keys move from point to point too. The modes stay on one line at every width, with an icon and a text, the text alone or
+the icon alone, whichever fits.
 
 The line under the modes has the menu of the programs, and a button that tells what the one in use does. The pencil,
 shown to an administrator, opens the program for changes, with its week as a picture. The arrow in its corner leads to the
 list of the programs, where a new one is made. Nothing changes before it is saved. With always on and blocked the line
 says what the mode does.
 
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-light.png#gh-light-mode-only" width="400" alt="The program Ready by morning open for changes, with the week as a picture, a period for every night that charges to 90 % by 7:00 AM under 20 c/kWh, a period for weekend afternoons that charges all the time, and a price limit of 10 c/kWh at other times">
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-dark.png#gh-dark-mode-only" width="400" alt="The program Ready by morning open for changes, with the week as a picture, a period for every night that charges to 90 % by 7:00 AM under 20 c/kWh, a period for weekend afternoons that charges all the time, and a price limit of 10 c/kWh at other times">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-program-light.png" width="400" alt="The program Ready by morning open for changes, with the week as a picture, a period for every night that charges to 90 % by 7:00 AM under 20 c/kWh, a period for weekend afternoons that charges all the time, and a price limit of 10 c/kWh at other times">
+</picture>
 
 The car in the header has the choice of what to change to when the car leaves. It is lit when that is something else than
 what is in use, and the line under the title then tells what it is.
@@ -191,8 +202,10 @@ options there.
 `layout: line` is one row with the state, the battery level and what comes next. Pressing it opens the whole card in a
 dialog.
 
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-line-light.png#gh-light-mode-only" width="460" alt="The card as one row, waiting, with the battery at 42 % and charging starting at 1:45 AM">
-<img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-line-dark.png#gh-dark-mode-only" width="460" alt="The card as one row, waiting, with the battery at 42 % and charging starting at 1:45 AM">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-line-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/ev_charge_planner/main/docs/images/ev-charge-line-light.png" width="460" alt="The card as one row, waiting, with the battery at 42 % and charging starting at 1:45 AM">
+</picture>
 
 The power button in the header turns charging control on and off. While it is off, the card shows what the charger does by
 itself, and the modes can't be chosen.
@@ -298,6 +311,21 @@ layout: history
 history_days: 30
 ```
 
+## Upgrading from 1.x
+
+Version 1.x was called EV charge planner, and its domain was `ev_charge_planner`. Another integration in the Marketplace
+has the same domain, so it is now `ev_charging_programs`. The Marketplace can't update an integration whose domain has
+changed, so the old version has to be removed first. The settings, the programs and the past charges don't carry over.
+
+1. Write down the settings and the programs you want to keep
+2. In Settings, open Devices & services, choose EV charge planner and delete its chargers
+3. Uninstall EV charge planner in the Marketplace and install it again
+4. Restart Home Assistant
+5. In Settings, open Devices & services, add an integration and choose EV charging programs
+6. Refresh your browser, choose the charger again in the settings of each EV charging card and make the programs again
+
+A charger given the same name as before gets the same entity IDs, unless you had changed them.
+
 ## Data
 
 Everything is calculated in Home Assistant from your own entities. Nothing is sent anywhere. The last 60 days of
@@ -305,7 +333,7 @@ charges are kept in Home Assistant's storage.
 
 ## Translating
 
-The integration's texts are in `custom_components/ev_charge_planner/translations/`, one JSON file per language,
+The integration's texts are in `custom_components/ev_charging_programs/translations/`, one JSON file per language,
 named by its language code, such as `en.json` and `fi.json`. To add a language, copy `en.json` to the new language's
 code and translate the values.
 
@@ -324,21 +352,21 @@ python3.14 -m venv .venv
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest
 ```
 
-| Path                                                 | What it contains                                           |
-| ---------------------------------------------------- | ---------------------------------------------------------- |
-| `custom_components/ev_charge_planner/planner.py`     | Choosing the quarters to charge in, free of Home Assistant |
-| `custom_components/ev_charge_planner/programs.py`    | What a program does at each moment, free of Home Assistant |
-| `custom_components/ev_charge_planner/controller.py`  | A charger's modes, programs, plan and storage              |
-| `custom_components/ev_charge_planner/driver.py`      | Starting and stopping the charger, and checking it         |
-| `custom_components/ev_charge_planner/learning.py`    | The learned power and the calculated battery level         |
-| `custom_components/ev_charge_planner/prices.py`      | Reading a price sensor's coming prices                     |
-| `custom_components/ev_charge_planner/sessions.py`    | The charges                                                |
-| `custom_components/ev_charge_planner/websocket.py`   | A charger as the card reads it, and the programs' changes  |
-| `custom_components/ev_charge_planner/config_flow.py` | The settings                                               |
-| `custom_components/ev_charge_planner/card.py`        | Serving the card and its dashboard resource                |
-| `custom_components/ev_charge_planner/www/`           | The built card, committed                                  |
-| `frontend/`                                          | The card's source, TypeScript and lit                      |
-| `tests/`                                             | Tests, run with pytest and made-up chargers and prices     |
+| Path                                                    | What it contains                                           |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| `custom_components/ev_charging_programs/planner.py`     | Choosing the quarters to charge in, free of Home Assistant |
+| `custom_components/ev_charging_programs/programs.py`    | What a program does at each moment, free of Home Assistant |
+| `custom_components/ev_charging_programs/controller.py`  | A charger's modes, programs, plan and storage              |
+| `custom_components/ev_charging_programs/driver.py`      | Starting and stopping the charger, and checking it         |
+| `custom_components/ev_charging_programs/learning.py`    | The learned power and the calculated battery level         |
+| `custom_components/ev_charging_programs/prices.py`      | Reading a price sensor's coming prices                     |
+| `custom_components/ev_charging_programs/sessions.py`    | The charges                                                |
+| `custom_components/ev_charging_programs/websocket.py`   | A charger as the card reads it, and the programs' changes  |
+| `custom_components/ev_charging_programs/config_flow.py` | The settings                                               |
+| `custom_components/ev_charging_programs/card.py`        | Serving the card and its dashboard resource                |
+| `custom_components/ev_charging_programs/www/`           | The built card, committed                                  |
+| `frontend/`                                             | The card's source, TypeScript and lit                      |
+| `tests/`                                                | Tests, run with pytest and made-up chargers and prices     |
 
 The card is a project of its own in `frontend/`, and takes its version from the integration's `manifest.json`. Its
 checks need Node 22.13 or newer.
@@ -350,7 +378,7 @@ npm run check
 ```
 
 `npm run check` type-checks, lints, checks the formatting, runs the tests and builds the card into
-`custom_components/ev_charge_planner/www/`. A pre-commit hook refuses a built card that the staged sources don't
+`custom_components/ev_charging_programs/www/`. A pre-commit hook refuses a built card that the staged sources don't
 build to. Switch it on once per clone with `git config core.hooksPath .githooks`.
 
 ## Contributing

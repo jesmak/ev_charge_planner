@@ -10,7 +10,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.ev_charge_planner.const import DOMAIN
+from custom_components.ev_charging_programs.const import DOMAIN
 
 SWITCH = "switch.example_charger"
 OPTIONS: dict[str, Any] = {

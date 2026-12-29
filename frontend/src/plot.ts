@@ -17,6 +17,16 @@ export function alongBars(event: PointerEvent, inset = INSET): number {
     return Math.min(Math.max((event.clientX - plot.left - inset) / (plot.width - 2 * inset), 0), 1 - 1e-6);
 }
 
+/** The point a key moves to along a chart of `count` points: the arrows by one, Home and End to its ends. */
+export function alongKeys(event: KeyboardEvent, at: number, count: number): number | undefined {
+    const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: count - 1 }[event.key];
+    if (next === undefined || !count) {
+        return undefined;
+    }
+    event.preventDefault();
+    return Math.min(Math.max(next, 0), count - 1);
+}
+
 /** Half a character of an axis label, as a share of the narrowest chart's width. */
 const LABEL_SHARE = 0.013;
 

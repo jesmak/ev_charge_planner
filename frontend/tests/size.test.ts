@@ -48,8 +48,14 @@ describe("the card's rows", () => {
             for (const forecast of [true, false]) {
                 const least = sum(partHeights(config, { ...ALL, forecast }, false, "least"));
                 expect(sum(partHeights(config, LEAST_TRAITS, false, "least"))).toBeLessThanOrEqual(least);
+                expect(least).toBeLessThanOrEqual(sum(partHeights(config, { ...ALL, forecast }, false)));
             }
         }
+    });
+
+    it("have the lowest chart at the least, whatever its height is set to", () => {
+        const lowest = partHeights(card({ chart_rows: 1 }), ALL, false);
+        expect(partHeights(card({ chart_rows: 4 }), ALL, false, "least")).toEqual(lowest);
     });
 
     it("have no status under the history's title", () => {

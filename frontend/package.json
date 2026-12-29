@@ -1,6 +1,6 @@
 {
     "name": "ev-charge-card",
-    "description": "The dashboard card that comes with the EV charge planner integration, for what charging does and why",
+    "description": "The dashboard card that comes with the EV charging programs integration, for what charging does and why",
     "keywords": [
         "home-assistant",
         "homeassistant",

@@ -53,7 +53,7 @@
         },
         "data_description": {
           "allowed_entity": "Used to check whether the start or stop worked",
-          "allowed_states": "Leave empty if the entity you chose is a binary sensor and true means charging is allowed.",
+          "allowed_states": "Leave empty if the entity you chose is a binary sensor and true means charging is allowed",
           "start_action": "What to do to start charging",
           "stop_action": "What to do to stop charging"
         }
@@ -76,7 +76,7 @@
         },
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
-          "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
+          "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in",
           "free_entity": "Such as the charger's status sensor. Needed so that charging the car elsewhere doesn't confuse the integration. If you only charge at your own charger, you can leave this empty.",
           "free_states": "The states in which no car is plugged into the charger, such as Ready. If the entity you chose is a binary sensor and true means a car is plugged in, the state is off.",
           "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
@@ -197,7 +197,7 @@
         },
         "data_description": {
           "allowed_entity": "Used to check whether the start or stop worked",
-          "allowed_states": "Leave empty if the entity you chose is a binary sensor and true means charging is allowed.",
+          "allowed_states": "Leave empty if the entity you chose is a binary sensor and true means charging is allowed",
           "start_action": "What to do to start charging",
           "stop_action": "What to do to stop charging"
         }
@@ -220,7 +220,7 @@
         },
         "data_description": {
           "plug_entity": "If left empty, the car is assumed to be always plugged in",
-          "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in.",
+          "plug_states": "Leave empty if the entity you chose is a binary sensor and true means the car is plugged in",
           "free_entity": "Such as the charger's status sensor. Needed so that charging the car elsewhere doesn't confuse the integration. If you only charge at your own charger, you can leave this empty.",
           "free_states": "The states in which no car is plugged into the charger, such as Ready. If the entity you chose is a binary sensor and true means a car is plugged in, the state is off.",
           "location_entity": "Needed if you want the mode to change when the car leaves the home location, or a reminder of a car left unplugged",
@@ -278,7 +278,8 @@
       "invalid_action": "There is an error in the action",
       "not_found": "The entity isn't available right now",
       "unreadable_prices": "The sensor's coming prices can't be read",
-      "needs_energy": "Needs the charger's power or energy sensor. Add it to the charger's settings first."
+      "needs_energy": "Needs the charger's power or energy sensor. Add it to the charger's settings first.",
+      "needs_plug": "Sending a charging command after plugging in needs to know whether the car is plugged in. Add that to the car's settings first."
     }
   },
   "selector": {

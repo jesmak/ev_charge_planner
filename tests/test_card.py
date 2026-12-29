@@ -9,9 +9,9 @@ from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ev_charge_planner.const import DOMAIN
+from custom_components.ev_charging_programs.const import DOMAIN
 
-CARD = "/ev_charge_planner/ev-charge-card.js"
+CARD = "/ev_charging_programs/ev-charge-card.js"
 OLD = f"{CARD}?v=0.9.0"
 OLDER = f"{CARD}?v=0.8.0"
 OTHER = "/hacsfiles/some-card/some-card.js"

@@ -1,6 +1,6 @@
 {
     "resources": [
-        "custom_components/ev_charge_planner/www/ev-charge-card.js"
+        "custom_components/ev_charging_programs/www/ev-charge-card.js"
     ],
     "clock": "2027-01-21T21:40:00+02:00",
     "states": {
@@ -364,7 +364,7 @@
                 }
             }
         ],
-        "ev_charge_planner/charger": [
+        "ev_charging_programs/charger": [
             {
                 "with": {
                     "entry_id": "family_car"
@@ -2504,7 +2504,7 @@
                 }
             }
         ],
-        "ev_charge_planner/sessions": [
+        "ev_charging_programs/sessions": [
             {
                 "with": {
                     "entry_id": "family_car"

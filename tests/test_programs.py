@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.ev_charge_planner.programs import Program, stretches
+from custom_components.ev_charging_programs.programs import Program, stretches
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
 NONE = {"kind": "none"}

@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from custom_components.ev_charge_planner.learning import Lesson, SocEstimate, learn, learned_power, learned_slow_extra
+from custom_components.ev_charging_programs.learning import Lesson, SocEstimate, learn, learned_power, learned_slow_extra
 
 START = datetime(2026, 1, 10, 18, tzinfo=UTC)
 

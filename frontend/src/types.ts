@@ -3,11 +3,11 @@ import type { SizeConfig } from "./list-size";
 
 /** The whole card, one row that opens it, or the history alone. */
 export const LAYOUTS = ["full", "line", "history"] as const;
-export type Layout = (typeof LAYOUTS)[number];
+type Layout = (typeof LAYOUTS)[number];
 
 /** How the charging is drawn: over the price curve or on a timeline. */
 export const CHARTS = ["prices", "timeline"] as const;
-export type ChartKind = (typeof CHARTS)[number];
+type ChartKind = (typeof CHARTS)[number];
 
 export const DEFAULT_HISTORY_DAYS = 14;
 export const MAX_HISTORY_DAYS = 60;
@@ -138,7 +138,7 @@ export interface Program {
     periods: Period[];
 }
 
-/** What the integration's `ev_charge_planner/charger` command hands over. */
+/** What the integration's `ev_charging_programs/charger` command hands over. */
 export interface Charger {
     name: string;
     /** The integration's entities by their keys. */

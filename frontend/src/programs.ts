@@ -25,7 +25,7 @@ export function dayName(day: number, words: Words, weekday: "short" | "long" = "
 }
 
 /** A period's starts and ends in minutes of the week from Monday's midnight. An end may be past the week's. */
-export function spans(period: Period): [number, number][] {
+function spans(period: Period): [number, number][] {
     const start = minutes(period.start);
     const length = (minutes(period.end) - start + DAY) % DAY || DAY;
     return period.days.map((day) => [day * DAY + start, day * DAY + start + length]);
@@ -87,7 +87,7 @@ export function daysText(days: number[], words: Words): string {
     return upper(runs.join(", "));
 }
 
-export function clockText(time: string, words: Words): string {
+function clockText(time: string, words: Words): string {
     return words.format(minutes(time) * 60_000, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 }
 

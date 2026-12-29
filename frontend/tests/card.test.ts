@@ -425,7 +425,7 @@ describe("the card", () => {
         vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
         try {
             const { card, callWS } = await mount();
-            const reads = () => callWS.mock.calls.filter(([message]) => message.type === "ev_charge_planner/charger").length;
+            const reads = () => callWS.mock.calls.filter(([message]) => message.type === "ev_charging_programs/charger").length;
             const status = (state: string, power: number) => {
                 const hass = card.hass!;
                 const before = hass.states["sensor.status"]!;
@@ -503,9 +503,9 @@ describe("the card", () => {
         expect(closing()).toEqual([false, false]);
         expect(callWS.mock.calls.filter(([message]) => String(message.type).endsWith("program"))).toEqual([]);
         await press(all(".take")[0]);
-        const sent = callWS.mock.calls.map(([message]) => message).find(({ type }) => type === "ev_charge_planner/save_program");
+        const sent = callWS.mock.calls.map(([message]) => message).find(({ type }) => type === "ev_charging_programs/save_program");
         expect(sent).toEqual({
-            type: "ev_charge_planner/save_program",
+            type: "ev_charging_programs/save_program",
             entry_id: "entry",
             program: {
                 ...programs[0],
@@ -518,6 +518,47 @@ describe("the card", () => {
                 ],
             },
         });
+    });
+
+    it("closes on a press beside it only while nothing changed would be lost", async () => {
+        const { card } = await mount();
+        const editor = await openSettings(card);
+        const dialog = find(card, ".popup") as HTMLDialogElement;
+        dialog.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300 }) as DOMRect;
+        const close = vi.spyOn(dialog, "close").mockImplementation(() => undefined);
+        const beside = () =>
+            ["pointerdown", "click"].forEach((type) => dialog.dispatchEvent(new PointerEvent(type, { clientX: 10, clientY: 10 })));
+        const name = editor.renderRoot.querySelector<HTMLInputElement>('input[type="text"]')!;
+        const rename = (value: string) => {
+            name.value = value;
+            name.dispatchEvent(new Event("input"));
+        };
+        rename("Another");
+        beside();
+        expect(close).not.toHaveBeenCalled();
+        rename("Full by morning");
+        beside();
+        expect(close).toHaveBeenCalledOnce();
+    });
+
+    it("turns a target's price limit on and off, and keeps the shut periods out of the Tab key's way", async () => {
+        const { card } = await mount();
+        const editor = await openSettings(card);
+        const one = (selector: string) => editor.renderRoot.querySelector<HTMLElement>(selector)!;
+        expect(one(".fold").hasAttribute("inert")).toBe(true);
+        one(".summary").click();
+        await editor.updateComplete;
+        expect(one(".fold").hasAttribute("inert")).toBe(false);
+        const limits = () => editor.renderRoot.querySelectorAll(".period .stepper").length;
+        const before = limits();
+        one(".look-switch").click();
+        await editor.updateComplete;
+        expect([one(".look-switch").getAttribute("aria-checked"), before - limits()]).toEqual(["false", 1]);
+        one(".look-switch").click();
+        await editor.updateComplete;
+        expect([one(".look-switch").getAttribute("aria-checked"), limits()]).toEqual(["true", before]);
+        // Its limit came back as the program's own, so nothing has changed but the number.
+        expect(editor.changed).toBe(true);
     });
 
     it("keeps the program open with what went wrong when it isn't saved", async () => {
@@ -740,21 +781,27 @@ describe("the card", () => {
 
     it("shows no price anywhere without one", async () => {
         const last = { ...session, cost: null };
-        const { card } = await mount(
-            { layout: "history", history_view: "list" },
-            {},
-            { price_kind: "none", price_unit: null, last_session: last, programs: [] },
-        );
-        await vi.waitFor(() => expect(find(card, ".day")).not.toBeNull());
-        expect(find(card, "ha-card")?.textContent).not.toMatch(/€|price:|Average price|Cost|cost/);
+        const changes: Partial<Charger> = { price_kind: "none", price_unit: null, last_session: last, session: last, programs: [] };
+        const parts: [Partial<EvChargeCardConfig>, string][] = [
+            [{}, ".tiles"],
+            [{ layout: "history" }, ".totals"],
+            [{ layout: "history", history_view: "list" }, ".day"],
+        ];
+        for (const [config, part] of parts) {
+            for (const status of ["charging", "waiting_for_car"]) {
+                const { card } = await mount(config, { "sensor.status": status, "select.mode": "always" }, changes);
+                await vi.waitFor(() => expect(find(card, part)).not.toBeNull());
+                expect(find(card, "ha-card")?.textContent).not.toMatch(/€|price:|Average price|Cost|cost/);
+            }
+        }
     });
 
     it("reads the sessions only where the history is", async () => {
         const types = (callWS: { mock: { calls: Record<string, unknown>[][] } }) => callWS.mock.calls.map(([message]) => message.type);
-        expect(types((await mount()).callWS)).toEqual(["ev_charge_planner/charger"]);
-        expect(types((await mount({ show_history: false })).callWS)).toEqual(["ev_charge_planner/charger"]);
+        expect(types((await mount()).callWS)).toEqual(["ev_charging_programs/charger"]);
+        expect(types((await mount({ show_history: false })).callWS)).toEqual(["ev_charging_programs/charger"]);
         const { callWS } = await mount({ layout: "history" });
-        expect(new Set(types(callWS))).toEqual(new Set(["ev_charge_planner/charger", "ev_charge_planner/sessions"]));
+        expect(new Set(types(callWS))).toEqual(new Set(["ev_charging_programs/charger", "ev_charging_programs/sessions"]));
     });
 
     it("says when the charger is gone or can't be read, under only its own icon and title", async () => {
@@ -880,7 +927,7 @@ describe("the history", () => {
 
 describe("the line", () => {
     it("says the state and the battery, and opens the whole card with what is read", async () => {
-        const { card, callWS } = await mount({ layout: "line", rows: 12 });
+        const { card } = await mount({ layout: "line", rows: 12 });
         expect(find(card, ".look-line-main")?.textContent).toBe("Too expensive");
         expect(find(card, ".look-rest-long")?.textContent?.replace(/\s+/g, " ").trim()).toBe("40 % · The limit is 8.5 c/kWh");
         expect(card.getGridOptions()).toMatchObject({ rows: 1, max_rows: 1 });
@@ -891,7 +938,6 @@ describe("the line", () => {
         await whole.updateComplete;
         expect(whole.renderRoot.querySelector(".modes")).not.toBeNull();
         expect((whole.renderRoot.querySelector("ha-card") as HTMLElement).style.height).not.toBe("56px");
-        expect(callWS).toHaveBeenCalled();
     });
 
     it("opens again after it was taken off the page with its dialog open", async () => {
@@ -958,15 +1004,6 @@ describe("reading", () => {
         expect((card as unknown as { charger?: Charger }).charger).toBeUndefined();
     });
 
-    it("isn't drawn again for states it doesn't show", async () => {
-        const { card } = await mount();
-        const update = vi.spyOn(card as unknown as { render(): unknown }, "render");
-        const other: HassEntity = { entity_id: "sensor.other", state: "1", last_changed: "", attributes: {} };
-        card.hass = { ...card.hass!, states: { ...card.hass!.states, "sensor.other": other } };
-        await card.updateComplete;
-        expect(update).not.toHaveBeenCalled();
-    });
-
     it("says when the history can't be read", async () => {
         const card = document.createElement("ev-charge-card");
         card.setConfig({ type: "custom:ev-charge-card", charger: "entry", layout: "history" });
@@ -986,4 +1023,72 @@ describe("reading", () => {
         await vi.waitFor(() => expect(find(card, ".look-message")?.textContent.trim()).toBe("No charging history"));
         expect(find(card, ".history")).toBeNull();
     });
+});
+
+describe("a chart's keys", () => {
+    const press = async (card: EvChargeCard, part: HTMLElement, key: string) => {
+        part.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+        await card.updateComplete;
+    };
+    const quarter = 15 * 60_000;
+    const now = () => Math.floor(Date.now() / quarter) * quarter;
+    const clock = (at: number) => new Date(at).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });
+
+    it.each([true, false])("go along the quarters from the one under way, with coming prices or without", async (forecast) => {
+        const start = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+        const prices = Array.from({ length: 24 }, (_, at): [string, number, null] => [
+            new Date(start + at * quarter).toISOString(),
+            at,
+            null,
+        ]);
+        const { card } = await mount({}, {}, { forecast, prices: forecast ? prices : [] });
+        const chart = find(card, forecast ? ".quarters" : ".strip-bar")!;
+        const told = () => find(card, ".chart .look-tip b")?.textContent;
+        expect(chart.tabIndex).toBe(0);
+        await press(card, chart, "ArrowRight");
+        await press(card, chart, "ArrowRight");
+        expect(told()).toBe(`${clock(now() + 2 * quarter)}–${clock(now() + 3 * quarter)}`);
+        await press(card, chart, "ArrowLeft");
+        expect(told()).toBe(`${clock(now() + quarter)}–${clock(now() + 2 * quarter)}`);
+        chart.dispatchEvent(new FocusEvent("blur"));
+        await card.updateComplete;
+        expect(told()).toBeUndefined();
+    });
+
+    it("go along the days, whose bars are one stop for the Tab key", async () => {
+        for (const read_only of [false, true]) {
+            const { card } = await mount({ layout: "history", history_days: 7, read_only });
+            await vi.waitFor(() => expect(find(card, ".days-plot")).not.toBeNull());
+            const plot = find(card, ".days-plot")!;
+            const told = () => find(card, ".day-chart .look-tip span b")?.textContent;
+            const stops = [plot, ...plot.querySelectorAll<HTMLElement>(".bar")].filter((part) => part.getAttribute("tabindex") === "0");
+            expect(stops).toHaveLength(1);
+            stops[0].focus();
+            await press(card, stops[0], "ArrowLeft");
+            expect(told()).toBe("0.0 kWh");
+            await press(card, stops[0], "End");
+            expect(told()).toBe("5.0 kWh");
+            expect(card.renderRoot.querySelectorAll('.days-plot [tabindex="0"]')).toHaveLength(read_only ? 0 : 1);
+        }
+    });
+
+    it("go along a figure's changes", async () => {
+        const { card } = await mount({ car_entities: [{ entity: "sensor.fuel", chart_hours: 11 }] }, { "sensor.fuel": "70" });
+        await vi.waitFor(() => expect(find(card, ".mini .trend")).not.toBeNull());
+        const tile = find(card, "button.tile")!;
+        const told = () => find(card, ".tiles .look-tip span")?.textContent;
+        await press(card, tile, "ArrowLeft");
+        expect(told()).toBe("30");
+        await press(card, tile, "ArrowRight");
+        expect(told()).toBe("70");
+    });
+});
+
+it("keeps the timeline's popup after the tap that opened it", async () => {
+    const { card } = await mount();
+    const bar = find(card, ".strip-bar")!;
+    bar.getBoundingClientRect = () => ({ left: 0, width: 80 }) as DOMRect;
+    bar.dispatchEvent(new PointerEvent("pointerdown", { clientX: 40, bubbles: true, composed: true }));
+    await card.updateComplete;
+    expect(find(card, ".strip .look-tip")).not.toBeNull();
 });

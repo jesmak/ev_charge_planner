@@ -969,6 +969,8 @@ export const lookDialog = /* @__PURE__ */ (() => css`
             var(--primary-background-color, #fff);
         color: var(--primary-text-color);
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        /* The dialog itself takes the focus after a press on nothing in it, and a key then outlines all of it. */
+        outline: none;
         animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
     }
 
@@ -1022,15 +1024,35 @@ export const lookDialog = /* @__PURE__ */ (() => css`
 
 /**
  * Places a line's dialog over the line it was opened from: as wide as the line, or 320 px on a narrower one, from the
- * line's top, or ending at its bottom where there is no room under it, always inside the window. Called once it is open,
- * and again on every scroll and resize while it is, so it follows the line.
+ * line's top, or only as much higher as it takes to stay inside the window, so that one whose content slides open moves
+ * with it and never jumps. Called once it is open, and again on every scroll and resize while it is, so it follows the
+ * line.
  */
 export function placeDialog(dialog: HTMLElement, line: HTMLElement): void {
     const box = line.getBoundingClientRect();
     const width = Math.min(Math.max(box.width, DIALOG_MIN_PX), window.innerWidth - 2 * DIALOG_EDGE_PX);
     dialog.style.width = `${width}px`;
     dialog.style.left = `${Math.min(Math.max(box.left, DIALOG_EDGE_PX), window.innerWidth - width - DIALOG_EDGE_PX)}px`;
-    const height = dialog.offsetHeight;
-    const top = box.top + height <= window.innerHeight - DIALOG_EDGE_PX ? box.top : box.bottom - height;
-    dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
+    const lowest = window.innerHeight - dialog.offsetHeight - DIALOG_EDGE_PX;
+    dialog.style.top = `${Math.max(Math.min(box.top, lowest), DIALOG_EDGE_PX)}px`;
+}
+
+/** The dialogs whose last press began on their backdrop. */
+const pressedBeside = new WeakSet<HTMLDialogElement>();
+
+/**
+ * Closes a dialog on a click beside it. It takes both of the dialog's events, `@pointerdown` and `@click`, as the press
+ * has to begin beside it too: one that selects text in the dialog may end on the backdrop, and that is a click on the
+ * dialog as well. So is one on the dialog's own padding, which is why its box is asked.
+ */
+export function closeBeside(event: MouseEvent): void {
+    const dialog = event.currentTarget as HTMLDialogElement;
+    const { clientX: x, clientY: y } = event;
+    const box = dialog.getBoundingClientRect();
+    const beside = event.target === dialog && (x < box.left || x > box.right || y < box.top || y > box.bottom);
+    if (event.type === "pointerdown") {
+        pressedBeside[beside ? "add" : "delete"](dialog);
+    } else if (beside && pressedBeside.has(dialog)) {
+        dialog.close();
+    }
 }

@@ -1,7 +1,7 @@
 import { css } from "lit";
 
 import { fadeStyles } from "./fade";
-import { lookDialog, lookHeader, lookLine, lookMessage, lookPlot, lookScroll, lookTip } from "./look";
+import { lookDialog, lookHeader, lookLine, lookMessage, lookPills, lookPlot, lookScroll, lookSwitch, lookTip } from "./look";
 import { PLOT_SIDE, plotStyles } from "./plot";
 import { HISTORY_CHART, LIST_LEAST, MESSAGE, PART_GAP, TILE, TILE_GAP } from "./size";
 
@@ -12,6 +12,8 @@ export const cardStyles = [
     lookMessage,
     lookLine,
     lookPlot,
+    lookPills,
+    lookSwitch,
     lookTip,
     lookDialog,
     plotStyles,
@@ -80,7 +82,9 @@ export const cardStyles = [
         }
         button:focus-visible,
         select:focus-visible,
-        input:focus-visible {
+        input:focus-visible,
+        .look-plot:focus-visible,
+        .strip-bar:focus-visible {
             outline: 2px solid var(--primary-color);
             outline-offset: 1px;
         }
@@ -728,17 +732,23 @@ export const cardStyles = [
             font-size: 13px;
             color: var(--primary-text-color);
         }
-        .day > button::after {
+        .listing {
+            position: relative;
+        }
+        .day > button::after,
+        .listing::after {
             content: "";
             position: absolute;
             inset: 2px -4px;
             border-radius: 8px;
             pointer-events: none;
         }
-        .day > button:focus-visible {
+        .day > button:focus-visible,
+        .listing:focus-visible {
             outline: none;
         }
-        .day > button:focus-visible::after {
+        .day > button:focus-visible::after,
+        .listing:focus-visible::after {
             outline: 2px solid var(--primary-color);
             outline-offset: -2px;
         }
@@ -776,7 +786,8 @@ export const cardStyles = [
             flex: none;
             transition: transform var(--charge-fold);
         }
-        .day.open .chevron ha-icon {
+        .day.open .chevron ha-icon,
+        .period.open .chevron ha-icon {
             transform: rotate(90deg);
         }
         .fold {
@@ -784,7 +795,8 @@ export const cardStyles = [
             grid-template-rows: 0fr;
             transition: grid-template-rows var(--charge-fold);
         }
-        .day.open .fold {
+        .day.open .fold,
+        .period.open .fold {
             grid-template-rows: 1fr;
         }
         .fold > div {
@@ -817,6 +829,8 @@ export const cardStyles = [
             background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
             color: var(--primary-text-color);
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            /* As .look-dialog has it. */
+            outline: none;
             animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
         }
         .popup[open] {
@@ -863,41 +877,6 @@ export const cardStyles = [
             padding-bottom: 10px;
             font-size: 12px;
             color: var(--secondary-text-color);
-        }
-        .segments {
-            display: flex;
-            height: 28px;
-            box-sizing: border-box;
-            border: 1px solid var(--divider-color);
-            border-radius: 14px;
-            overflow: hidden;
-        }
-        .row .segments {
-            flex: 0 1 190px;
-        }
-        .segment {
-            flex: 1 1 0;
-            min-width: 0;
-            padding: 0 6px;
-            font-size: 12px;
-            line-height: 16px;
-            color: var(--secondary-text-color);
-        }
-        .segment span {
-            display: block;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .segment.on {
-            color: var(--primary-color);
-            font-weight: 500;
-            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
-        }
-        /* Inside the control, which clips. An outer ring would lose its sides. */
-        .segment:focus-visible {
-            outline-offset: -2px;
-            border-radius: 14px;
         }
         select,
         input[type="time"],
@@ -1021,6 +1000,13 @@ export const cardStyles = [
         .body > * {
             flex: none;
         }
+        .body.list {
+            gap: 0;
+        }
+        /* The thumb would change size on every frame of a slide. */
+        .body.sliding::-webkit-scrollbar-thumb {
+            background: transparent;
+        }
         .body > .row {
             padding: 0;
             min-height: 36px;
@@ -1050,7 +1036,6 @@ export const cardStyles = [
             --mdc-icon-size: 18px;
         }
         .link.remove {
-            padding-inline-start: 10px;
             color: var(--error-color, #db4437);
         }
         .foot {
@@ -1071,18 +1056,17 @@ export const cardStyles = [
             align-items: center;
             gap: 10px;
             width: 100%;
-            padding: 4px 0;
+            padding: 8px 0;
             text-align: start;
             font-size: 13px;
             line-height: 18px;
             --mdc-icon-size: 20px;
         }
         .listing + .listing {
-            padding-top: 12px;
             border-top: 1px solid var(--charge-track);
         }
-        .listing > span,
-        .summary > span {
+        .listing > span:not(.chevron),
+        .summary > span:not(.chevron) {
             flex: 1;
             min-width: 0;
         }
@@ -1098,11 +1082,6 @@ export const cardStyles = [
             font-style: normal;
             color: var(--primary-color);
         }
-        .listing ha-icon,
-        .summary ha-icon {
-            flex: none;
-            color: var(--secondary-text-color);
-        }
         .period {
             padding: 0 12px;
             border: 1px solid var(--divider-color);
@@ -1112,12 +1091,17 @@ export const cardStyles = [
             display: flex;
             align-items: center;
             gap: 10px;
-            width: 100%;
-            padding: 8px 0;
+            /* As wide as the period's frame, for its focus ring to go around the text. */
+            width: calc(100% + 24px);
+            margin-inline: -12px;
+            padding: 8px 12px;
+            border-radius: 9px;
             text-align: start;
             font-size: 13px;
             line-height: 18px;
-            --mdc-icon-size: 20px;
+        }
+        .summary:focus-visible {
+            outline-offset: -2px;
         }
         .summary i {
             flex: none;
@@ -1125,20 +1109,19 @@ export const cardStyles = [
             height: 10px;
             border-radius: 50%;
         }
+        /* A fold clips, and the controls' focus rings reach past them. */
+        .period > .fold {
+            margin-inline: -12px;
+        }
+        .period > .fold > div {
+            padding-inline: 12px;
+        }
         .fields {
             border-top: 1px solid var(--charge-track);
             padding-bottom: 6px;
         }
         .period > .row > b {
             flex: 1;
-        }
-        /* As wide as its words, which differ in length. */
-        .period > .row .segments {
-            flex: 0 1 auto;
-        }
-        .period > .row .segment {
-            flex: 1 1 auto;
-            padding: 0 10px;
         }
         .clocks {
             display: flex;
@@ -1162,7 +1145,7 @@ export const cardStyles = [
         .week-days .on {
             color: var(--primary-color);
             border-color: var(--primary-color);
-            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+            background: color-mix(in srgb, var(--primary-color) 12%, transparent);
         }
         .kind-ready {
             background: var(--primary-color);
@@ -1219,31 +1202,32 @@ export const cardStyles = [
                 color: var(--primary-text-color);
                 background: var(--charge-lit);
             }
-            .modes button:not(.on):not(:disabled):hover,
-            .segment:not(.on):hover {
+            .modes button:not(.on):not(:disabled):hover {
                 color: var(--primary-text-color);
             }
             button.tile:hover,
-            .day > button:hover::after {
+            .day > button:hover::after,
+            .listing:hover::after {
                 background: var(--charge-lit);
             }
-            .day > button:hover .chevron {
+            .day > button:hover .chevron,
+            .summary:hover .chevron,
+            .listing:hover .chevron {
                 color: var(--primary-text-color);
             }
             .stepper button:not(:disabled):hover,
+            .stepper label:not(:focus-within):hover,
+            .week-days button:not(.on):hover,
             select:hover,
-            input[type="time"]:hover {
+            input[type="time"]:hover,
+            input[type="text"]:hover {
                 border-color: var(--secondary-text-color);
             }
             .bubble > button:hover {
                 background: var(--charge-lit);
             }
             .link:not(:disabled):hover {
-                background: color-mix(in srgb, currentColor 12%, transparent);
-            }
-            .listing:hover b,
-            .summary:hover b {
-                color: var(--primary-color);
+                text-decoration: underline;
             }
             .take:not(:disabled):hover {
                 filter: brightness(1.1);
@@ -1262,8 +1246,21 @@ export const cardStyles = [
             padding: 0;
             max-height: calc(100dvh - 16px);
             overflow: auto;
-            scrollbar-width: thin;
-            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 40%, transparent) transparent;
+            /* Without this the browser draws its own bar in place of the one below. */
+            scrollbar-color: auto;
+        }
+        .look-dialog::-webkit-scrollbar {
+            width: 4px;
+        }
+        .look-dialog::-webkit-scrollbar-thumb {
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            .look-dialog {
+                scrollbar-width: thin;
+                scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
+            }
         }
         .look-dialog > * {
             flex: none;

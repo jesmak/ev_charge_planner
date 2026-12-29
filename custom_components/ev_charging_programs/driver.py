@@ -58,7 +58,7 @@ class Driver:
         for key in (CONF_START_ACTION, CONF_STOP_ACTION):
             if actions := self._options.get(key):
                 sequence = await async_validate_actions_config(self._hass, cv.SCRIPT_SCHEMA(actions))
-                self._scripts[key] = Script(self._hass, sequence, f"EV charge planner {key}", DOMAIN)
+                self._scripts[key] = Script(self._hass, sequence, f"EV charging programs {key}", DOMAIN)
 
     @callback
     def drive(self, wanted: bool | None, now: datetime, reassert: timedelta, force: bool = False) -> None:

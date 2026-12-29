@@ -117,6 +117,7 @@ class Controller:
         self.entry = entry
         self.options: Mapping[str, Any] = entry.options
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self._save_pending = False
         self._listeners: set[Callable[[], None]] = set()
         self._event_listeners: dict[str, Callable[[dict[str, Any]], None]] = {}
         self._unsubscribe: list[CALLBACK_TYPE] = []
@@ -147,6 +148,11 @@ class Controller:
         self._power_held: float = 0.0
         self._counted_at: datetime | None = None
         self._was_charging = False
+        # Since when the charger has told that it isn't charging, and when charging last began after that.
+        self._paused_at: datetime | None = None
+        self._charging_from: datetime | None = None
+        # Whether the charger still tells of charging after the car was unplugged.
+        self._lags = False
         # What the charger last told, for when it can't be read.
         self._last_charging = False
         self._last_full = False
@@ -173,8 +179,8 @@ class Controller:
     async def async_load(self) -> None:
         """Load what was stored, and the user's actions."""
         if data := await self._store.async_load():
-            self.settings.update({key: value for key, value in data["settings"].items() if key in DEFAULTS})
-            self.programs = [Program.from_dict(program) for program in data.get("programs", [])]
+            self.settings.update(data["settings"])
+            self.programs = [Program.from_dict(program) for program in data["programs"]]
             self.sessions = [Session.from_dict(row) for row in data["sessions"]]
             self._prune_sessions(dt_util.utcnow())
             self.session = Session.from_dict(data["session"]) if data["session"] else None
@@ -188,19 +194,17 @@ class Controller:
                 self._forecast = data["forecast"]
             self._plugged, self._soc = data["plugged"], data["soc"]
             # Where another tracker was, or whether the car was in another zone, tells nothing of its leaving.
-            if data.get("home_of") == self._home_of:
+            if data["home_of"] == self._home_of:
                 self._home = data["home"]
-                self._arrived = datetime.fromisoformat(data["arrived"]) if data.get("arrived") else None
-                self._told_unplugged = data.get("told_unplugged", False)
+                self._arrived = datetime.fromisoformat(data["arrived"]) if data["arrived"] else None
+                self._told_unplugged = data["told_unplugged"]
             self._energy = data["energy"]
             self._energy_at = datetime.fromisoformat(data["energy_at"]) if data["energy_at"] else None
             self._cycle_energy, self._cycle_time = data["cycle_energy"], timedelta(seconds=data["cycle_time"])
-            self._period = data.get("period")
+            self._period = data["period"]
             self.charged_slots = [datetime.fromisoformat(slot) for slot in data["charged_slots"]]
             if data["estimate"] is not None and self._estimates:
                 self._estimate = SocEstimate.restore(self.options[CONF_CAPACITY], self._has_full_state, data["estimate"])
-        if self.settings["mode"] not in list(Mode):
-            self.settings["mode"] = Mode.PROGRAM
         if not self.programs:
             self.programs = [await self._first_program()]
         if self.settings["program"] not in [program.id for program in self.programs]:
@@ -263,6 +267,7 @@ class Controller:
         await self._store.async_remove()
 
     def _data(self) -> dict[str, Any]:
+        self._save_pending = False
         return {
             "settings": self.settings,
             "programs": [program.as_dict() for program in self.programs],
@@ -423,8 +428,9 @@ class Controller:
         if self.options.get(CONF_POWER_ENTITY):
             power = self._read_power()
             return None if power is None else power > 0.1
+        # A switch may stay on with no car to charge.
         allowed = self.allowed()
-        return None if allowed is None else allowed and not self.full()
+        return None if allowed is None else allowed and self._plugged and not self.full()
 
     def _read_full(self) -> bool | None:
         return self._is(CONF_FULL_ENTITY, CONF_FULL_STATES) if self._has_full_state else False
@@ -523,9 +529,11 @@ class Controller:
             return None
         if kind == PRICE_FIXED:
             return self.options[CONF_FIXED_PRICE]
-        if self._forecast:
-            return self.prices.get(floor_slot(moment))
-        return self.prices.get(floor_slot(moment), self._price_now)
+        slot = floor_slot(moment)
+        # The price right now tells nothing of the coming ones.
+        if self._forecast or slot > floor_slot(dt_util.utcnow()):
+            return self.prices.get(slot)
+        return self.prices.get(slot, self._price_now)
 
     def _cost_at(self, moment: datetime) -> float | None:
         price = self.price_at(moment)
@@ -644,7 +652,10 @@ class Controller:
             listener(data)
 
     def _save(self) -> None:
-        self._store.async_delay_save(self._data, _SAVE_DELAY)
+        # Each call would put a save already waiting off again, and a charge changes more often than the delay is long.
+        if not self._save_pending:
+            self._save_pending = True
+            self._store.async_delay_save(self._data, _SAVE_DELAY)
 
     # Deciding
 
@@ -696,6 +707,7 @@ class Controller:
         if self._plugged != was:
             # Whatever the charger told last was about another visit.
             self._last_charging, self._last_full = self.charging(), self.full()
+            self._lags = not self._plugged and self.charging()
         if self._plugged and not was:
             self._start_cycle()
             self._held = False
@@ -741,6 +753,10 @@ class Controller:
         charging, since = self.charging(), self._counted_at
         was_charging, self._was_charging = self._was_charging, charging
         self._counted_at = now
+        if self._read_charging() is False:
+            self._paused_at, self._lags = self._paused_at or now, False
+        elif charging and self._paused_at:
+            self._paused_at, self._charging_from = None, now
         if since and was_charging:
             self._cycle_time += now - since
             slot = floor_slot(since)
@@ -761,10 +777,14 @@ class Controller:
             added, since = self._power_held * ((now - self._power_at) / timedelta(hours=1)), self._power_at
         if self.options.get(CONF_POWER_ENTITY):
             self._power_at, self._power_held = (now, power) if power is not None else (None, 0.0)
-        if charging and self.session is None and not self.full():
-            # A session's first energy counts from its start, not from the end of the one before.
+        if charging and self.session is None and not self.full() and not self._lags:
             self.session = Session(now, now, held=self._held)
-            since = now
+            self._charging_from = now
+        # The first energy after a pause was taken since charging began again, not since the last energy before it. A charger
+        # may tell of that energy before it tells of charging, and of a charge's last energy after it has ended.
+        began = now if self._paused_at and now - self._paused_at > SLOT else self._charging_from
+        if began:
+            since = max(since, began)
         if added > 0:
             self._take(added, since, now)
         if self.session and self.counts_energy:
@@ -992,6 +1012,9 @@ class Controller:
                     break
                 own = self._ready_ahead(now, stretch, len(slots))
             elif stretch.rule.kind is Kind.PRICE:
+                if self._price_source and not self._forecast:
+                    # Whether its quarters are cheap enough is known only as they come.
+                    break
                 own = [slot for slot in own if (price := self.price_at(slot)) is not None and price < stretch.rule.limit]
             elif stretch.rule.kind is Kind.NONE:
                 own = []

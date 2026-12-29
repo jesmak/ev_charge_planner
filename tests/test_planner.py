@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.ev_charge_planner.planner import (
+from custom_components.ev_charging_programs.planner import (
     PlanState,
     Window,
     cheapest,
@@ -17,7 +17,7 @@ from custom_components.ev_charge_planner.planner import (
     slots_between,
     without_prices,
 )
-from custom_components.ev_charge_planner.prices import SLOT, read_prices
+from custom_components.ev_charging_programs.prices import SLOT, read_prices
 
 ZONE = ZoneInfo("Europe/Helsinki")
 

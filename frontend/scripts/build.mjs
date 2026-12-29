@@ -1,6 +1,6 @@
 /**
  * Bundles src/ into the single file the integration serves,
- * custom_components/ev_charge_planner/www/ev-charge-card.js
+ * custom_components/ev_charging_programs/www/ev-charge-card.js
  *
  * The card carries the integration's version, as the two are released together. lit is bundled, as Home Assistant
  * doesn't hand cards a copy of it. The output is not minified, so anyone can read what runs in their browser.
@@ -48,8 +48,8 @@ async function replaceAsync(text, pattern, replacer) {
     return parts.join("") + text.slice(last);
 }
 
-const manifest = JSON.parse(await readFile(new URL("../../custom_components/ev_charge_planner/manifest.json", import.meta.url), "utf8"));
-const outfile = "../custom_components/ev_charge_planner/www/ev-charge-card.js";
+const manifest = JSON.parse(await readFile(new URL("../../custom_components/ev_charging_programs/manifest.json", import.meta.url), "utf8"));
+const outfile = "../custom_components/ev_charging_programs/www/ev-charge-card.js";
 
 await build({
     entryPoints: ["src/ev-charge-card.ts"],

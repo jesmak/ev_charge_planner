@@ -1,6 +1,6 @@
 {
-  "domain": "ev_charge_planner",
-  "name": "EV charge planner",
+  "domain": "ev_charging_programs",
+  "name": "EV charging programs",
   "categories": [
     "energy.ev_charging"
   ],
@@ -18,5 +18,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/jesmak/ev_charge_planner/issues",
   "requirements": [],
-  "version": "1.0.1"
+  "version": "2.0.0"
 }

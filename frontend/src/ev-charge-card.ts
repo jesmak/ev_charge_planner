@@ -27,13 +27,14 @@ import { dateFormat, numberFormat } from "./format";
 import type { HassEntity, HomeAssistant } from "./hass";
 import { gridRows, heightStyle, listHeight, rowsHeight, validHeight, validListRows, validRows } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
-import { lineRest, markBar, measureLine, nothingToShow, placeDialog, problem, revealIn } from "./look";
+import { closeBeside, lineRest, markBar, measureLine, nothingToShow, placeDialog, problem, revealIn } from "./look";
 import type { LineFit, LinePart } from "./look";
 import {
     LEGEND_SHARE,
     NUMBER_GAP,
     NUMBER_HEIGHT,
     alongBars,
+    alongKeys,
     drawnScale,
     fitLegend,
     labelFits,
@@ -62,7 +63,7 @@ import {
 } from "./size";
 import type { Traits } from "./size";
 import { cardStyles } from "./styles";
-import { HOUR_MS, MAX_TREND_HOURS, midnights, reading, readTrends, trendPaths, valueAt } from "./trend";
+import { HOUR_MS, MAX_TREND_HOURS, midnights, reading, readTrends, since, trendPaths, valueAt } from "./trend";
 import type { Reading } from "./trend";
 import {
     CHARTS,
@@ -183,7 +184,7 @@ export class EvChargeCard extends LitElement {
     private readonly outside = (event: Event) => {
         const inside = (name: string) =>
             event.composedPath().some((target) => target instanceof Element && target.matches(name) && this.renderRoot.contains(target));
-        if (this.pointed !== undefined && !inside(".quarters")) {
+        if (this.pointed !== undefined && !inside(".quarters, .strip-bar")) {
             this.pointed = undefined;
         }
         if (this.pointedDay !== undefined && !inside(".days-plot")) {
@@ -852,7 +853,13 @@ export class EvChargeCard extends LitElement {
                 <span class="look-line-main">${own || said.title}</span>
                 ${lineRest(rest, this.lineFit)}
             </div>
-            <dialog class="look-dialog" aria-label=${charger.name} @close=${this.wholeClosed} @click=${this.wholeClicked}></dialog>`;
+            <dialog
+                class="look-dialog"
+                aria-label=${charger.name}
+                @close=${this.wholeClosed}
+                @pointerdown=${closeBeside}
+                @click=${closeBeside}
+            ></dialog>`;
     }
 
     private readonly openWhole = (): void => {
@@ -906,16 +913,6 @@ export class EvChargeCard extends LitElement {
         this.renderRoot.querySelector(".look-dialog")?.replaceChildren();
         this.inner = undefined;
         this.renderRoot.querySelector<HTMLElement>(".look-line")?.focus();
-    };
-
-    /** A tap on the backdrop, outside the dialog's box, closes it. */
-    private readonly wholeClicked = (event: MouseEvent): void => {
-        const dialog = event.currentTarget as HTMLDialogElement;
-        const box = dialog.getBoundingClientRect();
-        const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-        if (event.target === dialog && outside) {
-            dialog.close();
-        }
     };
 
     // ---- The charts ----
@@ -1000,10 +997,13 @@ export class EvChargeCard extends LitElement {
                 <div
                     class="strip-bar"
                     role="img"
+                    tabindex="0"
                     aria-label=${this.text("card.chart")}
                     @pointerdown=${(event: PointerEvent) => this.point(event, list, 0)}
                     @pointermove=${(event: PointerEvent) => this.point(event, list, 0)}
                     @pointerleave=${this.unpoint}
+                    @keydown=${(event: KeyboardEvent) => this.pointNext(event, list)}
+                    @blur=${this.leaveChart}
                 >
                     <div class="track ${charger.forecast ? "split" : ""}">
                         ${runs.map(({ state, start, end }) => html`<i class="slot ${state}" style=${across(start, end)}></i>`)}
@@ -1023,6 +1023,23 @@ export class EvChargeCard extends LitElement {
     private point(event: PointerEvent, list: Slot[], inset?: number): void {
         this.pointed = list[Math.floor(alongBars(event, inset) * list.length)]?.start;
     }
+
+    /** Moves along the quarters with the keys, from the one under way. */
+    private pointNext(event: KeyboardEvent, list: Slot[]): void {
+        const at = this.pointed ?? Math.floor(this.now / SLOT_MS) * SLOT_MS;
+        const next = alongKeys(
+            event,
+            list.findIndex((slot) => slot.start === at),
+            list.length,
+        );
+        if (next !== undefined) {
+            this.pointed = list[next].start;
+        }
+    }
+
+    private readonly leaveChart = (): void => {
+        this.pointed = undefined;
+    };
 
     private readonly unpoint = (event: PointerEvent): void => {
         // A finger lifted leaves the popup to be read, until a tap elsewhere.
@@ -1054,10 +1071,13 @@ export class EvChargeCard extends LitElement {
             <div
                 class="look-plot quarters"
                 role="img"
+                tabindex="0"
                 aria-label=${this.text("card.chart")}
                 @pointerdown=${point}
                 @pointermove=${point}
                 @pointerleave=${this.unpoint}
+                @keydown=${(event: KeyboardEvent) => this.pointNext(event, list)}
+                @blur=${this.leaveChart}
             >
                 <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
                     ${drawn}
@@ -1349,10 +1369,10 @@ export class EvChargeCard extends LitElement {
             (entity && (this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || (entity.attributes.friendly_name as string))) ||
             id;
         const value = entity ? this.stateText(entity) : DASH;
-        const content = html`<div class="tile-text"><span>${name}</span><b>${value}</b></div>
+        const content = html`<div class="tile-text" title="${name} ${value}"><span>${name}</span><b>${value}</b></div>
             ${hours ? this.trend(id, hours, index) : nothing}`;
         if (!entity) {
-            return html`<div class="tile" title="${name} ${value}">${content}</div>`;
+            return html`<div class="tile">${content}</div>`;
         }
         return html`<button
             type="button"
@@ -1372,9 +1392,26 @@ export class EvChargeCard extends LitElement {
                     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
                 }
             }}
+            @keydown=${(event: KeyboardEvent) => this.pointNextReading(event, id, hours, index)}
+            @blur=${() => {
+                this.pointedFigure = undefined;
+            }}
         >
             ${content}
         </button>`;
+    }
+
+    /** Moves along a figure's changes with the keys, from the latest one. */
+    private pointNextReading(event: KeyboardEvent, id: string, hours: number | undefined, index: number): void {
+        if (!hours) {
+            return;
+        }
+        const times = since(this.trends.get(id) ?? [], this.now - hours * HOUR_MS).map(({ time }) => time);
+        const pointed = this.pointedFigure?.index === index ? this.pointedFigure.time : this.now;
+        const next = alongKeys(event, times.filter((time) => time <= pointed).length - 1, times.length);
+        if (next !== undefined) {
+            this.pointedFigure = { index, time: times[next] };
+        }
     }
 
     private stateText(entity: HassEntity, value?: string): string {
@@ -1543,7 +1580,9 @@ export class EvChargeCard extends LitElement {
         // In the card the list's height is a part of the card's. In the popup the window limits it when nothing else does.
         const most = !isHistory(this.config) && this.config?.list_rows ? listHeight(this.config) : undefined;
         const total = (key: string, value: string) =>
-            html`<div class="total"><span>${this.text(`card.${key}`)}</span><b>${value}</b></div>`;
+            html`<div class="total" title="${this.text(`card.${key}`)} ${value}">
+                <span>${this.text(`card.${key}`)}</span><b>${value}</b>
+            </div>`;
         return html`<div class="history">
             ${
                 counted && (this.config?.show_history_totals ?? true)
@@ -1605,6 +1644,15 @@ export class EvChargeCard extends LitElement {
             }
         };
         const index = bars.findIndex((day) => day.start === this.pointedDay);
+        // Bars that take a press are one stop for the Tab key, which the arrow keys move.
+        const stop = this.pointedDay ?? chosen ?? bars.at(-1)?.start;
+        const move = (event: KeyboardEvent) => {
+            const next = alongKeys(event, index < 0 ? bars.findIndex((day) => day.start === stop) : index, bars.length);
+            if (next !== undefined) {
+                this.pointedDay = bars[next].start;
+                (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button.bar")[next]?.focus();
+            }
+        };
         const date = (day: Day) => this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" });
         const centre = (at: number) => (at + 0.5) / bars.length;
         const every = Math.ceil(bars.length / 5);
@@ -1614,7 +1662,14 @@ export class EvChargeCard extends LitElement {
                 <div
                     class="look-plot days-plot"
                     role=${choosable ? "group" : "img"}
+                    tabindex=${choosable ? nothing : "0"}
                     aria-label=${this.text("card.charges")}
+                    @keydown=${move}
+                    @focusout=${(event: FocusEvent) => {
+                        if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+                            this.pointedDay = undefined;
+                        }
+                    }}
                     @pointerdown=${point}
                     @pointermove=${point}
                     @pointerleave=${(event: PointerEvent) => {
@@ -1634,6 +1689,7 @@ export class EvChargeCard extends LitElement {
                                 return choosable
                                     ? html`<button
                                           class="bar ${pointed}"
+                                          tabindex=${day.start === stop ? "0" : "-1"}
                                           aria-label="${this.dayName(day)}, ${this.number(day.energy, 1)} kWh"
                                           aria-pressed=${day.start === chosen}
                                           @click=${() => this.choose(day, bars.at(-1)!)}
@@ -1780,9 +1836,10 @@ export class EvChargeCard extends LitElement {
                     this.keepUnsaved(event);
                 }
             }}
-            @click=${(event: Event) => {
-                if (event.target === event.currentTarget && !this.unsaved) {
-                    this.closeDialog();
+            @pointerdown=${closeBeside}
+            @click=${(event: MouseEvent) => {
+                if (!this.unsaved) {
+                    closeBeside(event);
                 }
             }}
         >

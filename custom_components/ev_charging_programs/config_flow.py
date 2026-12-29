@@ -224,6 +224,8 @@ async def check_actions(hass: HomeAssistant, values: Mapping[str, Any]) -> dict[
 async def check_car(hass: HomeAssistant, values: Mapping[str, Any]) -> dict[str, str]:
     """Return the car's errors."""
     needed = {CONF_PLUG_ENTITY, CONF_LOCATION_ENTITY} if values.get(CONF_REMIND) else set()
+    if values.get(CONF_START_ON_PLUG):
+        needed.add(CONF_PLUG_ENTITY)
     if values[CONF_ESTIMATE]:
         needed |= {CONF_PLUG_ENTITY, CONF_SOC_ENTITY, CONF_CAPACITY}
     if values.get(CONF_FREE_ENTITY):
@@ -374,6 +376,8 @@ class PlannerOptionsFlow(OptionsFlow):
             values = _flat(user_input)
             merged = self._merged("charger", values)
             errors = await check_charger(self.hass, merged)
+            if merged.get(CONF_START_ON_PLUG) and not merged.get(CONF_PLUG_ENTITY):
+                errors["base"] = "needs_plug"
             if not errors:
                 self._values = merged
                 return await self.async_step_actions() if values[CONF_METHOD] == METHOD_ACTIONS else self._save()

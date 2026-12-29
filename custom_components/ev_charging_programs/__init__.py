@@ -1,4 +1,4 @@
-"""EV charge planner: charges an electric car by programs of price limits and ready-by times, or always, with any charger."""
+"""EV charging programs: charges an electric car by programs of price limits and ready-by times, or always, with any charger."""
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform

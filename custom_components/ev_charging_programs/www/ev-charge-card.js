@@ -1,4 +1,4 @@
-/*! ev-charge-card 1.0.1 | MIT License */
+/*! ev-charge-card 2.0.0 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -836,8 +836,8 @@ function stepped(value, step, direction, min, max) {
 }
 
 // src/const.ts
-var CARD_VERSION = "1.0.1";
-var DOMAIN = "ev_charge_planner";
+var CARD_VERSION = "2.0.0";
+var DOMAIN = "ev_charging_programs";
 
 // src/editor-parts.ts
 function helperOf(text, name, title = "") {
@@ -1121,8 +1121,8 @@ function heightStyle(config, layout) {
 var en_default = {
   common: {
     name: "EV charging",
-    description: "What the car's charging does and why, from the EV charge planner integration",
-    invalid_configuration: "Invalid configuration.",
+    description: "What the car's charging does and why, from the EV charging programs integration",
+    invalid_configuration: "Invalid configuration",
     invalid_history_days: "Invalid history_days. It must be a whole number from 1 to 60.",
     invalid_car_entities: "Invalid car_entities. It must be a list of entities.",
     invalid_chart_hours: "Invalid chart_hours. It must be a number from 1 to 100.",
@@ -1223,8 +1223,6 @@ var en_default = {
     turn_on: "Turn control on",
     turn_off: "Turn control off",
     loading: "Loading\u2026",
-    limit_off: "Off",
-    limit_on: "On",
     only_under: "Charge only under",
     about_program: "What the program does",
     leaving: "When the car leaves, change to",
@@ -1337,8 +1335,8 @@ var en_default = {
 var fi_default = {
   common: {
     name: "Auton lataus",
-    description: "Mit\xE4 auton lataus tekee ja miksi, EV charge planner -integraatiosta",
-    invalid_configuration: "Virheellinen m\xE4\xE4ritys.",
+    description: "Mit\xE4 auton lataus tekee ja miksi, EV charging programs -integraatiosta",
+    invalid_configuration: "Virheellinen m\xE4\xE4ritys",
     invalid_history_days: "Virheellinen history_days. Sen on oltava kokonaisluku v\xE4lilt\xE4 1\u201360.",
     invalid_car_entities: "Virheellinen car_entities. Sen on oltava lista entiteeteist\xE4.",
     invalid_chart_hours: "Virheellinen chart_hours. Sen on oltava luku v\xE4lilt\xE4 1\u2013100.",
@@ -1439,8 +1437,6 @@ var fi_default = {
     turn_on: "Ota ohjaus k\xE4ytt\xF6\xF6n",
     turn_off: "Ohjaus pois p\xE4\xE4lt\xE4",
     loading: "Ladataan\u2026",
-    limit_off: "Ei k\xE4yt\xF6ss\xE4",
-    limit_on: "K\xE4yt\xF6ss\xE4",
     only_under: "Lataa vain alle",
     about_program: "Ohjelman sis\xE4lt\xF6",
     leaving: "Auton l\xE4htiess\xE4 vaihda tilaksi",
@@ -1554,7 +1550,6 @@ var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_defau
 var LANGUAGES = Object.fromEntries(
   Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
 );
-var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
 function translate(language, key) {
   for (const code of languageCodes(language)) {
     const text = read(LANGUAGES[code], key);
@@ -2255,6 +2250,123 @@ function revealIn(scroller, first, last) {
     scroller.scrollBy({ top: down, behavior: "smooth" });
   }
 }
+var lookPills = /* @__PURE__ */ (() => i`
+    .look-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .look-pill {
+        font: inherit;
+        font-size: 12px;
+        line-height: 18px;
+        border: 1px solid var(--divider-color);
+        background: none;
+        color: var(--primary-text-color);
+        border-radius: 999px;
+        padding: 3px 10px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .look-pill.on {
+        border-color: var(--primary-color);
+        color: var(--primary-color);
+        background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    }
+
+    .look-pill:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    @media (hover: hover) {
+        .look-pill:not(.on):hover {
+            border-color: var(--secondary-text-color);
+        }
+    }
+`)();
+var lookSwitch = /* @__PURE__ */ (() => i`
+    .look-switch {
+        position: relative;
+        flex: none;
+        width: 36px;
+        height: 20px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--secondary-text-color) 30%, transparent);
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+
+    .look-switch::before {
+        content: "";
+        position: absolute;
+        top: 3px;
+        inset-inline-start: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--secondary-text-color);
+        transition:
+            inset-inline-start 0.2s ease,
+            background-color 0.2s ease;
+    }
+
+    /* A finger's worth of room around it, which takes none in the layout. */
+    .look-switch::after {
+        content: "";
+        position: absolute;
+        inset: -10px -6px;
+    }
+
+    .look-switch.on {
+        background: color-mix(in srgb, var(--success-color, #43a047) 35%, transparent);
+    }
+
+    .look-switch.on::before {
+        inset-inline-start: 19px;
+        background: var(--success-color, #43a047);
+    }
+
+    .look-switch:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+
+    .look-switch:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    @media (hover: hover) {
+        .look-switch:not(:disabled):hover::before {
+            background: var(--primary-text-color);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .look-switch,
+        .look-switch::before {
+            transition: none;
+        }
+    }
+`)();
+function slideSwitch(on, name, turn) {
+  return b2`<button
+        type="button"
+        role="switch"
+        class="look-switch ${on ? "on" : ""}"
+        aria-checked=${on ? "true" : "false"}
+        aria-label=${name}
+        title=${name}
+        ?disabled=${on === void 0}
+        @click=${turn}
+    ></button>`;
+}
 var lookLine = /* @__PURE__ */ (() => i`
     .look-line {
         display: flex;
@@ -2700,6 +2812,8 @@ var lookDialog = /* @__PURE__ */ (() => i`
             var(--primary-background-color, #fff);
         color: var(--primary-text-color);
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        /* The dialog itself takes the focus after a press on nothing in it, and a key then outlines all of it. */
+        outline: none;
         animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
     }
 
@@ -2755,9 +2869,20 @@ function placeDialog(dialog, line) {
   const width = Math.min(Math.max(box.width, DIALOG_MIN_PX), window.innerWidth - 2 * DIALOG_EDGE_PX);
   dialog.style.width = `${width}px`;
   dialog.style.left = `${Math.min(Math.max(box.left, DIALOG_EDGE_PX), window.innerWidth - width - DIALOG_EDGE_PX)}px`;
-  const height = dialog.offsetHeight;
-  const top = box.top + height <= window.innerHeight - DIALOG_EDGE_PX ? box.top : box.bottom - height;
-  dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
+  const lowest = window.innerHeight - dialog.offsetHeight - DIALOG_EDGE_PX;
+  dialog.style.top = `${Math.max(Math.min(box.top, lowest), DIALOG_EDGE_PX)}px`;
+}
+var pressedBeside = /* @__PURE__ */ new WeakSet();
+function closeBeside(event) {
+  const dialog = event.currentTarget;
+  const { clientX: x2, clientY: y3 } = event;
+  const box = dialog.getBoundingClientRect();
+  const beside = event.target === dialog && (x2 < box.left || x2 > box.right || y3 < box.top || y3 > box.bottom);
+  if (event.type === "pointerdown") {
+    pressedBeside[beside ? "add" : "delete"](dialog);
+  } else if (beside && pressedBeside.has(dialog)) {
+    dialog.close();
+  }
 }
 
 // src/plot.ts
@@ -2770,6 +2895,14 @@ var INSET = PLOT_SIDE + 1;
 function alongBars(event, inset = INSET) {
   const plot = event.currentTarget.getBoundingClientRect();
   return Math.min(Math.max((event.clientX - plot.left - inset) / (plot.width - 2 * inset), 0), 1 - 1e-6);
+}
+function alongKeys(event, at, count) {
+  const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: count - 1 }[event.key];
+  if (next === void 0 || !count) {
+    return void 0;
+  }
+  event.preventDefault();
+  return Math.min(Math.max(next, 0), count - 1);
 }
 var LABEL_SHARE = 0.013;
 var labelFits = (share, label) => Math.min(share, 1 - share) >= label.length * LABEL_SHARE;
@@ -3092,6 +3225,8 @@ var cardStyles = [
   lookMessage,
   lookLine,
   lookPlot,
+  lookPills,
+  lookSwitch,
   lookTip,
   lookDialog,
   plotStyles,
@@ -3160,7 +3295,9 @@ var cardStyles = [
         }
         button:focus-visible,
         select:focus-visible,
-        input:focus-visible {
+        input:focus-visible,
+        .look-plot:focus-visible,
+        .strip-bar:focus-visible {
             outline: 2px solid var(--primary-color);
             outline-offset: 1px;
         }
@@ -3808,17 +3945,23 @@ var cardStyles = [
             font-size: 13px;
             color: var(--primary-text-color);
         }
-        .day > button::after {
+        .listing {
+            position: relative;
+        }
+        .day > button::after,
+        .listing::after {
             content: "";
             position: absolute;
             inset: 2px -4px;
             border-radius: 8px;
             pointer-events: none;
         }
-        .day > button:focus-visible {
+        .day > button:focus-visible,
+        .listing:focus-visible {
             outline: none;
         }
-        .day > button:focus-visible::after {
+        .day > button:focus-visible::after,
+        .listing:focus-visible::after {
             outline: 2px solid var(--primary-color);
             outline-offset: -2px;
         }
@@ -3856,7 +3999,8 @@ var cardStyles = [
             flex: none;
             transition: transform var(--charge-fold);
         }
-        .day.open .chevron ha-icon {
+        .day.open .chevron ha-icon,
+        .period.open .chevron ha-icon {
             transform: rotate(90deg);
         }
         .fold {
@@ -3864,7 +4008,8 @@ var cardStyles = [
             grid-template-rows: 0fr;
             transition: grid-template-rows var(--charge-fold);
         }
-        .day.open .fold {
+        .day.open .fold,
+        .period.open .fold {
             grid-template-rows: 1fr;
         }
         .fold > div {
@@ -3897,6 +4042,8 @@ var cardStyles = [
             background: var(--ha-dialog-surface-background, var(--card-background-color, #fff));
             color: var(--primary-text-color);
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            /* As .look-dialog has it. */
+            outline: none;
             animation: look-dialog-in var(--ha-animation-duration-normal, 250ms) ease;
         }
         .popup[open] {
@@ -3943,41 +4090,6 @@ var cardStyles = [
             padding-bottom: 10px;
             font-size: 12px;
             color: var(--secondary-text-color);
-        }
-        .segments {
-            display: flex;
-            height: 28px;
-            box-sizing: border-box;
-            border: 1px solid var(--divider-color);
-            border-radius: 14px;
-            overflow: hidden;
-        }
-        .row .segments {
-            flex: 0 1 190px;
-        }
-        .segment {
-            flex: 1 1 0;
-            min-width: 0;
-            padding: 0 6px;
-            font-size: 12px;
-            line-height: 16px;
-            color: var(--secondary-text-color);
-        }
-        .segment span {
-            display: block;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .segment.on {
-            color: var(--primary-color);
-            font-weight: 500;
-            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
-        }
-        /* Inside the control, which clips. An outer ring would lose its sides. */
-        .segment:focus-visible {
-            outline-offset: -2px;
-            border-radius: 14px;
         }
         select,
         input[type="time"],
@@ -4101,6 +4213,13 @@ var cardStyles = [
         .body > * {
             flex: none;
         }
+        .body.list {
+            gap: 0;
+        }
+        /* The thumb would change size on every frame of a slide. */
+        .body.sliding::-webkit-scrollbar-thumb {
+            background: transparent;
+        }
         .body > .row {
             padding: 0;
             min-height: 36px;
@@ -4130,7 +4249,6 @@ var cardStyles = [
             --mdc-icon-size: 18px;
         }
         .link.remove {
-            padding-inline-start: 10px;
             color: var(--error-color, #db4437);
         }
         .foot {
@@ -4151,18 +4269,17 @@ var cardStyles = [
             align-items: center;
             gap: 10px;
             width: 100%;
-            padding: 4px 0;
+            padding: 8px 0;
             text-align: start;
             font-size: 13px;
             line-height: 18px;
             --mdc-icon-size: 20px;
         }
         .listing + .listing {
-            padding-top: 12px;
             border-top: 1px solid var(--charge-track);
         }
-        .listing > span,
-        .summary > span {
+        .listing > span:not(.chevron),
+        .summary > span:not(.chevron) {
             flex: 1;
             min-width: 0;
         }
@@ -4178,11 +4295,6 @@ var cardStyles = [
             font-style: normal;
             color: var(--primary-color);
         }
-        .listing ha-icon,
-        .summary ha-icon {
-            flex: none;
-            color: var(--secondary-text-color);
-        }
         .period {
             padding: 0 12px;
             border: 1px solid var(--divider-color);
@@ -4192,12 +4304,17 @@ var cardStyles = [
             display: flex;
             align-items: center;
             gap: 10px;
-            width: 100%;
-            padding: 8px 0;
+            /* As wide as the period's frame, for its focus ring to go around the text. */
+            width: calc(100% + 24px);
+            margin-inline: -12px;
+            padding: 8px 12px;
+            border-radius: 9px;
             text-align: start;
             font-size: 13px;
             line-height: 18px;
-            --mdc-icon-size: 20px;
+        }
+        .summary:focus-visible {
+            outline-offset: -2px;
         }
         .summary i {
             flex: none;
@@ -4205,20 +4322,19 @@ var cardStyles = [
             height: 10px;
             border-radius: 50%;
         }
+        /* A fold clips, and the controls' focus rings reach past them. */
+        .period > .fold {
+            margin-inline: -12px;
+        }
+        .period > .fold > div {
+            padding-inline: 12px;
+        }
         .fields {
             border-top: 1px solid var(--charge-track);
             padding-bottom: 6px;
         }
         .period > .row > b {
             flex: 1;
-        }
-        /* As wide as its words, which differ in length. */
-        .period > .row .segments {
-            flex: 0 1 auto;
-        }
-        .period > .row .segment {
-            flex: 1 1 auto;
-            padding: 0 10px;
         }
         .clocks {
             display: flex;
@@ -4242,7 +4358,7 @@ var cardStyles = [
         .week-days .on {
             color: var(--primary-color);
             border-color: var(--primary-color);
-            background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+            background: color-mix(in srgb, var(--primary-color) 12%, transparent);
         }
         .kind-ready {
             background: var(--primary-color);
@@ -4299,31 +4415,32 @@ var cardStyles = [
                 color: var(--primary-text-color);
                 background: var(--charge-lit);
             }
-            .modes button:not(.on):not(:disabled):hover,
-            .segment:not(.on):hover {
+            .modes button:not(.on):not(:disabled):hover {
                 color: var(--primary-text-color);
             }
             button.tile:hover,
-            .day > button:hover::after {
+            .day > button:hover::after,
+            .listing:hover::after {
                 background: var(--charge-lit);
             }
-            .day > button:hover .chevron {
+            .day > button:hover .chevron,
+            .summary:hover .chevron,
+            .listing:hover .chevron {
                 color: var(--primary-text-color);
             }
             .stepper button:not(:disabled):hover,
+            .stepper label:not(:focus-within):hover,
+            .week-days button:not(.on):hover,
             select:hover,
-            input[type="time"]:hover {
+            input[type="time"]:hover,
+            input[type="text"]:hover {
                 border-color: var(--secondary-text-color);
             }
             .bubble > button:hover {
                 background: var(--charge-lit);
             }
             .link:not(:disabled):hover {
-                background: color-mix(in srgb, currentColor 12%, transparent);
-            }
-            .listing:hover b,
-            .summary:hover b {
-                color: var(--primary-color);
+                text-decoration: underline;
             }
             .take:not(:disabled):hover {
                 filter: brightness(1.1);
@@ -4342,8 +4459,21 @@ var cardStyles = [
             padding: 0;
             max-height: calc(100dvh - 16px);
             overflow: auto;
-            scrollbar-width: thin;
-            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 40%, transparent) transparent;
+            /* Without this the browser draws its own bar in place of the one below. */
+            scrollbar-color: auto;
+        }
+        .look-dialog::-webkit-scrollbar {
+            width: 4px;
+        }
+        .look-dialog::-webkit-scrollbar-thumb {
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            .look-dialog {
+                scrollbar-width: thin;
+                scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
+            }
         }
         .look-dialog > * {
             flex: none;
@@ -4368,6 +4498,7 @@ var AMOUNTS = {
   time: [3, 0.5, 0.25, 48]
 };
 var LIMIT_MOST = 1e3;
+var SLIDE_MS = 1e3;
 function chooser(label, options, chosen, choose) {
   return b2`<span class="select"
         ><select aria-label=${label} .value=${l3(chosen)} @change=${(event) => choose(event.target.value)}>
@@ -4384,6 +4515,7 @@ var ProgramEditor = class extends i4 {
     /** The draft as it was opened. */
     this.opened = "";
     this.openPeriod = -1;
+    this.sliding = false;
     this.deleting = false;
     this.busy = false;
     this.create = () => {
@@ -4396,10 +4528,25 @@ var ProgramEditor = class extends i4 {
       const base = this.priced() ? { kind: "price", limit: this.usualLimit() } : { kind: "none" };
       this.edit({ id: "", name: free, base, periods: [] });
     };
+    this.slid = (event) => {
+      if (event.propertyName === "grid-template-rows" && event.target === event.currentTarget) {
+        this.slideEnded();
+      }
+    };
+    this.slideEnded = () => {
+      window.clearTimeout(this.slideTimer);
+      this.sliding = false;
+      const scroller = this.renderRoot.querySelector(".look-scroll");
+      const open = this.renderRoot.querySelector(".period.open");
+      if (scroller && open) {
+        revealIn(scroller, open, open);
+      }
+    };
     this.addPeriod = () => {
       const periods = this.draft.periods;
       this.change({ periods: [...periods, { days: [...DAYS], start: "21:00", end: "07:00", rule: this.freshRule("ready") }] });
       this.openPeriod = periods.length;
+      void this.updateComplete.then(this.slideEnded);
     };
     this.save = () => {
       const { id, ...program } = this.draft;
@@ -4423,13 +4570,12 @@ var ProgramEditor = class extends i4 {
       this.edit(this.charger.programs.find(({ id }) => id === this.charger.program));
     }
   }
-  updated(changed) {
-    const scroller = this.renderRoot.querySelector(".look-scroll");
-    markBar(this, scroller);
-    const open = this.renderRoot.querySelector(".period.open");
-    if (changed.has("openPeriod") && scroller && open) {
-      revealIn(scroller, open, open);
-    }
+  updated() {
+    markBar(this, this.renderRoot.querySelector(".look-scroll"));
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.clearTimeout(this.slideTimer);
   }
   render() {
     const { draft } = this;
@@ -4449,7 +4595,7 @@ var ProgramEditor = class extends i4 {
   // ---- The list ----
   list() {
     const text = this.words.text;
-    return b2`<div class="body look-scroll">
+    return b2`<div class="body list look-scroll">
                 ${this.charger.programs.map(
       (program) => b2`<button type="button" class="listing" @click=${() => this.edit(program)}>
                             <span>
@@ -4457,7 +4603,7 @@ var ProgramEditor = class extends i4 {
                                 ${this.lines(program).map((line) => b2`<small>${line}</small>`)}
                             </span>
                             ${program.id === this.charger.program ? b2`<em>${text("program.in_use")}</em>` : A}
-                            <ha-icon icon="mdi:chevron-right"></ha-icon>
+                            <span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
                         </button>`
     )}
             </div>
@@ -4506,7 +4652,7 @@ var ProgramEditor = class extends i4 {
   program(draft) {
     const text = this.words.text;
     const wrong = problem2(draft, this.charger.programs) ?? this.failure;
-    return b2`<div class="body look-scroll">
+    return b2`<div class="body look-scroll ${this.sliding ? "sliding" : ""}">
                 <div class="row">
                     <span>${text("program.name")}</span>
                     <input
@@ -4571,37 +4717,39 @@ var ProgramEditor = class extends i4 {
     }}
             />`;
     return b2`<div class="period ${open ? "open" : ""}">
-            <button type="button" class="summary" aria-expanded=${open} @click=${() => this.openPeriod = open ? -1 : index}>
+            <button type="button" class="summary" aria-expanded=${open} @click=${() => this.togglePeriod(index)}>
                 <i class="kind-${rule.kind}"></i>
                 <span><b>${whenText(period, this.words)}</b><small>${ruleText(rule, this.words, period.end)}</small></span>
-                <ha-icon .icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
+                <span class="chevron"><ha-icon icon="mdi:chevron-right"></ha-icon></span>
             </button>
-            ${open ? b2`<div class="fields">
-                          <div class="row">
-                              <span>${text("program.days")}</span>
-                              <span class="week-days" role="group" aria-label=${text("program.days")}>
-                                  ${DAYS.map((day) => {
+            <div class="fold" ?inert=${!open} @transitionend=${this.slid}>
+                <div>
+                    <div class="fields">
+                        <div class="row">
+                            <span>${text("program.days")}</span>
+                            <span class="week-days" role="group" aria-label=${text("program.days")}>
+                                ${DAYS.map((day) => {
       const on = period.days.includes(day);
       const days = on ? period.days.filter((other) => other !== day) : [...period.days, day].sort();
       return b2`<button
-                                          type="button"
-                                          class=${on ? "on" : ""}
-                                          aria-pressed=${on}
-                                          aria-label=${dayName(day, this.words, "long")}
-                                          title=${dayName(day, this.words, "long")}
-                                          @click=${() => this.changePeriod(index, { days })}
-                                      >
-                                          ${dayName(day, this.words)}
-                                      </button>`;
+                                        type="button"
+                                        class=${on ? "on" : ""}
+                                        aria-pressed=${on}
+                                        aria-label=${dayName(day, this.words, "long")}
+                                        title=${dayName(day, this.words, "long")}
+                                        @click=${() => this.changePeriod(index, { days })}
+                                    >
+                                        ${dayName(day, this.words)}
+                                    </button>`;
     })}
-                              </span>
-                          </div>
-                          <div class="row">
-                              <span>${text("program.clock")}</span><span class="clocks">${clock2("start")}–${clock2("end")}</span>
-                          </div>
-                          <div class="row">
-                              <span>${text("program.charging")}</span>
-                              ${chooser(
+                            </span>
+                        </div>
+                        <div class="row">
+                            <span>${text("program.clock")}</span><span class="clocks">${clock2("start")}–${clock2("end")}</span>
+                        </div>
+                        <div class="row">
+                            <span>${text("program.charging")}</span>
+                            ${chooser(
       text("program.charging"),
       KINDS.filter((kind) => kind !== "price" || this.priced() || kind === rule.kind).map((kind) => [
         kind,
@@ -4610,14 +4758,22 @@ var ProgramEditor = class extends i4 {
       rule.kind,
       (kind) => this.changePeriod(index, { rule: this.freshRule(kind) })
     )}
-                          </div>
-                          ${rule.kind === "ready" ? this.ready(rule, index) : A}
-                          ${rule.kind === "price" ? this.limit(rule.limit, (limit) => this.changePeriod(index, { rule: { ...rule, limit } })) : A}
-                          <button type="button" class="link remove" @click=${() => this.removePeriod(index)}>
-                              ${text("program.delete_period")}
-                          </button>
-                      </div>` : A}
+                        </div>
+                        ${rule.kind === "ready" ? this.ready(rule, index) : A}
+                        ${rule.kind === "price" ? this.limit(rule.limit, (limit) => this.changePeriod(index, { rule: { ...rule, limit } })) : A}
+                        <button type="button" class="link remove" @click=${() => this.removePeriod(index)}>
+                            ${text("program.delete_period")}
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>`;
+  }
+  togglePeriod(index) {
+    this.openPeriod = this.openPeriod === index ? -1 : index;
+    this.sliding = true;
+    window.clearTimeout(this.slideTimer);
+    this.slideTimer = window.setTimeout(this.slideEnded, SLIDE_MS);
   }
   freshRule(kind) {
     if (kind === "price") {
@@ -4645,10 +4801,7 @@ var ProgramEditor = class extends i4 {
             ${Object.values(this.targets).includes("learning") ? b2`<div class="note">${text("card.learning")}</div>` : A}
             ${this.priced() || limited ? b2`<div class="row">
                               <span>${text("card.price_limit")}</span>
-                              ${this.choice([
-      [text("card.limit_off"), !limited, () => set({ limit: null })],
-      [text("card.limit_on"), limited, () => limited || set({ limit: this.usualLimit() })]
-    ])}
+                              ${slideSwitch(limited, text("card.price_limit"), () => set({ limit: limited ? null : this.usualLimit() }))}
                           </div>
                           ${limited ? this.limit(rule.limit, (limit) => set({ limit })) : A}` : A}`;
   }
@@ -4656,10 +4809,11 @@ var ProgramEditor = class extends i4 {
     const text = this.words.text;
     const { base } = draft;
     const price = base.kind === "price";
+    const when = text(draft.periods.length ? "program.otherwise" : "program.always_base");
     return b2`<div class="period">
             <div class="row">
-                <b>${text(draft.periods.length ? "program.otherwise" : "program.always_base")}</b>
-                ${this.priced() || price ? this.choice([
+                <b>${when}</b>
+                ${this.priced() || price ? this.pills(when, [
       [text("program.kind_none"), !price, () => this.change({ base: { kind: "none" } })],
       [text("program.kind_price"), price, () => price || this.change({ base: this.freshRule("price") })]
     ]) : b2`<span>${text("program.kind_none")}</span>`}
@@ -4674,12 +4828,10 @@ var ProgramEditor = class extends i4 {
             <span>${label}</span>${this.stepper(label, limit, step, -LIMIT_MOST, LIMIT_MOST, this.words.unit, set)}
         </div>`;
   }
-  choice(options) {
-    return b2`<span class="segments" role="group">
+  pills(label, options) {
+    return b2`<span class="look-pills" role="group" aria-label=${label}>
             ${options.map(
-      ([label, on, act]) => b2`<button type="button" class="segment ${on ? "on" : ""}" aria-pressed=${on} title=${label} @click=${act}>
-                        <span>${label}</span>
-                    </button>`
+      ([name, on, act]) => b2`<button type="button" class="look-pill ${on ? "on" : ""}" aria-pressed=${on} @click=${act}>${name}</button>`
     )}
         </span>`;
   }
@@ -4758,6 +4910,9 @@ __decorateClass([
 ], ProgramEditor.prototype, "openPeriod", 2);
 __decorateClass([
   r5()
+], ProgramEditor.prototype, "sliding", 2);
+__decorateClass([
+  r5()
 ], ProgramEditor.prototype, "deleting", 2);
 __decorateClass([
   r5()
@@ -4775,7 +4930,7 @@ var RETRY_MS = 1e4;
 var SHOWN_ENTITIES = ["status", "problem", "enabled", "leaving", "mode", "program", "month_energy", "month_cost"];
 var TRENDS_MS = 6e5;
 var NARROW_PX = 400;
-var SLIDE_MS = 1e3;
+var SLIDE_MS2 = 1e3;
 var BEYOND = 100;
 var DASH = "\u2013";
 var BUBBLE_GAP = 4;
@@ -4824,7 +4979,7 @@ var EvChargeCard = class extends i4 {
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measure());
     this.outside = (event) => {
       const inside = (name) => event.composedPath().some((target) => target instanceof Element && target.matches(name) && this.renderRoot.contains(target));
-      if (this.pointed !== void 0 && !inside(".quarters")) {
+      if (this.pointed !== void 0 && !inside(".quarters, .strip-bar")) {
         this.pointed = void 0;
       }
       if (this.pointedDay !== void 0 && !inside(".days-plot")) {
@@ -4867,14 +5022,8 @@ var EvChargeCard = class extends i4 {
       this.inner = void 0;
       this.renderRoot.querySelector(".look-line")?.focus();
     };
-    /** A tap on the backdrop, outside the dialog's box, closes it. */
-    this.wholeClicked = (event) => {
-      const dialog = event.currentTarget;
-      const box = dialog.getBoundingClientRect();
-      const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-      if (event.target === dialog && outside) {
-        dialog.close();
-      }
+    this.leaveChart = () => {
+      this.pointed = void 0;
     };
     this.unpoint = (event) => {
       if (event.pointerType !== "touch") {
@@ -5457,7 +5606,13 @@ var EvChargeCard = class extends i4 {
                 <span class="look-line-main">${own || said.title}</span>
                 ${lineRest(rest, this.lineFit)}
             </div>
-            <dialog class="look-dialog" aria-label=${charger.name} @close=${this.wholeClosed} @click=${this.wholeClicked}></dialog>`;
+            <dialog
+                class="look-dialog"
+                aria-label=${charger.name}
+                @close=${this.wholeClosed}
+                @pointerdown=${closeBeside}
+                @click=${closeBeside}
+            ></dialog>`;
   }
   /** Opens a dialog over the card, where it stays through scrolls, resizes and its content's changes. */
   openOver(dialog) {
@@ -5544,10 +5699,13 @@ var EvChargeCard = class extends i4 {
                 <div
                     class="strip-bar"
                     role="img"
+                    tabindex="0"
                     aria-label=${this.text("card.chart")}
                     @pointerdown=${(event) => this.point(event, list, 0)}
                     @pointermove=${(event) => this.point(event, list, 0)}
                     @pointerleave=${this.unpoint}
+                    @keydown=${(event) => this.pointNext(event, list)}
+                    @blur=${this.leaveChart}
                 >
                     <div class="track ${charger.forecast ? "split" : ""}">
                         ${runs2.map(({ state, start, end }) => b2`<i class="slot ${state}" style=${across(start, end)}></i>`)}
@@ -5565,6 +5723,18 @@ var EvChargeCard = class extends i4 {
   /** Shows the quarter under the pointer. */
   point(event, list, inset) {
     this.pointed = list[Math.floor(alongBars(event, inset) * list.length)]?.start;
+  }
+  /** Moves along the quarters with the keys, from the one under way. */
+  pointNext(event, list) {
+    const at = this.pointed ?? Math.floor(this.now / SLOT_MS) * SLOT_MS;
+    const next = alongKeys(
+      event,
+      list.findIndex((slot) => slot.start === at),
+      list.length
+    );
+    if (next !== void 0) {
+      this.pointed = list[next].start;
+    }
   }
   /** The price limits in force in the quarters drawn, each once. */
   limits(list) {
@@ -5587,10 +5757,13 @@ var EvChargeCard = class extends i4 {
             <div
                 class="look-plot quarters"
                 role="img"
+                tabindex="0"
                 aria-label=${this.text("card.chart")}
                 @pointerdown=${point}
                 @pointermove=${point}
                 @pointerleave=${this.unpoint}
+                @keydown=${(event) => this.pointNext(event, list)}
+                @blur=${this.leaveChart}
             >
                 <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
                     ${drawn}
@@ -5818,10 +5991,10 @@ var EvChargeCard = class extends i4 {
     const entity = this.hass?.states[id];
     const name = given || entity && (this.hass?.formatEntityName?.(entity, [{ type: "entity" }]) || entity.attributes.friendly_name) || id;
     const value = entity ? this.stateText(entity) : DASH;
-    const content = b2`<div class="tile-text"><span>${name}</span><b>${value}</b></div>
+    const content = b2`<div class="tile-text" title="${name} ${value}"><span>${name}</span><b>${value}</b></div>
             ${hours ? this.trend(id, hours, index) : A}`;
     if (!entity) {
-      return b2`<div class="tile" title="${name} ${value}">${content}</div>`;
+      return b2`<div class="tile">${content}</div>`;
     }
     return b2`<button
             type="button"
@@ -5840,9 +6013,25 @@ var EvChargeCard = class extends i4 {
         this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
       }
     }}
+            @keydown=${(event) => this.pointNextReading(event, id, hours, index)}
+            @blur=${() => {
+      this.pointedFigure = void 0;
+    }}
         >
             ${content}
         </button>`;
+  }
+  /** Moves along a figure's changes with the keys, from the latest one. */
+  pointNextReading(event, id, hours, index) {
+    if (!hours) {
+      return;
+    }
+    const times = since(this.trends.get(id) ?? [], this.now - hours * HOUR_MS2).map(({ time }) => time);
+    const pointed = this.pointedFigure?.index === index ? this.pointedFigure.time : this.now;
+    const next = alongKeys(event, times.filter((time) => time <= pointed).length - 1, times.length);
+    if (next !== void 0) {
+      this.pointedFigure = { index, time: times[next] };
+    }
   }
   stateText(entity, value) {
     return this.hass?.formatEntityState?.(entity, value) ?? value ?? entity.state;
@@ -5984,7 +6173,9 @@ var EvChargeCard = class extends i4 {
     const mean = meanPrice(totalled);
     const cost = totalCost(totalled);
     const most = !isHistory(this.config) && this.config?.list_rows ? listHeight(this.config) : void 0;
-    const total = (key, value) => b2`<div class="total"><span>${this.text(`card.${key}`)}</span><b>${value}</b></div>`;
+    const total = (key, value) => b2`<div class="total" title="${this.text(`card.${key}`)} ${value}">
+                <span>${this.text(`card.${key}`)}</span><b>${value}</b>
+            </div>`;
     return b2`<div class="history">
             ${counted && (this.config?.show_history_totals ?? true) ? b2`<div class="totals">
                           ${total(
@@ -6032,6 +6223,14 @@ var EvChargeCard = class extends i4 {
       }
     };
     const index = bars.findIndex((day) => day.start === this.pointedDay);
+    const stop = this.pointedDay ?? chosen ?? bars.at(-1)?.start;
+    const move = (event) => {
+      const next = alongKeys(event, index < 0 ? bars.findIndex((day) => day.start === stop) : index, bars.length);
+      if (next !== void 0) {
+        this.pointedDay = bars[next].start;
+        event.currentTarget.querySelectorAll("button.bar")[next]?.focus();
+      }
+    };
     const date = (day) => this.format(day.start, { day: "numeric", month: "numeric", timeZone: "UTC" });
     const centre = (at) => (at + 0.5) / bars.length;
     const every = Math.ceil(bars.length / 5);
@@ -6041,7 +6240,14 @@ var EvChargeCard = class extends i4 {
                 <div
                     class="look-plot days-plot"
                     role=${choosable ? "group" : "img"}
+                    tabindex=${choosable ? A : "0"}
                     aria-label=${this.text("card.charges")}
+                    @keydown=${move}
+                    @focusout=${(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        this.pointedDay = void 0;
+      }
+    }}
                     @pointerdown=${point}
                     @pointermove=${point}
                     @pointerleave=${(event) => {
@@ -6060,6 +6266,7 @@ var EvChargeCard = class extends i4 {
       const pointed = day.start === this.pointedDay ? "on" : "";
       return choosable ? b2`<button
                                           class="bar ${pointed}"
+                                          tabindex=${day.start === stop ? "0" : "-1"}
                                           aria-label="${this.dayName(day)}, ${this.number(day.energy, 1)} kWh"
                                           aria-pressed=${day.start === chosen}
                                           @click=${() => this.choose(day, bars.at(-1))}
@@ -6132,7 +6339,7 @@ var EvChargeCard = class extends i4 {
     this.openDays = open;
     this.sliding = true;
     window.clearTimeout(this.slideTimer);
-    this.slideTimer = window.setTimeout(() => this.slideEnded(line), SLIDE_MS);
+    this.slideTimer = window.setTimeout(() => this.slideEnded(line), SLIDE_MS2);
   }
   slideEnded(line) {
     window.clearTimeout(this.slideTimer);
@@ -6173,9 +6380,10 @@ var EvChargeCard = class extends i4 {
         this.keepUnsaved(event);
       }
     }}
+            @pointerdown=${closeBeside}
             @click=${(event) => {
-      if (event.target === event.currentTarget && !this.unsaved) {
-        this.closeDialog();
+      if (!this.unsaved) {
+        closeBeside(event);
       }
     }}
         >

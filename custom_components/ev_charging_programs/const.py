@@ -1,9 +1,9 @@
-"""Constants of the EV charge planner."""
+"""Constants of the EV charging programs."""
 
 from datetime import timedelta
 from enum import StrEnum
 
-DOMAIN = "ev_charge_planner"
+DOMAIN = "ev_charging_programs"
 
 # The charger
 CONF_METHOD = "method"

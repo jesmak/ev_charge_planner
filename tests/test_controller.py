@@ -8,7 +8,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ev_charge_planner.planner import slots_between
+from custom_components.ev_charging_programs.planner import slots_between
+from custom_components.ev_charging_programs.prices import SLOT
 
 from .conftest import SWITCH, Charger
 
@@ -317,17 +318,17 @@ async def test_the_card_gets_the_sessions_over_the_websocket(hass, charger: Char
     charger.set("binary_sensor.plug", "off")
     await charger.settle()
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "ev_charge_planner/charger", "entry_id": entry.entry_id})
+    await client.send_json_auto_id({"type": "ev_charging_programs/charger", "entry_id": entry.entry_id})
     result = (await client.receive_json())["result"]
     assert result["entities"]["mode"] == "select.car_mode"
     assert (result["last_session"]["energy"], result["price_unit"], result["forecast"]) == (2, "c/kWh", False)
-    await client.send_json_auto_id({"type": "ev_charge_planner/sessions", "entry_id": entry.entry_id})
+    await client.send_json_auto_id({"type": "ev_charging_programs/sessions", "entry_id": entry.entry_id})
     assert [session["energy"] for session in (await client.receive_json())["result"]] == [2]
-    await client.send_json_auto_id({"type": "ev_charge_planner/charger", "entry_id": "gone"})
+    await client.send_json_auto_id({"type": "ev_charging_programs/charger", "entry_id": "gone"})
     assert (await client.receive_json())["error"]["code"] == "not_found"
     # One that exists but isn't loaded, as while Home Assistant starts, isn't gone.
     await hass.config_entries.async_unload(entry.entry_id)
-    await client.send_json_auto_id({"type": "ev_charge_planner/charger", "entry_id": entry.entry_id})
+    await client.send_json_auto_id({"type": "ev_charging_programs/charger", "entry_id": entry.entry_id})
     assert (await client.receive_json())["error"]["code"] == "not_loaded"
 
 
@@ -340,7 +341,7 @@ async def test_sessions_are_kept_as_long_as_the_card_can_show_them(hass, charger
     await hass.config_entries.async_unload(entry.entry_id)
     # It is 10 January, and the card shows at most 60 days back.
     starts = ["2025-10-01T10:00:00+00:00", "2025-11-09T10:00:00+00:00", "2025-11-12T10:00:00+00:00"]
-    hass_storage[f"ev_charge_planner.{entry.entry_id}"]["data"]["sessions"] = [stored_session(start) for start in starts]
+    hass_storage[f"ev_charging_programs.{entry.entry_id}"]["data"]["sessions"] = [stored_session(start) for start in starts]
     await hass.config_entries.async_setup(entry.entry_id)
     await charger.settle()
     controller = entry.runtime_data
@@ -355,7 +356,7 @@ async def test_sessions_are_kept_as_long_as_the_card_can_show_them(hass, charger
     assert [session.energy for session in controller.sessions] == [2]
     # The last one is kept however old, as the sensors tell of it.
     await hass.config_entries.async_unload(entry.entry_id)
-    hass_storage[f"ev_charge_planner.{entry.entry_id}"]["data"]["sessions"] = [stored_session(starts[0])]
+    hass_storage[f"ev_charging_programs.{entry.entry_id}"]["data"]["sessions"] = [stored_session(starts[0])]
     await hass.config_entries.async_setup(entry.entry_id)
     await charger.settle()
     assert [session.start.isoformat() for session in entry.runtime_data.sessions] == starts[:1]
@@ -860,7 +861,7 @@ async def test_programs_are_edited_over_the_websocket(hass, charger: Charger, se
     client = await hass_ws_client(hass)
 
     async def send(command: str, **message: Any) -> Any:
-        await client.send_json_auto_id({"type": f"ev_charge_planner/{command}", "entry_id": entry.entry_id, **message})
+        await client.send_json_auto_id({"type": f"ev_charging_programs/{command}", "entry_id": entry.entry_id, **message})
         answer = await client.receive_json()
         return answer["result"] if answer["success"] else answer["error"]["code"]
 
@@ -889,7 +890,7 @@ async def test_only_an_admin_edits_programs(hass, charger: Charger, setup, hass_
     client = await hass_ws_client(hass, hass_read_only_access_token)
 
     async def send(command: str, **message: Any) -> Any:
-        await client.send_json_auto_id({"type": f"ev_charge_planner/{command}", "entry_id": entry.entry_id, **message})
+        await client.send_json_auto_id({"type": f"ev_charging_programs/{command}", "entry_id": entry.entry_id, **message})
         answer = await client.receive_json()
         return answer["result"] if answer["success"] else answer["error"]["code"]
 
@@ -897,17 +898,6 @@ async def test_only_an_admin_edits_programs(hass, charger: Charger, setup, hass_
     assert await send("save_program", program={**first, "name": "Mine"}) == "unauthorized"
     assert await send("delete_program", program_id=first["id"]) == "unauthorized"
     assert [program.name for program in entry.runtime_data.programs] == ["By price"]
-
-
-async def test_settings_of_an_earlier_version_load(hass, charger: Charger, setup, hass_storage) -> None:
-    entry = await setup()
-    await hass.config_entries.async_unload(entry.entry_id)
-    stored = hass_storage[f"ev_charge_planner.{entry.entry_id}"]["data"]
-    del stored["programs"], stored["period"]
-    stored["settings"] = {"enabled": True, "mode": "scheduled", "limit": 17, "hard_limit": 30}
-    await hass.config_entries.async_setup(entry.entry_id)
-    await charger.settle()
-    assert (hass.states.get("select.car_mode").state, hass.states.get("select.car_program").state) == ("program", "By price")
 
 
 async def test_a_start_on_plug_waits_while_off(hass, charger: Charger, setup) -> None:
@@ -1028,3 +1018,101 @@ async def test_renamed_entities_are_followed_with_what_is_stored(hass, charger: 
     charger.set("device_tracker.renamed_car", "not_home")
     await charger.settle()
     assert hass.states.get("select.car_mode").state == "program"
+
+
+def by_hour(*prices: float) -> dict[str, Any]:
+    """Return coming prices, one for each hour from the test's first on."""
+    first = datetime(2026, 1, 10, 10, tzinfo=UTC)
+    return {"prices_today": [{"time": (first + SLOT * at).isoformat(), "price": prices[at // 4]} for at in range(4 * len(prices))]}
+
+
+@pytest.mark.parametrize(("unplugged", "energy_first"), [(True, False), (False, False), (False, True)])
+async def test_the_first_energy_after_a_long_pause_has_its_own_price(hass, charger: Charger, setup, unplugged, energy_first) -> None:
+    charger.set("sensor.price", 5, **by_hour(5, *[10] * 49, 7, 7))
+    entry = await setup()
+    charger.set("binary_sensor.charging", "on")
+    await charger.pass_time(5)
+    charger.set("sensor.energy", 4, unit_of_measurement="kWh")
+    await charger.settle()
+    charger.set("binary_sensor.charging", "off")
+    if unplugged:
+        charger.set("binary_sensor.plug", "off")
+    await charger.pass_time(50 * 60, 60)
+    charger.set("binary_sensor.plug", "on")
+    await charger.settle()
+    if energy_first:
+        charger.set("sensor.energy", 5, unit_of_measurement="kWh")
+        await charger.settle()
+    charger.set("binary_sensor.charging", "on")
+    await charger.pass_time(2)
+    charger.set("sensor.energy", 5, unit_of_measurement="kWh")
+    await charger.settle()
+    assert entry.runtime_data.session.cost == pytest.approx(0.07 if unplugged else 0.12)
+
+
+async def test_a_charge_is_saved_while_it_goes_on(hass, charger: Charger, setup, hass_storage) -> None:
+    entry = await setup(energy_entity=None)
+    charger.set("binary_sensor.charging", "on")
+    for power in (3, 4) * 5:
+        charger.set("sensor.power", power, unit_of_measurement="kW")
+        await charger.pass_time(0.5, 0.5)
+    assert hass_storage[f"ev_charging_programs.{entry.entry_id}"]["data"]["session"]["energy"] > 0.1
+
+
+async def test_a_switch_left_on_without_a_car_is_no_charge(hass, charger: Charger, setup) -> None:
+    entry = await setup(power_entity=None, charging_entity=None, full_entity=None, full_states=None)
+    await charger.pass_time(2)
+    assert entry.runtime_data.session is not None
+    charger.set("binary_sensor.plug", "off")
+    await charger.pass_time(5)
+    assert (hass.states.get(SWITCH).state, entry.runtime_data.session) == ("on", None)
+
+
+async def test_a_charger_late_to_tell_of_the_unplugging_starts_no_session(hass, charger: Charger, setup) -> None:
+    entry = await setup()
+    charger.set("binary_sensor.charging", "on")
+    await charger.settle()
+    charger.set("binary_sensor.plug", "off")
+    await charger.pass_time(2)
+    assert entry.runtime_data.session is None
+    charger.set("binary_sensor.charging", "off")
+    charger.set("binary_sensor.plug", "on")
+    await charger.settle()
+    charger.set("binary_sensor.charging", "on")
+    await charger.settle()
+    assert entry.runtime_data.session is not None
+
+
+async def test_a_plug_sensor_late_to_tell_of_the_car_loses_no_energy(hass, charger: Charger, setup) -> None:
+    charger.set("binary_sensor.plug", "off")
+    entry = await setup()
+    charger.set("binary_sensor.charging", "on")
+    await charger.pass_time(3)
+    charger.set("sensor.energy", 4, unit_of_measurement="kWh")
+    await charger.settle()
+    charger.set("binary_sensor.plug", "on")
+    charger.set("sensor.energy", 5, unit_of_measurement="kWh")
+    await charger.settle()
+    assert entry.runtime_data.session.energy == 2
+
+
+async def test_without_a_plug_sensor_a_session_ends_after_six_idle_hours(hass, charger: Charger, setup) -> None:
+    entry = await setup(plug_entity=None)
+    charger.set("binary_sensor.charging", "on")
+    charger.set("sensor.energy", 5, unit_of_measurement="kWh")
+    await charger.settle()
+    charger.set("binary_sensor.charging", "off")
+    await charger.pass_time(5 * 60, 60)
+    assert entry.runtime_data.session is not None
+    await charger.pass_time(60, 60)
+    assert (entry.runtime_data.session, entry.runtime_data.sessions[-1].energy) == (None, 2)
+
+
+async def test_the_price_right_now_is_not_taken_as_a_coming_one(hass, charger: Charger, setup) -> None:
+    entry = await setup()
+    told = hass.states.get("sensor.car_status").attributes
+    assert told["planned_energy"] > 0
+    assert told["planned_cost"] is None
+    await follow(hass, entry, under(10))
+    told = hass.states.get("sensor.car_status").attributes
+    assert (hass.states.get(SWITCH).state, told["finish"], told["planned_energy"]) == ("on", None, None)

@@ -15,7 +15,7 @@ LOCAL = timezone(timedelta(hours=2))
 CLOCK = datetime(2027, 1, 21, 21, 40, tzinfo=LOCAL)
 MIDNIGHT = CLOCK.replace(hour=0, minute=0)
 QUARTER = timedelta(minutes=15)
-DOMAIN = "ev_charge_planner"
+DOMAIN = "ev_charging_programs"
 DAY_LIMIT, NIGHT_LIMIT = 10, 20
 READY_BY = MIDNIGHT + timedelta(days=1, hours=7)
 EVERY_DAY = list(range(7))
