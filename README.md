@@ -37,8 +37,8 @@ A dashboard card, the [EV charge card](#ev-charge-card), comes with the integrat
 
 ### With the Marketplace
 
-1. Open Settings › Marketplace, choose Add from link and paste `https://github.com/jesmak/ev_charge_planner`
-2. Open EV charging programs in the Marketplace and choose Install
+1. Open Settings › Marketplace and search for EV charging programs
+2. Open it and choose Install
 3. Restart Home Assistant
 4. In Settings, open Devices & services, add an integration and choose EV charging programs
 5. Refresh your browser to make the EV charging card usable and visible in the card picker
@@ -401,6 +401,6 @@ MIT, see [LICENSE](LICENSE).
 [release-date-shield]: https://img.shields.io/github/release-date/jesmak/ev_charge_planner?style=for-the-badge
 [releases]: https://github.com/jesmak/ev_charge_planner/releases
 [downloads-shield]: https://img.shields.io/github/downloads/jesmak/ev_charge_planner/total.svg?style=for-the-badge
-[marketplace-shield]: https://img.shields.io/badge/Marketplace-Custom-orange.svg?style=for-the-badge
+[marketplace-shield]: https://img.shields.io/badge/Marketplace-Default-green.svg?style=for-the-badge
 [marketplace]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=jesmak&repository=ev_charge_planner&category=integration
 [license-shield]: https://img.shields.io/github/license/jesmak/ev_charge_planner.svg?style=for-the-badge
